@@ -120,7 +120,7 @@ def anyio_backend() -> str:
 
 @pytest.fixture
 async def db_engine() -> AsyncIterator[AsyncEngine]:
-    engine = make_engine(poolclass=NullPool)
+    engine = make_engine(null_pool=True)
     yield engine
     await engine.dispose()
 

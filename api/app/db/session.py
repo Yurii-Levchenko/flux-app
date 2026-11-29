@@ -10,12 +10,14 @@ from sqlalchemy.pool import NullPool
 from app.core.config import Settings, settings
 
 
-def engine_options(cfg: Settings = settings) -> dict[str, Any]:
+def engine_options(cfg: Settings | None = None, *, null_pool: bool = False) -> dict[str, Any]:
+    """Параметри рушія Postgres: пул, TLS, сумісність із PgBouncer. Для SQLite — порожньо."""
+    cfg = cfg or settings
     if cfg.is_sqlite:
         return {}
     options: dict[str, Any] = {"pool_size": cfg.db_pool_size, "max_overflow": cfg.db_max_overflow}
-    if cfg.db_null_pool:
-        options = {"poolclass": NullPool}
+    if cfg.db_null_pool or null_pool:
+        options = {"poolclass": NullPool}  # NullPool не приймає pool_size / max_overflow
     connect_args: dict[str, Any] = {}
     if cfg.use_database_ssl:
         connect_args["ssl"] = "require"  # шифрування з'єднання з Postgres (OWASP A04)
@@ -25,10 +27,16 @@ def engine_options(cfg: Settings = settings) -> dict[str, Any]:
     return options
 
 
-def make_engine(url: str | None = None, **overrides: Any) -> AsyncEngine:
-    """Єдиний спосіб створити рушій: застосунок, скрипти й тести поводяться однаково."""
-    url = url or settings.database_url
-    new_engine = create_async_engine(url, pool_pre_ping=True, **{**engine_options(), **overrides})
+def make_engine(
+    url: str | None = None, *, cfg: Settings | None = None, null_pool: bool = False, **overrides: Any
+) -> AsyncEngine:
+    """Єдиний спосіб створити рушій: застосунок, міграції, скрипти й тести поводяться однаково.
+
+    null_pool=True — без пулу (короткоживучі процеси: міграції, скрипти, тести)."""
+    cfg = cfg or settings
+    url = url or cfg.database_url
+    options = {} if url.startswith("sqlite") else engine_options(cfg, null_pool=null_pool)
+    new_engine = create_async_engine(url, pool_pre_ping=True, **{**options, **overrides})
     if url.startswith("sqlite"):
         # SQLite за замовчуванням не перевіряє зовнішні ключі (а з ними — каскадне видалення).
         @event.listens_for(new_engine.sync_engine, "connect")

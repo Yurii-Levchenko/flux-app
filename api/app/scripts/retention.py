@@ -10,7 +10,6 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
-from sqlalchemy.pool import NullPool
 
 from app.db.session import make_engine
 from app.repositories.scans import ScanLogRepository
@@ -20,7 +19,7 @@ DEFAULT_RETENTION_DAYS = 365
 
 async def anonymize(days: int, database_url: str | None = None) -> int:
     cutoff = datetime.now(UTC) - timedelta(days=days)
-    engine = make_engine(database_url, poolclass=NullPool)
+    engine = make_engine(database_url, null_pool=True)
     try:
         async with async_sessionmaker(engine)() as session:
             return await ScanLogRepository(session).anonymize_older_than(cutoff)

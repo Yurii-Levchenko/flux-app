@@ -1,5 +1,7 @@
 """Конфігурація безпеки: захист продакшну, заголовки, документація, rate limit, перевірка фото, TLS до БД."""
 
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -151,3 +153,24 @@ class TestDatabaseOptions:
 
     def test_sqlite_has_no_extra_options(self) -> None:
         assert db_session.engine_options(Settings(auth_mode="dev", database_url="sqlite+aiosqlite:///x.db")) == {}
+
+    def test_null_pool_for_short_lived_processes(self) -> None:
+        """Міграції й скрипти на продакшн-Postgres: без пулу, але з TLS і сумісністю з PgBouncer.
+        Раніше NullPool разом із pool_size давав помилку створення рушія, а міграції йшли без цих опцій."""
+        cfg = Settings(**PROD, database_pgbouncer=True, db_null_pool=False)
+        options = db_session.engine_options(cfg, null_pool=True)
+        assert "pool_size" not in options
+        assert options["connect_args"] == {"ssl": "require", "statement_cache_size": 0}
+        engine = db_session.make_engine(cfg=cfg, null_pool=True)  # не підключається, лише створює
+        assert type(engine.pool).__name__ == "NullPool"
+        assert engine.url.drivername == "postgresql+asyncpg"
+
+    def test_url_decides_dialect(self) -> None:
+        """Скрипт із SQLite-адресою не отримує Postgres-опцій, навіть якщо налаштування — продакшн."""
+        engine = db_session.make_engine("sqlite+aiosqlite:///x.db", cfg=Settings(**PROD), null_pool=True)
+        assert engine.url.get_backend_name() == "sqlite"
+
+    def test_migrations_use_shared_engine_factory(self) -> None:
+        env = (Path(__file__).parents[2] / "alembic" / "env.py").read_text(encoding="utf-8")
+        assert "make_engine(" in env
+        assert "async_engine_from_config" not in env

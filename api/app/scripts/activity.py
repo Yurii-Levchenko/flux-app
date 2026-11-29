@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
-from sqlalchemy.pool import NullPool
 
 from app.db.session import make_engine
 from app.repositories.activity import ActivityRepository, EventStat
@@ -48,7 +47,7 @@ def format_report(r: ActivityReport) -> list[str]:
 
 async def load(days: int, database_url: str | None = None) -> ActivityReport:
     since = datetime.now(UTC) - timedelta(days=days)
-    engine = make_engine(database_url, poolclass=NullPool)
+    engine = make_engine(database_url, null_pool=True)
     try:
         async with async_sessionmaker(engine)() as session:
             repo = ActivityRepository(session)

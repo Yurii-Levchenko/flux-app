@@ -9,7 +9,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import async_sessionmaker
-from sqlalchemy.pool import NullPool
 
 from app.api import deps
 from app.container import build_container
@@ -28,7 +27,7 @@ WithSettings = Callable[..., None]
 
 def events() -> list[tuple[str, str | None]]:
     async def fetch() -> list[tuple[str, str | None]]:
-        engine = make_engine(poolclass=NullPool)
+        engine = make_engine(null_pool=True)
         async with async_sessionmaker(engine)() as s:
             rows = (await s.scalars(select(ActivityEvent).order_by(ActivityEvent.id))).all()
         await engine.dispose()

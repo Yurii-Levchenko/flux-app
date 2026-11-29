@@ -1,0 +1,74 @@
+"""Акаунт: профіль, експорт усіх даних користувача і повне видалення."""
+
+import logging
+
+from app.core.errors import NotFoundError
+from app.core.time import iso
+from app.repositories.portfolio import PortfolioRepository
+from app.repositories.scans import ScanLogRepository
+from app.repositories.users import UserRepository
+from app.schemas import AccountExport, ExportedPortfolioItem, ExportedScan, MeResponse
+
+log = logging.getLogger("flux.account")
+USER_NOT_FOUND = "Користувача не знайдено"
+
+
+class AccountService:
+    def __init__(self, users: UserRepository, portfolio: PortfolioRepository, scans: ScanLogRepository) -> None:
+        self._users = users
+        self._portfolio = portfolio
+        self._scans = scans
+
+    async def me(self, user_id: str) -> MeResponse:
+        user = await self._users.get(user_id)
+        if user is None:
+            raise NotFoundError(USER_NOT_FOUND)
+        items = await self._portfolio.list_for_user(user_id)
+        return MeResponse(
+            user_id=user.id,
+            is_anonymous=user.is_anonymous,
+            auth_provider=user.auth_provider,
+            created_at=iso(user.created_at),
+            portfolio_items=len(items),
+        )
+
+    async def export(self, user_id: str) -> AccountExport:
+        profile = await self.me(user_id)
+        items = await self._portfolio.list_for_user(user_id)
+        scans = await self._scans.list_for_user(user_id)
+        return AccountExport(
+            profile=profile,
+            portfolio=[
+                ExportedPortfolioItem(
+                    card_id=i.card_id,
+                    name=i.name,
+                    set_name=i.set_name,
+                    quantity=i.quantity,
+                    purchase_price=i.purchase_price,
+                    condition=i.condition,
+                    grade_company=i.grade_company,
+                    grade=i.grade,
+                    variant=i.variant,
+                    added_at=iso(i.created_at),
+                )
+                for i in items
+            ],
+            scans=[
+                ExportedScan(
+                    scanned_at=iso(s.created_at),
+                    success=s.success,
+                    category=s.category,
+                    name=s.name,
+                    set_name=s.set_name,
+                    number=s.number,
+                    confidence=s.confidence,
+                )
+                for s in scans
+            ],
+        )
+
+    async def delete(self, user_id: str) -> None:
+        """Портфель видаляється, журнал сканів знеособлюється (для статистики вартості без прив'язки до людини)."""
+        if not await self._users.delete(user_id):
+            raise NotFoundError(USER_NOT_FOUND)
+        log.info("account deleted")  # без ID: після видалення людину не можна ідентифікувати з логів

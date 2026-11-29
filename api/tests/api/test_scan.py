@@ -13,7 +13,8 @@ from app.db.models import ScanLog
 from tests.fakes import FakeCatalog, FakeRecognizer
 
 USER = {"X-User-Id": "scanner-device-01"}
-IMG = {"image": ("card.jpg", b"fake-bytes", "image/jpeg")}
+JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
+IMG = {"image": ("card.jpg", JPEG, "image/jpeg")}
 WithSettings = Callable[..., None]
 
 
@@ -61,7 +62,22 @@ def test_scan_requires_file(client: TestClient) -> None:
 
 
 def test_invalid_user_header(client: TestClient) -> None:
-    assert client.post("/scan", files=IMG, headers={"X-User-Id": "short"}).status_code == 422
+    r = client.post("/scan", files=IMG, headers={"X-User-Id": "short"})
+    assert r.status_code == 401
+    assert r.headers["WWW-Authenticate"] == "Bearer"
+
+
+def test_scan_rejects_non_image_even_with_image_content_type(client: TestClient) -> None:
+    r = client.post("/scan", files={"image": ("card.jpg", b"%PDF-1.7 not an image", "image/jpeg")})
+    assert r.status_code == 415
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [b"\x89PNG\r\n\x1a\n" + b"\x00" * 8, b"GIF89a" + b"\x00" * 8, b"RIFF\x00\x00\x00\x00WEBPVP8 "],
+)
+def test_scan_accepts_supported_formats(client: TestClient, payload: bytes) -> None:
+    assert client.post("/scan", files={"image": ("x.bin", payload, "application/octet-stream")}).status_code == 200
 
 
 def test_real_scan_logs_tokens_and_cost(

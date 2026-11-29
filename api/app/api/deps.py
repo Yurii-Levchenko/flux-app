@@ -1,22 +1,31 @@
-"""Залежності роутів. Сервіси збираються тут із контейнера і сесії запиту.
+"""Залежності роутів: сесія БД, автентифікація, обмеження частоти, сервіси.
 
 У тестах будь-яку залежність можна підмінити: app.dependency_overrides[get_prices] = lambda: fake.
 """
 
+import logging
+from collections.abc import Awaitable, Callable
 from typing import Annotated
 
 from fastapi import Depends, Header, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.principal import USER_ID_PATTERN, Principal
 from app.container import Container
 from app.core.config import Settings
+from app.core.errors import AuthenticationError, LimitExceededError, ServiceUnavailableError
+from app.core.rate_limit import RateLimiter
 from app.db.session import get_session
 from app.repositories.portfolio import PortfolioRepository
 from app.repositories.scans import ScanLogRepository
 from app.repositories.users import UserRepository
+from app.services.account import AccountService
 from app.services.portfolio import PortfolioService
 from app.services.ports import CardCatalog, CardRecognizer, PriceProvider
 from app.services.scan import ScanService
+
+log = logging.getLogger("flux.auth")
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
@@ -49,35 +58,84 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 PricesDep = Annotated[PriceProvider, Depends(get_prices)]
 
 
-# ---------- Користувач ----------
-USER_ID_MIN, USER_ID_MAX = 8, 64
-_USER_DOC = "Анонімний ID користувача (UUID пристрою)"
+# ---------- Автентифікація ----------
+_bearer = HTTPBearer(auto_error=False, description="Access-токен Supabase Auth")
+BearerDep = Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]
+DevUserHeader = Annotated[
+    str | None,
+    Header(alias="X-User-Id", description="Лише AUTH_MODE=dev (локальна розробка): ID користувача без токена"),
+]
 
 
-async def current_user(
-    session: SessionDep,
-    user_id: Annotated[
-        str, Header(alias="X-User-Id", min_length=USER_ID_MIN, max_length=USER_ID_MAX, description=_USER_DOC)
-    ],
-) -> str:
-    """Обов'язковий X-User-Id. Створює користувача при першому зверненні."""
-    await UserRepository(session).touch(user_id)
-    return user_id
+async def _authenticate(
+    container: Container, bearer: HTTPAuthorizationCredentials | None, dev_user: str | None
+) -> Principal | None:
+    """Principal з перевіреного токена; None — запит без облікових даних."""
+    if container.settings.auth_mode == "dev":
+        if dev_user is None:
+            return None
+        if not USER_ID_PATTERN.fullmatch(dev_user):
+            raise AuthenticationError("invalid dev user id")
+        return Principal(user_id=dev_user, provider="dev")
+
+    if bearer is None:
+        return None
+    verifier = container.token_verifier
+    if verifier is None:  # конфігурація перевіряється при старті; сюди не маємо потрапити
+        raise ServiceUnavailableError("Автентифікацію не налаштовано")
+    return await verifier.verify(bearer.credentials)
 
 
-async def optional_user(
-    session: SessionDep,
-    user_id: Annotated[
-        str | None, Header(alias="X-User-Id", min_length=USER_ID_MIN, max_length=USER_ID_MAX, description=_USER_DOC)
-    ] = None,
-) -> str | None:
-    if user_id is not None:
-        await UserRepository(session).touch(user_id)
-    return user_id
+async def optional_principal(
+    request: Request, session: SessionDep, container: ContainerDep, bearer: BearerDep, dev_user: DevUserHeader = None
+) -> Principal | None:
+    try:
+        principal = await _authenticate(container, bearer, dev_user)
+    except AuthenticationError as e:
+        # Причину — в лог (без токена), клієнту — загальна 401 (OWASP A07, A09).
+        client = request.client.host if request.client else "-"
+        log.warning("auth failed: %s (client=%s, path=%s)", e.reason, client, request.url.path)
+        raise
+    if principal is not None:
+        await UserRepository(session).touch(principal)
+    return principal
 
 
-UserDep = Annotated[str, Depends(current_user)]
-OptionalUserDep = Annotated[str | None, Depends(optional_user)]
+async def current_principal(principal: Annotated[Principal | None, Depends(optional_principal)]) -> Principal:
+    if principal is None:
+        raise AuthenticationError("missing credentials")
+    return principal
+
+
+PrincipalDep = Annotated[Principal, Depends(current_principal)]
+OptionalPrincipalDep = Annotated[Principal | None, Depends(optional_principal)]
+
+
+async def current_user_id(principal: PrincipalDep) -> str:
+    return principal.user_id
+
+
+UserDep = Annotated[str, Depends(current_user_id)]
+
+
+# ---------- Обмеження частоти ----------
+def rate_limited(pick: Callable[[Container], RateLimiter], bucket: str) -> Callable[..., Awaitable[None]]:
+    """Ключ — користувач, а для запитів без входу — IP. 429 з Retry-After."""
+
+    async def check(request: Request, container: ContainerDep, principal: OptionalPrincipalDep) -> None:
+        who = principal.user_id if principal else f"ip:{request.client.host if request.client else '-'}"
+        retry_after = pick(container).hit(f"{bucket}:{who}")
+        if retry_after is not None:
+            log.warning("rate limit: bucket=%s who=%s", bucket, who)
+            raise LimitExceededError(
+                "Забагато запитів, спробуй трохи пізніше", headers={"Retry-After": str(max(1, int(retry_after)))}
+            )
+
+    return check
+
+
+scan_rate_limit = Depends(rate_limited(lambda c: c.scan_limiter, "scan"))
+write_rate_limit = Depends(rate_limited(lambda c: c.write_limiter, "write"))
 
 
 # ---------- Сервіси ----------
@@ -101,5 +159,10 @@ def get_portfolio_service(session: SessionDep, prices: PricesDep) -> PortfolioSe
     return PortfolioService(PortfolioRepository(session), prices)
 
 
+def get_account_service(session: SessionDep) -> AccountService:
+    return AccountService(UserRepository(session), PortfolioRepository(session), ScanLogRepository(session))
+
+
 ScanServiceDep = Annotated[ScanService, Depends(get_scan_service)]
 PortfolioServiceDep = Annotated[PortfolioService, Depends(get_portfolio_service)]
+AccountServiceDep = Annotated[AccountService, Depends(get_account_service)]

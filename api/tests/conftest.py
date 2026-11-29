@@ -11,6 +11,10 @@ from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 os.environ["MOCK_MODE"] = "true"
+os.environ["AUTH_MODE"] = "dev"  # більшість тестів — через X-User-Id; Supabase JWT — окремі тести з ключами
+os.environ["DB_NULL_POOL"] = "true"  # кожен TestClient має свій event loop — без спільного пулу з'єднань
+os.environ["RATE_LIMIT_SCAN_PER_MINUTE"] = "100000"
+os.environ["RATE_LIMIT_WRITE_PER_MINUTE"] = "100000"
 os.environ["FREE_SCANS_PER_MONTH"] = "0"
 os.environ["CLAUDE_INPUT_PRICE_PER_MTOK"] = "5"
 os.environ["CLAUDE_OUTPUT_PRICE_PER_MTOK"] = "25"
@@ -30,6 +34,7 @@ from alembic import command
 from app.api import deps
 from app.core.config import settings
 from app.db.models import PortfolioItem, ScanLog, User
+from app.db.session import make_engine
 from app.main import create_app
 from tests.fakes import FakeCatalog, FakePrices, FakeRecognizer
 
@@ -115,7 +120,7 @@ def anyio_backend() -> str:
 
 @pytest.fixture
 async def db_engine() -> AsyncIterator[AsyncEngine]:
-    engine = create_async_engine(settings.database_url, poolclass=NullPool)
+    engine = make_engine(poolclass=NullPool)
     yield engine
     await engine.dispose()
 

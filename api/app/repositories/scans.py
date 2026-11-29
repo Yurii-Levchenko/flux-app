@@ -1,7 +1,8 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import ScanLog
@@ -30,6 +31,18 @@ class ScanLogRepository:
             ScanLog.created_at >= since,
         )
         return int(await self._session.scalar(stmt) or 0)
+
+    async def list_for_user(self, user_id: str, limit: int = 1000) -> Sequence[ScanLog]:
+        stmt = select(ScanLog).where(ScanLog.user_id == user_id).order_by(ScanLog.created_at.desc()).limit(limit)
+        return (await self._session.scalars(stmt)).all()
+
+    async def anonymize_older_than(self, cutoff: datetime) -> int:
+        """Відв'язує старі скани від користувачів (термін зберігання); статистика вартості лишається."""
+        result = await self._session.execute(
+            update(ScanLog).where(ScanLog.created_at < cutoff, ScanLog.user_id.is_not(None)).values(user_id=None)
+        )
+        await self._session.commit()
+        return int(getattr(result, "rowcount", 0) or 0)
 
     async def cost_summary(self, since: datetime | None = None) -> list["CostRow"]:
         stmt = (

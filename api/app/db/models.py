@@ -11,6 +11,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    false,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -27,15 +28,20 @@ Money = Numeric(12, 2, asdecimal=False)
 
 
 class User(Base):
-    """Анонімний користувач: ID пристрою з заголовка X-User-Id. Акаунти — пізніше (Supabase Auth)."""
+    """Користувач = `sub` з токена Supabase (UUID). Мінімізація даних: email, ім'я, фото не зберігаємо —
+    вони живуть лише в Supabase Auth. Тут тільки те, без чого бекенд не працює."""
 
     __tablename__ = "users"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    is_anonymous: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    auth_provider: Mapped[str | None] = mapped_column(String(30))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
 
-    portfolio_items: Mapped[list["PortfolioItem"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    portfolio_items: Mapped[list["PortfolioItem"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", passive_deletes=True
+    )
 
 
 class PortfolioItem(Base):

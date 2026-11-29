@@ -2,9 +2,9 @@
 
 import asyncio
 from collections.abc import Iterable
-from datetime import UTC, datetime
 
 from app.core.errors import AppError, NotFoundError
+from app.core.time import iso
 from app.db.models import PortfolioItem as PortfolioRow
 from app.domain.valuation import Position, pick_price, summarize, value_item
 from app.repositories.portfolio import PortfolioRepository
@@ -114,7 +114,7 @@ def to_schema(row: PortfolioRow, price: PriceResponse | None) -> PortfolioItem:
         grade_company=row.grade_company,
         grade=row.grade,
         variant=row.variant,
-        added_at=_utc(row.created_at).isoformat(timespec="seconds"),
+        added_at=iso(row.created_at),
     )
     point = pick_price(price, item.variant) if price else None
     if point is None or point.market is None:
@@ -129,8 +129,3 @@ def to_schema(row: PortfolioRow, price: PriceResponse | None) -> PortfolioItem:
             "price_updated": point.updated,
         }
     )
-
-
-def _utc(dt: datetime) -> datetime:
-    """SQLite повертає дату без часової зони; зберігаємо завжди UTC."""
-    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)

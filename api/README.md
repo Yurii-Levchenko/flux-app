@@ -8,8 +8,8 @@
 cd api
 python -m venv .venv
 # Windows: .venv\Scripts\activate    Mac: source .venv/bin/activate
-pip install -r requirements-dev.txt
-cp ../.env.example ../.env          # без ANTHROPIC_API_KEY працює тестовий режим скану
+pip install --require-hashes -r requirements-dev.txt
+cp ../.env.example ../.env          # AUTH_MODE=dev; без ANTHROPIC_API_KEY — тестовий режим скану
 alembic upgrade head                # створює / оновлює схему БД (SQLite: api/flux.db)
 uvicorn app.main:app --reload
 ```
@@ -30,6 +30,19 @@ mypy                    # типи (strict)
 pytest --cov            # тести + покриття (мінімум 90%); на Postgres: TEST_DATABASE_URL=postgresql+asyncpg://…
 ```
 
+## Залежності
+
+Прямі залежності — у `requirements.in` / `requirements-dev.in`. Lock-файли з хешами генеруються:
+```bash
+uv pip compile requirements.in --universal --python-version 3.12 --generate-hashes -o requirements.txt
+uv pip compile requirements-dev.in --universal --python-version 3.12 --generate-hashes -o requirements-dev.txt
+pip-audit -r requirements.txt --require-hashes   # відомі вразливості (те саме в CI)
+```
+
+## Безпека
+
+Автентифікація (Supabase Auth, JWT), авторизація, OWASP Top 10:2025 і захист даних — [../docs/security.md](../docs/security.md).
+
 ## Архітектура
 
 Шари залежать лише «вниз», а зовнішні сервіси підключаються через інтерфейси (протоколи). Детально — [../docs/backend_architecture.md](../docs/backend_architecture.md).
@@ -48,7 +61,8 @@ app/
   repositories/      доступ до БД: UserRepository, PortfolioRepository, ScanLogRepository
   db/                моделі SQLAlchemy, сесія
   schemas/           контракт API (Pydantic)
-  core/              налаштування, помилки, кеш, логування, middleware
+  auth/              перевірка JWT Supabase (JWKS), Principal
+  core/              налаштування, помилки, кеш, rate limit, заголовки безпеки, логування, middleware
   scripts/           службові скрипти
 alembic/             міграції схеми БД
 tests/               api/ (HTTP), unit/ (логіка й адаптери), db/ (репозиторії)
@@ -76,6 +90,14 @@ python -m app.scripts.scan_costs --days 30
 
 | Змінна | За замовчуванням | Опис |
 |---|---|---|
+| `ENVIRONMENT` | `local` | `production` вмикає перевірку безпечної конфігурації, HSTS, TLS до БД, ховає `/docs` |
+| `AUTH_MODE` | `supabase` | `supabase` — JWT Supabase; `dev` — `X-User-Id` (лише локально) |
+| `SUPABASE_URL` | — | `https://<project>.supabase.co`; звідси JWKS і `iss` |
+| `SUPABASE_JWT_SECRET` | — | Лише для HS256 (старі проєкти) |
+| `RATE_LIMIT_SCAN_PER_MINUTE`, `RATE_LIMIT_WRITE_PER_MINUTE` | `10`, `60` | Ліміти частоти на користувача / IP |
+| `DATABASE_SSL` | у продакшні — так | TLS до Postgres |
+| `DATABASE_PGBOUNCER` | `false` | `true` для Supabase connection pooler |
+| `DOCS_ENABLED` | крім продакшну | Swagger і `/openapi.json` |
 | `ANTHROPIC_API_KEY` | — | Ключ Claude API; без нього `/scan` у тестовому режимі |
 | `CLAUDE_MODEL` | `claude-opus-5-5` | Модель для розпізнавання |
 | `CLAUDE_INPUT_PRICE_PER_MTOK`, `CLAUDE_OUTPUT_PRICE_PER_MTOK` | — | Ціни моделі за 1M токенів, USD — для вартості скану |

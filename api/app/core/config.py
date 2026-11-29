@@ -1,12 +1,20 @@
-"""Налаштування з оточення або файлу .env (у api/ чи в корені репозиторію)."""
+"""Налаштування з оточення або файлу .env (у api/ чи в корені репозиторію).
+
+Безпечні значення за замовчуванням: автентифікація через Supabase, документація API вимкнена в продакшні.
+Небезпечна конфігурація для продакшну зупиняє старт (див. `_production_guard`).
+"""
 
 from functools import cached_property
 from pathlib import Path
+from typing import Literal, Self
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 API_DIR = Path(__file__).resolve().parents[2]
+PRODUCTION = "production"
+
+AuthMode = Literal["supabase", "dev"]
 
 
 class Settings(BaseSettings):
@@ -20,9 +28,27 @@ class Settings(BaseSettings):
     environment: str = "local"
     log_level: str = "INFO"
     cors_origins: str = "*"
+    # Swagger (/docs) і схема (/openapi.json). None — увімкнено всюди, крім продакшну.
+    docs_enabled: bool | None = None
 
-    # Claude
-    anthropic_api_key: str | None = None
+    # --- Автентифікація ---
+    # supabase — перевірка JWT від Supabase Auth (OAuth Google/Apple, email, анонімний вхід).
+    # dev — довіряємо заголовку X-User-Id. Лише для локальної розробки; у продакшні старт буде зупинено.
+    auth_mode: AuthMode = "supabase"
+    supabase_url: str | None = None  # https://<project>.supabase.co
+    # Лише для старих проєктів із симетричним ключем (HS256). Нові проєкти підписують токени
+    # асиметрично (ES256/RS256), і тоді ключ не потрібен: публічні ключі беремо з JWKS.
+    supabase_jwt_secret: SecretStr | None = None
+    jwt_audience: str = "authenticated"
+    jwt_leeway_seconds: int = 30
+    jwks_cache_seconds: int = 600
+
+    # --- Захист від зловживань ---
+    rate_limit_scan_per_minute: int = 10
+    rate_limit_write_per_minute: int = 60
+
+    # --- Claude ---
+    anthropic_api_key: SecretStr | None = None
     claude_model: str = "claude-opus-5-5"
     # Ціни моделі за 1M токенів, USD. Беремо з https://www.anthropic.com/pricing; без них вартість скану = null.
     claude_input_price_per_mtok: float | None = None
@@ -33,22 +59,26 @@ class Settings(BaseSettings):
     # Скільки справжніх сканів на місяць дозволено одному користувачу; 0 — без ліміту.
     free_scans_per_month: int = 0
 
-    # Каталог і ціни
+    # --- Каталог і ціни ---
     tcgdex_base_url: str = "https://api.tcgdex.net/v2/en"
     price_cache_ttl_seconds: int = 86400
     card_cache_max_entries: int = 10_000
 
-    # Вихідні HTTP-запити (один спільний клієнт із пулом з'єднань)
+    # --- Вихідні HTTP-запити (один спільний клієнт із пулом з'єднань) ---
     http_timeout_seconds: float = 10.0
     http_max_connections: int = 100
     http_retries: int = 2
 
-    # БД: SQLite локально, Postgres на сервері (postgresql://… перетворюється на драйвер asyncpg).
+    # --- БД: SQLite локально, Postgres на сервері (postgresql://… перетворюється на драйвер asyncpg) ---
     database_url: str = f"sqlite+aiosqlite:///{(API_DIR / 'flux.db').as_posix()}"
-
-    # Пул з'єднань Postgres (для SQLite не використовується)
     db_pool_size: int = 5
     db_max_overflow: int = 10
+    # TLS до Postgres (Supabase його підтримує). None — увімкнено в продакшні.
+    database_ssl: bool | None = None
+    # Supabase connection pooler (PgBouncer, transaction mode) не підтримує підготовлені запити asyncpg.
+    database_pgbouncer: bool = False
+    # Без пулу з'єднань (тести, разові скрипти).
+    db_null_pool: bool = False
 
     @field_validator("database_url")
     @classmethod
@@ -59,9 +89,46 @@ class Settings(BaseSettings):
                 return "postgresql+asyncpg://" + v[len(prefix) :]
         return v
 
+    @field_validator("supabase_url")
+    @classmethod
+    def _strip_slash(cls, v: str | None) -> str | None:
+        return v.rstrip("/") if v else v
+
+    @model_validator(mode="after")
+    def _production_guard(self) -> Self:
+        """Fail closed: краще не запуститися, ніж запуститися з дірою."""
+        if self.auth_mode == "supabase" and not self.supabase_url:
+            raise ValueError("AUTH_MODE=supabase потребує SUPABASE_URL")
+        if not self.is_production:
+            return self
+        problems = []
+        if self.auth_mode != "supabase":
+            problems.append("AUTH_MODE має бути supabase (dev довіряє будь-якому X-User-Id)")
+        if "*" in self.cors_origin_list:
+            problems.append("CORS_ORIGINS не може бути * — вкажи домени застосунку")
+        if self.is_sqlite:
+            problems.append("DATABASE_URL має вказувати на Postgres")
+        if problems:
+            raise ValueError("Небезпечна конфігурація для продакшну: " + "; ".join(problems))
+        return self
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == PRODUCTION
+
+    @property
+    def show_docs(self) -> bool:
+        return self.docs_enabled if self.docs_enabled is not None else not self.is_production
+
+    @property
+    def use_database_ssl(self) -> bool:
+        if self.is_sqlite:
+            return False
+        return self.database_ssl if self.database_ssl is not None else self.is_production
+
     @property
     def scan_is_mock(self) -> bool:
-        return self.mock_mode or not self.anthropic_api_key
+        return self.mock_mode or self.anthropic_api_key is None
 
     @cached_property
     def cors_origin_list(self) -> list[str]:
@@ -70,6 +137,14 @@ class Settings(BaseSettings):
     @property
     def is_sqlite(self) -> bool:
         return self.database_url.startswith("sqlite")
+
+    @property
+    def jwt_issuer(self) -> str | None:
+        return f"{self.supabase_url}/auth/v1" if self.supabase_url else None
+
+    @property
+    def jwks_url(self) -> str | None:
+        return f"{self.supabase_url}/auth/v1/.well-known/jwks.json" if self.supabase_url else None
 
 
 settings = Settings()

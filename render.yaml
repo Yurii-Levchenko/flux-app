@@ -28,8 +28,9 @@ services:
       # Автентифікація: JWT від Supabase Auth (OAuth Google/Apple, анонімний вхід). Перевірка через JWKS.
       - key: AUTH_MODE
         value: supabase
+      # Адреса проєкту не секретна (вона є і в застосунку). Секрети — лише DATABASE_URL і ключі нижче.
       - key: SUPABASE_URL
-        sync: false
+        value: https://ahpuzmqmkfthwzfixodj.supabase.co
       # Мобільний застосунок CORS не використовує; тут — лише веб-клієнти, якщо з'являться.
       - key: CORS_ORIGINS
         value: https://flux-api.onrender.com

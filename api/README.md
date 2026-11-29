@@ -47,7 +47,7 @@ pip-audit -r requirements.txt --require-hashes   # відомі вразливо
 | Логи | `LOG_FORMAT=json` → stdout з `request_id`, `trace_id`, псевдонімом користувача; збирає Render / Loki / Filebeat |
 | Метрики | `GET /metrics` (Prometheus); у продакшні з `METRICS_TOKEN` |
 | Трейси | OpenTelemetry, вмикається `OTEL_EXPORTER_OTLP_ENDPOINT` |
-| Алерти | `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` — ERROR у чат; правила Prometheus → Alertmanager → Telegram (`../ops/`) |
+| Алерти | `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` — ERROR у чат (перевірка: `TELEGRAM_TEST_ALERT=true` надсилає один тестовий алерт під час старту); правила Prometheus → Alertmanager → Telegram (`../ops/`) |
 | Аналітика | `python -m app.scripts.activity --days 7` — активні користувачі, воронка «скан → портфель» |
 | Локально | `docker compose --profile observability up` → Grafana http://localhost:3000 (дашборд «Flux API»), Prometheus :9090 |
 

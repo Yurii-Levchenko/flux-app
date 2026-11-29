@@ -303,3 +303,33 @@ def test_otlp_exporter_configured_from_settings() -> None:
     finally:
         SQLAlchemyInstrumentor().uninstrument()
         HTTPXClientInstrumentor().uninstrument()
+
+
+class TestTelegramTestAlert:
+    def test_sent_on_startup_through_alert_handler(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from app import main as main_module
+
+        sent: list[str] = []
+        handler = TelegramAlertHandler(send=sent.append, environment="production", background=False)
+        monkeypatch.setattr(main_module, "_alert_handlers", lambda _cfg: [handler])
+        cfg = Settings(auth_mode="dev", telegram_bot_token="t", telegram_chat_id="1", telegram_test_alert=True)
+        try:
+            with TestClient(create_app(cfg, container_factory=build_container)):
+                pass
+        finally:
+            from app.observability.logging import setup_logging
+
+            setup_logging("INFO", "text")
+        assert len(sent) == 1
+        assert "Тестовий алерт" in sent[0]
+        assert "flux-api [production] ERROR" in sent[0]
+
+    def test_warns_when_bot_not_configured(self, caplog: pytest.LogCaptureFixture) -> None:
+        from app.main import _send_test_alert
+
+        with caplog.at_level(logging.WARNING):
+            _send_test_alert(Settings(auth_mode="dev", telegram_test_alert=True))
+        assert [r.levelno for r in caplog.records] == [logging.WARNING]
+
+    def test_off_by_default(self) -> None:
+        assert Settings(auth_mode="dev").telegram_test_alert is False

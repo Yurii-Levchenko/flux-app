@@ -8,7 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.core.config import settings
 
-engine = create_async_engine(settings.database_url, pool_pre_ping=True)
+_pool_options = (
+    {} if settings.is_sqlite else {"pool_size": settings.db_pool_size, "max_overflow": settings.db_max_overflow}
+)
+engine = create_async_engine(settings.database_url, pool_pre_ping=True, **_pool_options)
 
 if settings.is_sqlite:
     # SQLite за замовчуванням не перевіряє зовнішні ключі.

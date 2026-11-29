@@ -1,7 +1,8 @@
-"""«Чи варто грейдити»: очікувана вартість після грейдингу проти продажу картки без грейду."""
+"""«Чи варто грейдити»: очікувана вартість після грейдингу проти продажу картки без грейду. Чиста логіка, без IO."""
 
 from typing import Literal
 
+from app.core.errors import UnprocessableError
 from app.schemas import GradeAdviceRequest, GradeAdviceResponse
 
 Recommendation = Literal["grade", "dont_grade", "borderline"]
@@ -12,7 +13,7 @@ GRADE_THRESHOLD = 0.20
 
 def advise(req: GradeAdviceRequest) -> GradeAdviceResponse:
     if req.p10 + req.p9 > 1:
-        raise ValueError("p10 + p9 не може перевищувати 1")
+        raise UnprocessableError("p10 + p9 не може перевищувати 1")
 
     p_lower = 1 - req.p10 - req.p9
     # Нижчі грейди консервативно оцінюємо як ціну raw.

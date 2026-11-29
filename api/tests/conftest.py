@@ -1,61 +1,126 @@
-"""Спільні налаштування тестів.
+"""Спільні фікстури.
 
-Тести йдуть на тимчасовій SQLite або на Postgres, якщо задано TEST_DATABASE_URL (так робить CI).
-Схему створюють міграції Alembic — тож тести перевіряють і їх.
+- БД: тимчасова SQLite або Postgres з TEST_DATABASE_URL (так робить CI). Схему створюють міграції Alembic.
+- Зовнішні сервіси підмінюються через app.dependency_overrides — без мережі й без monkeypatch.
 """
 
 import asyncio
 import os
 import tempfile
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 os.environ["MOCK_MODE"] = "true"
-os.environ["ANTHROPIC_API_KEY"] = ""
 os.environ["FREE_SCANS_PER_MONTH"] = "0"
+os.environ["CLAUDE_INPUT_PRICE_PER_MTOK"] = "5"
+os.environ["CLAUDE_OUTPUT_PRICE_PER_MTOK"] = "25"
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or (
     "sqlite+aiosqlite:///" + Path(tempfile.mkdtemp(), "test.db").as_posix()
 )
 
 import pytest
 from alembic.config import Config
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import delete
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from alembic import command
+from app.api import deps
 from app.core.config import settings
 from app.db.models import PortfolioItem, ScanLog, User
+from app.main import create_app
+from tests.fakes import FakeCatalog, FakePrices, FakeRecognizer
 
 API_DIR = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(scope="session", autouse=True)
-def migrated_db():
+def migrated_db() -> None:
     cfg = Config(str(API_DIR / "alembic.ini"))
     cfg.attributes["configure_logger"] = False
     command.downgrade(cfg, "base")
     command.upgrade(cfg, "head")
-    yield
+
+
+async def _wipe() -> None:
+    engine = create_async_engine(settings.database_url, poolclass=NullPool)
+    async with engine.begin() as conn:
+        for model in (ScanLog, PortfolioItem, User):
+            await conn.execute(delete(model))
+    await engine.dispose()
 
 
 @pytest.fixture(autouse=True)
-def clean_tables():
-    async def wipe():
-        engine = create_async_engine(settings.database_url, poolclass=NullPool)
-        async with engine.begin() as conn:
-            for model in (ScanLog, PortfolioItem, User):
-                await conn.execute(delete(model))
-        await engine.dispose()
-
-    asyncio.run(wipe())
-    yield
+def clean_tables() -> None:
+    asyncio.run(_wipe())
 
 
 @pytest.fixture(scope="session")
-def client(migrated_db):
-    from app.main import app
+def app(migrated_db: None) -> FastAPI:
+    return create_app()
 
+
+@pytest.fixture(scope="session")
+def _session_client(app: FastAPI) -> Iterator[TestClient]:
     # Один клієнт на всю сесію = один event loop (важливо для пулу з'єднань asyncpg).
     with TestClient(app) as c:
         yield c
+
+
+@pytest.fixture
+def client(app: FastAPI, _session_client: TestClient) -> Iterator[TestClient]:
+    yield _session_client
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def fake_prices(app: FastAPI) -> FakePrices:
+    fake = FakePrices()
+    app.dependency_overrides[deps.get_prices] = lambda: fake
+    return fake
+
+
+@pytest.fixture
+def fake_recognizer(app: FastAPI) -> FakeRecognizer:
+    fake = FakeRecognizer()
+    app.dependency_overrides[deps.get_recognizer] = lambda: fake
+    return fake
+
+
+@pytest.fixture
+def fake_catalog(app: FastAPI) -> FakeCatalog:
+    fake = FakeCatalog()
+    app.dependency_overrides[deps.get_catalog] = lambda: fake
+    return fake
+
+
+@pytest.fixture
+def with_settings(app: FastAPI):  # type: ignore[no-untyped-def]
+    """with_settings(free_scans_per_month=2) — змінити налаштування для одного тесту."""
+
+    def apply(**changes: object) -> None:
+        patched = settings.model_copy(update=changes)
+        app.dependency_overrides[deps.get_settings] = lambda: patched
+
+    return apply
+
+
+# ---------- Для async-тестів репозиторіїв ----------
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+@pytest.fixture
+async def db_engine() -> AsyncIterator[AsyncEngine]:
+    engine = create_async_engine(settings.database_url, poolclass=NullPool)
+    yield engine
+    await engine.dispose()
+
+
+@pytest.fixture
+async def session(db_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
+    async with async_sessionmaker(db_engine, expire_on_commit=False)() as s:
+        yield s

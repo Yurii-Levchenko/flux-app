@@ -12,21 +12,43 @@ def month_start(now: datetime | None = None) -> datetime:
     return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
-async def add(session: AsyncSession, log: ScanLog) -> ScanLog:
-    session.add(log)
-    await session.commit()
-    return log
+class ScanLogRepository:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
 
+    async def add(self, log: ScanLog) -> ScanLog:
+        self._session.add(log)
+        await self._session.commit()
+        return log
 
-async def count_billable_since(session: AsyncSession, user_id: str, since: datetime) -> int:
-    """Справжні (не тестові) успішні скани користувача — саме їх рахує ліміт Free."""
-    stmt = select(func.count(ScanLog.id)).where(
-        ScanLog.user_id == user_id,
-        ScanLog.mock.is_(False),
-        ScanLog.success.is_(True),
-        ScanLog.created_at >= since,
-    )
-    return int(await session.scalar(stmt) or 0)
+    async def count_billable_since(self, user_id: str, since: datetime) -> int:
+        """Справжні (не тестові) успішні скани користувача — саме їх рахує ліміт Free."""
+        stmt = select(func.count(ScanLog.id)).where(
+            ScanLog.user_id == user_id,
+            ScanLog.mock.is_(False),
+            ScanLog.success.is_(True),
+            ScanLog.created_at >= since,
+        )
+        return int(await self._session.scalar(stmt) or 0)
+
+    async def cost_summary(self, since: datetime | None = None) -> list["CostRow"]:
+        stmt = (
+            select(
+                ScanLog.model,
+                func.count(ScanLog.id),
+                func.avg(ScanLog.cost_usd),
+                func.sum(ScanLog.cost_usd),
+                func.avg(ScanLog.input_tokens),
+                func.avg(ScanLog.output_tokens),
+                func.avg(ScanLog.duration_ms),
+            )
+            .where(ScanLog.mock.is_(False), ScanLog.success.is_(True))
+            .group_by(ScanLog.model)
+        )
+        if since is not None:
+            stmt = stmt.where(ScanLog.created_at >= since)
+        rows = (await self._session.execute(stmt)).all()
+        return [CostRow(r[0], int(r[1]), *(_num(v) for v in r[2:])) for r in rows]
 
 
 @dataclass
@@ -38,26 +60,6 @@ class CostRow:
     avg_input_tokens: float | None
     avg_output_tokens: float | None
     avg_duration_ms: float | None
-
-
-async def cost_summary(session: AsyncSession, since: datetime | None = None) -> list[CostRow]:
-    stmt = (
-        select(
-            ScanLog.model,
-            func.count(ScanLog.id),
-            func.avg(ScanLog.cost_usd),
-            func.sum(ScanLog.cost_usd),
-            func.avg(ScanLog.input_tokens),
-            func.avg(ScanLog.output_tokens),
-            func.avg(ScanLog.duration_ms),
-        )
-        .where(ScanLog.mock.is_(False), ScanLog.success.is_(True))
-        .group_by(ScanLog.model)
-    )
-    if since is not None:
-        stmt = stmt.where(ScanLog.created_at >= since)
-    rows = (await session.execute(stmt)).all()
-    return [CostRow(r[0], int(r[1]), *(_num(v) for v in r[2:])) for r in rows]
 
 
 def _num(v: object) -> float | None:

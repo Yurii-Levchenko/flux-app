@@ -1,0 +1,201 @@
+"""TCGdex-клієнт, ціни й каталог — на справжньому коді з підміненим HTTP (httpx.MockTransport)."""
+
+from collections.abc import Callable
+from typing import Any
+
+import httpx
+import pytest
+
+from app.core.cache import TTLCache
+from app.core.errors import NotFoundError, UpstreamError
+from app.integrations.tcgdex import Card, TcgdexClient
+from app.schemas import CardReading
+from app.services.catalog import TcgdexCatalog, local_number, set_match_rank
+from app.services.pricing import GRADED_TODO_NOTE, NO_PRICES_NOTE, TcgdexPriceProvider, parse_price
+
+CHARIZARD: dict[str, Any] = {
+    "id": "base1-4",
+    "name": "Charizard",
+    "image": "https://assets.tcgdex.net/en/base/base1/4",
+    "set": {"name": "Base Set"},
+    "pricing": {
+        "tcgplayer": {
+            "unit": "USD",
+            "updated": "2026-11-29",
+            "holofoil": {"lowPrice": 500, "marketPrice": 1000, "highPrice": 3000},
+        },
+        "cardmarket": {"unit": "EUR", "updated": "2026-11-29", "low": 50, "trend": 400},
+    },
+}
+CARDS: dict[str, dict[str, Any]] = {
+    "base1-4": CHARIZARD,
+    "base2-4": {"id": "base2-4", "name": "Charizard", "set": {"name": "Base Set 2"}},
+    "ecard-6": {"id": "ecard-6", "name": "Charizard", "set": {"name": "Expedition Base Set"}},
+}
+SEARCH = [
+    {"id": "base2-4", "name": "Charizard", "localId": "4"},
+    {"id": "ecard-6", "name": "Charizard", "localId": "4"},
+    {"id": "base1-4", "name": "Charizard", "localId": "4", "image": "https://img/base1/4"},
+]
+
+Handler = Callable[[httpx.Request], httpx.Response]
+
+
+def tcgdex_handler(requests: list[httpx.Request]) -> Handler:
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        path = request.url.path
+        if path == "/cards":
+            if request.url.params.get("localId") == "999":
+                return httpx.Response(200, json=[])
+            return httpx.Response(200, json=SEARCH)
+        card_id = path.rsplit("/", 1)[-1]
+        if card_id in CARDS:
+            return httpx.Response(200, json=CARDS[card_id])
+        if card_id == "boom":
+            return httpx.Response(500)
+        return httpx.Response(404, json={"error": "not found"})
+
+    return handle
+
+
+def make_client(handler: Handler) -> TcgdexClient:
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="https://tcgdex.test")
+    cache: TTLCache[Card | None] = TTLCache(ttl_seconds=60)
+    return TcgdexClient(http, cache)
+
+
+@pytest.fixture
+def requests() -> list[httpx.Request]:
+    return []
+
+
+@pytest.fixture
+def tcgdex(requests: list[httpx.Request]) -> TcgdexClient:
+    return make_client(tcgdex_handler(requests))
+
+
+class TestClient:
+    @pytest.mark.anyio
+    async def test_get_card_is_cached(self, tcgdex: TcgdexClient, requests: list[httpx.Request]) -> None:
+        assert (await tcgdex.get_card("base1-4") or {})["name"] == "Charizard"
+        await tcgdex.get_card("base1-4")
+        assert len(requests) == 1
+
+    @pytest.mark.anyio
+    async def test_missing_card_is_none_and_cached(self, tcgdex: TcgdexClient, requests: list[httpx.Request]) -> None:
+        assert await tcgdex.get_card("nope") is None
+        assert await tcgdex.get_card("nope") is None
+        assert len(requests) == 1
+
+    @pytest.mark.anyio
+    async def test_server_error_is_upstream_error(self, tcgdex: TcgdexClient) -> None:
+        with pytest.raises(UpstreamError):
+            await tcgdex.get_card("boom")
+
+    @pytest.mark.anyio
+    async def test_network_error_is_upstream_error(self) -> None:
+        def down(_: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectError("no route")
+
+        with pytest.raises(UpstreamError):
+            await make_client(down).search("Pikachu")
+
+    @pytest.mark.anyio
+    async def test_search_passes_params(self, tcgdex: TcgdexClient, requests: list[httpx.Request]) -> None:
+        await tcgdex.search("Charizard", "4")
+        assert dict(requests[0].url.params) == {"name": "Charizard", "localId": "4"}
+
+    @pytest.mark.anyio
+    async def test_search_non_list_is_empty(self) -> None:
+        client = make_client(lambda _: httpx.Response(200, json={"unexpected": True}))
+        assert await client.search("x") == []
+
+
+class TestPricing:
+    def test_parse_full_card(self) -> None:
+        p = parse_price("base1-4", CHARIZARD)
+        assert p.name == "Charizard"
+        assert p.set_name == "Base Set"
+        assert p.image == "https://assets.tcgdex.net/en/base/base1/4/high.webp"
+        tcg, cm = p.raw
+        assert (tcg.source, tcg.currency, tcg.market, tcg.variant) == (
+            "TCGplayer (via TCGdex)",
+            "USD",
+            1000,
+            "holofoil",
+        )
+        assert (cm.currency, cm.market, cm.low) == ("EUR", 400, 50)
+        assert p.notes == [GRADED_TODO_NOTE]
+
+    def test_parse_card_without_prices(self) -> None:
+        p = parse_price("x", {"name": "X"})
+        assert p.raw == []
+        assert p.image is None
+        assert p.notes == [NO_PRICES_NOTE, GRADED_TODO_NOTE]
+
+    def test_mid_price_fallback(self) -> None:
+        p = parse_price("x", {"pricing": {"tcgplayer": {"normal": {"midPrice": 3}}}})
+        assert p.raw[0].market == 3
+        assert p.name == "x"
+
+    @pytest.mark.anyio
+    async def test_provider(self, tcgdex: TcgdexClient) -> None:
+        provider = TcgdexPriceProvider(tcgdex)
+        assert (await provider.get_price("base1-4")).raw[0].market == 1000
+        with pytest.raises(NotFoundError):
+            await provider.get_price("nope")
+
+
+class TestCatalog:
+    @pytest.mark.anyio
+    async def test_exact_set_ranked_first(self, tcgdex: TcgdexClient) -> None:
+        reading = CardReading(category="pokemon", name="Charizard", set_name="Base Set", number="4/102", confidence=1)
+        candidates = await TcgdexCatalog(tcgdex).find_candidates(reading)
+        assert [c.id for c in candidates] == ["base1-4", "base2-4", "ecard-6"]
+        assert candidates[0].set_name == "Base Set"
+        assert candidates[0].image == "https://img/base1/4/high.webp"
+
+    @pytest.mark.anyio
+    async def test_without_set_keeps_search_order(self, tcgdex: TcgdexClient, requests: list[httpx.Request]) -> None:
+        reading = CardReading(category="pokemon", name="Charizard", confidence=1)
+        candidates = await TcgdexCatalog(tcgdex).find_candidates(reading, limit=2)
+        assert [c.id for c in candidates] == ["base2-4", "ecard-6"]
+        assert len(requests) == 1  # без сету деталі карток не потрібні
+
+    @pytest.mark.anyio
+    async def test_retries_by_name_when_number_finds_nothing(
+        self, tcgdex: TcgdexClient, requests: list[httpx.Request]
+    ) -> None:
+        reading = CardReading(category="pokemon", name="Charizard", number="999/102", confidence=1)
+        assert await TcgdexCatalog(tcgdex).find_candidates(reading)
+        assert [dict(r.url.params) for r in requests] == [
+            {"name": "Charizard", "localId": "999"},
+            {"name": "Charizard"},
+        ]
+
+    @pytest.mark.anyio
+    async def test_sports_cards_not_supported_yet(self, tcgdex: TcgdexClient, requests: list[httpx.Request]) -> None:
+        reading = CardReading(category="sports", name="Michael Jordan", confidence=1)
+        assert await TcgdexCatalog(tcgdex).find_candidates(reading) == []
+        assert requests == []
+
+    @pytest.mark.parametrize(
+        ("number", "expected"),
+        [("4/102", "4"), ("025", "025"), (" 7 / 30", "7"), ("", None), (None, None), ("/5", None)],
+    )
+    def test_local_number(self, number: str | None, expected: str | None) -> None:
+        assert local_number(number) == expected
+
+    @pytest.mark.parametrize(
+        ("got", "wanted", "rank"),
+        [
+            ("Base Set", "base set", 0),
+            ("Base Set 2", "Base Set", 1),
+            ("Jungle", "Base Set", 2),
+            (None, "Base Set", 2),
+            ("Base Set", None, 2),
+        ],
+    )
+    def test_set_match_rank(self, got: str | None, wanted: str | None, rank: int) -> None:
+        assert set_match_rank(got, wanted) == rank

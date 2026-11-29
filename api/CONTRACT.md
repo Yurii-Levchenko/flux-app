@@ -1,4 +1,4 @@
-# Контракт API Flux (v0.3.0)
+# Контракт API Flux (v0.4.0)
 
 Для розробки застосунку. Інтерактивна версія з кнопкою «Try it out» — `/docs` (Swagger), машинна — `/openapi.json`. Якщо змінюєш відповіді бекенду, онови цей файл і попередь розробника застосунку.
 
@@ -166,7 +166,7 @@ curl -X POST http://127.0.0.1:8000/grade-advice -H "Content-Type: application/js
 | `card_id` | string | ID картки з каталогу (з `/scan` → `candidates[].id`) |
 | `name`, `set_name`, `image` | string | з каталогу, заповнюються автоматично |
 | `quantity` | int | кількість, 1–10 000 |
-| `purchase_price` | float \| null | ціна купівлі за 1 шт., USD |
+| `purchase_price` | float \| null | ціна купівлі за 1 шт., USD; округлюється до центів |
 | `condition` | `raw` \| `graded` | у слабі чи ні |
 | `grade_company`, `grade` | string \| null | напр. `PSA`, `9` |
 | `variant` | string \| null | варіант ціни TCGplayer (`holofoil`, `normal`, `reverseHolofoil`…). `null` — обираємо автоматично |

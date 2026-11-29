@@ -7,9 +7,9 @@ import pytest
 from app.container import build_container
 from app.core.config import Settings
 from app.core.errors import AppError, NotFoundError
-from app.core.middleware import RequestContextMiddleware
 from app.integrations.claude import ClaudeRecognizer
 from app.integrations.mock import MOCK_CANDIDATES, MockRecognizer, StaticCatalog
+from app.observability.middleware import RequestContextMiddleware
 from app.repositories.scans import month_start
 from app.schemas import CardReading
 from app.services.catalog import TcgdexCatalog

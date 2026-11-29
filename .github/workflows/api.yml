@@ -2,10 +2,10 @@ name: api
 
 on:
   pull_request:
-    paths: ["api/**", ".github/workflows/api.yml"]
+    paths: ["api/**", "ops/**", "docker-compose.yml", ".github/workflows/api.yml"]
   push:
     branches: [main]
-    paths: ["api/**", ".github/workflows/api.yml"]
+    paths: ["api/**", "ops/**", "docker-compose.yml", ".github/workflows/api.yml"]
 
 # Мінімальні права токена GitHub (OWASP A03/A08: ланцюг постачання).
 permissions:
@@ -29,6 +29,24 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy
+
+  ops:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - name: Правила й конфіг Prometheus
+        run: |
+          docker run --rm -v "$PWD/ops/prometheus:/etc/prometheus" --entrypoint promtool prom/prometheus:v2.55.1 check rules /etc/prometheus/alerts.yml
+          docker run --rm -v "$PWD/ops/prometheus:/etc/prometheus" --entrypoint promtool prom/prometheus:v2.55.1 check config /etc/prometheus/prometheus.yml
+      - name: Конфіг Alertmanager
+        run: |
+          echo dummy > ops/alertmanager/telegram_token
+          docker run --rm -v "$PWD/ops/alertmanager:/etc/alertmanager" --entrypoint amtool prom/alertmanager:v0.27.0 check-config /etc/alertmanager/alertmanager.yml
+      - name: docker compose валідний
+        run: docker compose --profile observability config --quiet
 
   audit:
     runs-on: ubuntu-latest
@@ -78,6 +96,6 @@ jobs:
         run: |
           docker run -d --name api -p 8000:8000 -e MOCK_MODE=true -e AUTH_MODE=dev flux-api
           for i in $(seq 1 30); do curl -sf localhost:8000/health && break; sleep 1; done
-          curl -sf localhost:8000/health | grep '"status":"ok"'
+          curl -sf localhost:8000/health/ready | grep '"status":"ok"'
           curl -sf -X POST localhost:8000/scan -F "image=@tests/fixtures/card.jpg;type=image/jpeg" | grep base1-4
           docker logs api

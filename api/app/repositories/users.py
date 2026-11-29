@@ -23,7 +23,10 @@ class UserRepository:
         now = now or datetime.now(UTC)
         user = await self._session.get(User, principal.user_id)
         if user is None:
-            return await self._create(principal, now)
+            created = await self._create(principal, now)
+            created.is_new = True
+            return created
+        user.is_new = False
 
         changed = False
         last_seen = user.last_seen_at if user.last_seen_at.tzinfo else user.last_seen_at.replace(tzinfo=UTC)

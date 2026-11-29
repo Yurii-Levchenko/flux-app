@@ -39,6 +39,20 @@ uv pip compile requirements-dev.in --universal --python-version 3.12 --generate-
 pip-audit -r requirements.txt --require-hashes   # відомі вразливості (те саме в CI)
 ```
 
+## Спостережуваність
+
+| Що | Як |
+|---|---|
+| Health | `/health/live` (процес), `/health/ready` (БД) |
+| Логи | `LOG_FORMAT=json` → stdout з `request_id`, `trace_id`, псевдонімом користувача; збирає Render / Loki / Filebeat |
+| Метрики | `GET /metrics` (Prometheus); у продакшні з `METRICS_TOKEN` |
+| Трейси | OpenTelemetry, вмикається `OTEL_EXPORTER_OTLP_ENDPOINT` |
+| Алерти | `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` — ERROR у чат; правила Prometheus → Alertmanager → Telegram (`../ops/`) |
+| Аналітика | `python -m app.scripts.activity --days 7` — активні користувачі, воронка «скан → портфель» |
+| Локально | `docker compose --profile observability up` → Grafana http://localhost:3000 (дашборд «Flux API»), Prometheus :9090 |
+
+Архітектура і рішення — [../system-design/](../system-design/README.md).
+
 ## Безпека
 
 Автентифікація (Supabase Auth, JWT), авторизація, OWASP Top 10:2025 і захист даних — [../docs/security.md](../docs/security.md).
@@ -62,7 +76,8 @@ app/
   db/                моделі SQLAlchemy, сесія
   schemas/           контракт API (Pydantic)
   auth/              перевірка JWT Supabase (JWKS), Principal
-  core/              налаштування, помилки, кеш, rate limit, заголовки безпеки, логування, middleware
+  core/              налаштування, помилки й обробники, кеш, rate limit, заголовки безпеки
+  observability/     логи (JSON), метрики Prometheus, трейсинг OTel, Telegram-алерти, middleware
   scripts/           службові скрипти
 alembic/             міграції схеми БД
 tests/               api/ (HTTP), unit/ (логіка й адаптери), db/ (репозиторії)

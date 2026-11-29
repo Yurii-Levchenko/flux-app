@@ -8,10 +8,23 @@ services:
     rootDir: api
     plan: free
     region: frankfurt
-    healthCheckPath: /health
+    healthCheckPath: /health/ready
     envVars:
       - key: ENVIRONMENT
         value: production
+      # Спостережуваність: JSON-логи (Render log streams → Loki / Better Stack), метрики, трейси, алерти.
+      - key: LOG_FORMAT
+        value: json
+      - key: METRICS_TOKEN
+        generateValue: true
+      - key: OTEL_EXPORTER_OTLP_ENDPOINT
+        sync: false
+      - key: OTEL_EXPORTER_OTLP_HEADERS
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
       # Автентифікація: JWT від Supabase Auth (OAuth Google/Apple, анонімний вхід). Перевірка через JWKS.
       - key: AUTH_MODE
         value: supabase

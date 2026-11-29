@@ -61,6 +61,15 @@
 - OWASP Top 10:2025: RLS у Postgres, заголовки безпеки, захист продакшн-конфігурації, rate limit, перевірка фото за вмістом, lock-файли з хешами, pip-audit, Dependabot, дії CI на SHA, TLS до БД, термін зберігання журналу.
 - 184 тести, покриття 100%. Деталі — [security.md](security.md).
 
+## Етап 9. Спостережуваність, помилки, system design ✅
+
+- Health: `/health/live`, `/health/ready`.
+- Помилки: один формат `{detail, code, request_id}` для всіх відповідей (404/405/422 теж); БД недоступна → 503, конфлікт → 409; 422 не повертає введених даних.
+- JSON-логи, метрики Prometheus, трейси OpenTelemetry, Telegram-алерти, правила Prometheus + Alertmanager, дашборд Grafana (`ops/`).
+- Продуктові події `activity_events` (в одній транзакції з дією) і звіт активності.
+- `system-design/`: system design (CAP, транзакції, схема БД, потоки, етапи, навантаження) і 12 ADR.
+- Знайдено: інструментація OTel не підтримує SQLAlchemy 2.1 (SQL-спани тихо зникали) → SQLAlchemy 2.0.x.
+
 ## Далі ⏳
 
 - Ціни PSA 9 / PSA 10 (картка в Trello) → автоматичні ціни в `/grade-advice` і вартість грейдованих карток у портфелі.

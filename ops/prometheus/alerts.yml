@@ -1,0 +1,56 @@
+# Правила алертів. Пороги — стартові для MVP, уточнюються за реальним трафіком.
+groups:
+  - name: flux-api
+    rules:
+      - alert: FluxApiDown
+        expr: up{job="flux-api"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "flux-api не відповідає 2+ хвилини"
+
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(flux_http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(flux_http_requests_total[5m])), 0.001) > 0.05
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "Понад 5% відповідей — 5xx (5 хв)"
+
+      - alert: SlowRequests
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(flux_http_request_duration_seconds_bucket{route!="/scan"}[5m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "p95 затримки (крім /scan) > 1 с"
+
+      - alert: ScanFailuresSpike
+        expr: |
+          sum(rate(flux_scans_total{result="failed"}[10m]))
+            / clamp_min(sum(rate(flux_scans_total[10m])), 0.001) > 0.2
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Понад 20% сканів не розпізнаються (Claude?)"
+
+      - alert: AuthFailuresSpike
+        expr: sum(rate(flux_auth_failures_total[5m])) * 60 > 30
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Понад 30 невдалих автентифікацій на хвилину — можлива атака або збій Supabase"
+
+      - alert: UpstreamErrors
+        expr: sum by (service) (rate(flux_upstream_errors_total[5m])) * 60 > 5
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Зовнішній сервіс {{ $labels.service }} відповідає помилками"
+
+      - alert: ScanBudgetBurn
+        expr: increase(flux_scan_cost_usd_total[1h]) > 5
+        labels: { severity: warning }
+        annotations:
+          summary: "Скани коштували понад $5 за годину — перевір трафік і ліміти"

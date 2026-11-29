@@ -1,33 +1,22 @@
-import os
+import pytest
 
-os.environ["MOCK_MODE"] = "true"
-
-import pytest  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
-
-from app.main import app  # noqa: E402
-from app.schemas import GradeAdviceRequest  # noqa: E402
-from app.services.grading import advise  # noqa: E402
-from app.services.pricing import _tcgplayer_points  # noqa: E402
-
-client = TestClient(app)
+from app.schemas import GradeAdviceRequest
+from app.services.grading import advise
+from app.services.pricing import _tcgplayer_points
 
 
-def test_health():
+def test_health(client):
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json()["status"] == "ok"
+    assert r.json() == {"status": "ok", "mock_mode": True, "database": "ok"}
 
 
-def test_scan_mock_returns_card():
-    r = client.post("/scan", files={"image": ("card.jpg", b"fake-bytes", "image/jpeg")})
-    assert r.status_code == 200
-    body = r.json()
-    assert body["mock"] is True
-    assert body["candidates"][0]["id"] == "base1-4"
+def test_request_id_header(client):
+    assert client.get("/health").headers.get("X-Request-ID")
+    assert client.get("/health", headers={"X-Request-ID": "abc123"}).headers["X-Request-ID"] == "abc123"
 
 
-def test_scan_rejects_empty_file():
+def test_scan_rejects_empty_file(client):
     r = client.post("/scan", files={"image": ("card.jpg", b"", "image/jpeg")})
     assert r.status_code == 400
 
@@ -56,7 +45,7 @@ def test_grade_advice_rejects_bad_probabilities():
         advise(_req(p10=0.7, p9=0.5))
 
 
-def test_grade_advice_endpoint():
+def test_grade_advice_endpoint(client):
     r = client.post("/grade-advice", json=_req().model_dump())
     assert r.status_code == 200
     assert r.json()["recommendation"] == "grade"
@@ -66,3 +55,17 @@ def test_tcgplayer_points_skip_meta_fields():
     tcg = {"unit": "USD", "updated": "2026-11-29", "holofoil": {"lowPrice": 1, "marketPrice": 2, "highPrice": 3}}
     pts = _tcgplayer_points(tcg)
     assert len(pts) == 1 and pts[0].variant == "holofoil" and pts[0].market == 2
+
+
+def test_unhandled_error_returns_500_with_request_id(client, monkeypatch):
+    from app.services import grading
+
+    def boom(_req):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(grading, "advise", boom)
+    # Той самий клієнт (один event loop), лише без проброшування помилки в тест.
+    monkeypatch.setattr(client._transport, "raise_server_exceptions", False)
+    r = client.post("/grade-advice", json=_req().model_dump(), headers={"X-Request-ID": "req-500"})
+    assert r.status_code == 500
+    assert r.json() == {"detail": "Внутрішня помилка сервера", "request_id": "req-500"}

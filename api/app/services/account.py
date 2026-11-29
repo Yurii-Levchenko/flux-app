@@ -8,13 +8,21 @@ from app.repositories.portfolio import PortfolioRepository
 from app.repositories.scans import ScanLogRepository
 from app.repositories.users import UserRepository
 from app.schemas import AccountExport, ExportedPortfolioItem, ExportedScan, MeResponse
+from app.services.activity import ActivityTracker, Event, NullTracker
 
 log = logging.getLogger("flux.account")
 USER_NOT_FOUND = "Користувача не знайдено"
 
 
 class AccountService:
-    def __init__(self, users: UserRepository, portfolio: PortfolioRepository, scans: ScanLogRepository) -> None:
+    def __init__(
+        self,
+        users: UserRepository,
+        portfolio: PortfolioRepository,
+        scans: ScanLogRepository,
+        activity: ActivityTracker | None = None,
+    ) -> None:
+        self._activity = activity or NullTracker()
         self._users = users
         self._portfolio = portfolio
         self._scans = scans
@@ -36,6 +44,8 @@ class AccountService:
         profile = await self.me(user_id)
         items = await self._portfolio.list_for_user(user_id)
         scans = await self._scans.list_for_user(user_id)
+        self._activity.track(Event.DATA_EXPORTED, user_id)
+        await self._activity.commit()
         return AccountExport(
             profile=profile,
             portfolio=[
@@ -69,6 +79,7 @@ class AccountService:
 
     async def delete(self, user_id: str) -> None:
         """Портфель видаляється, журнал сканів знеособлюється (для статистики вартості без прив'язки до людини)."""
+        self._activity.track(Event.ACCOUNT_DELETED, None)  # без user_id: подія лишається, людина зникає
         if not await self._users.delete(user_id):
             raise NotFoundError(USER_NOT_FOUND)
         log.info("account deleted")  # без ID: після видалення людину не можна ідентифікувати з логів

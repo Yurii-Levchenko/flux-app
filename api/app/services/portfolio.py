@@ -15,6 +15,7 @@ from app.schemas import (
     PortfolioResponse,
     PriceResponse,
 )
+from app.services.activity import ActivityTracker, Event, NullTracker
 from app.services.ports import PriceProvider
 
 ITEM_NOT_FOUND = "Позицію не знайдено"
@@ -23,9 +24,12 @@ PRICE_CONCURRENCY = 10
 
 
 class PortfolioService:
-    def __init__(self, repo: PortfolioRepository, prices: PriceProvider) -> None:
+    def __init__(
+        self, repo: PortfolioRepository, prices: PriceProvider, activity: ActivityTracker | None = None
+    ) -> None:
         self._repo = repo
         self._prices = prices
+        self._activity = activity or NullTracker()
 
     async def add_item(self, user_id: str, data: PortfolioItemCreate) -> PortfolioItem:
         # Перевіряємо, що картка існує, і беремо назву, сет і зображення з каталогу.
@@ -36,7 +40,8 @@ class PortfolioService:
         row = PortfolioRow(
             user_id=user_id, name=price.name, set_name=price.set_name, image=price.image, **data.model_dump()
         )
-        return to_schema(await self._repo.add(row), price)
+        self._activity.track(Event.PORTFOLIO_ITEM_ADDED, user_id, {"condition": data.condition})
+        return to_schema(await self._repo.add(row), price)  # один commit: позиція + подія
 
     async def get_item(self, user_id: str, item_id: int) -> PortfolioItem:
         row = await self._get_row(user_id, item_id)
@@ -48,6 +53,7 @@ class PortfolioService:
         return to_schema(row, await self._safe_price(row.card_id))
 
     async def delete_item(self, user_id: str, item_id: int) -> None:
+        self._activity.track(Event.PORTFOLIO_ITEM_REMOVED, user_id)
         if not await self._repo.remove(user_id, item_id):
             raise NotFoundError(ITEM_NOT_FOUND)
 

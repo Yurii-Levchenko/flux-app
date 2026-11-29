@@ -62,7 +62,7 @@ def test_prices_fetched_once_per_card(client: TestClient, fake_prices: FakePrice
 def test_unknown_card_404(client: TestClient, fake_prices: FakePrices) -> None:
     r = add(client, "nope-1")
     assert r.status_code == 404
-    assert r.json() == {"detail": "Картку nope-1 не знайдено в каталозі"}
+    assert r.json()["detail"] == "Картку nope-1 не знайдено в каталозі"
 
 
 def test_add_validation(client: TestClient, fake_prices: FakePrices) -> None:

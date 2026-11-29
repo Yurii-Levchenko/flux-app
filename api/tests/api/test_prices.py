@@ -13,7 +13,7 @@ def test_price(client: TestClient, fake_prices: FakePrices) -> None:
 def test_price_not_found(client: TestClient, fake_prices: FakePrices) -> None:
     r = client.get("/price/nope")
     assert r.status_code == 404
-    assert r.json() == {"detail": "Картку nope не знайдено"}
+    assert r.json()["detail"] == "Картку nope не знайдено"
 
 
 def test_price_upstream_error(client: TestClient, fake_prices: FakePrices) -> None:

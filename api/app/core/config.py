@@ -27,6 +27,8 @@ class Settings(BaseSettings):
 
     environment: str = "local"
     log_level: str = "INFO"
+    # text — для людини (локально), json — для збирачів логів (Filebeat, Loki, Better Stack).
+    log_format: Literal["text", "json"] = "text"
     cors_origins: str = "*"
     # Swagger (/docs) і схема (/openapi.json). None — увімкнено всюди, крім продакшну.
     docs_enabled: bool | None = None
@@ -42,6 +44,19 @@ class Settings(BaseSettings):
     jwt_audience: str = "authenticated"
     jwt_leeway_seconds: int = 30
     jwks_cache_seconds: int = 600
+
+    # --- Спостережуваність ---
+    # /metrics (Prometheus). Якщо токен задано — потрібен Authorization: Bearer <токен>.
+    # Без токена ендпоінт доступний лише поза продакшном.
+    metrics_token: SecretStr | None = None
+    # Трейсинг OpenTelemetry: вмикається, якщо задано endpoint (напр. Grafana Cloud OTLP).
+    otel_exporter_otlp_endpoint: str | None = None
+    otel_exporter_otlp_headers: SecretStr | None = None
+    otel_service_name: str = "flux-api"
+    # Сповіщення про помилки в Telegram (бот + чат команди).
+    telegram_bot_token: SecretStr | None = None
+    telegram_chat_id: str | None = None
+    telegram_dedupe_seconds: int = 600
 
     # --- Захист від зловживань ---
     rate_limit_scan_per_minute: int = 10
@@ -111,6 +126,19 @@ class Settings(BaseSettings):
         if problems:
             raise ValueError("Небезпечна конфігурація для продакшну: " + "; ".join(problems))
         return self
+
+    @property
+    def otel_headers_value(self) -> str | None:
+        return self.otel_exporter_otlp_headers.get_secret_value() if self.otel_exporter_otlp_headers else None
+
+    @property
+    def telegram_enabled(self) -> bool:
+        return self.telegram_bot_token is not None and bool(self.telegram_chat_id)
+
+    @property
+    def metrics_public(self) -> bool:
+        """Чи віддавати /metrics без токена."""
+        return self.metrics_token is None and not self.is_production
 
     @property
     def is_production(self) -> bool:

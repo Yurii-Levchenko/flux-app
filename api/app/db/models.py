@@ -3,11 +3,13 @@
 from datetime import UTC, datetime
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -38,6 +40,9 @@ class User(Base):
     auth_provider: Mapped[str | None] = mapped_column(String(30))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
+
+    # Не колонка: позначка «щойно створений» для аналітики першого входу.
+    is_new = False
 
     portfolio_items: Mapped[list["PortfolioItem"]] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
@@ -95,3 +100,17 @@ class ScanLog(Base):
     output_tokens: Mapped[int | None] = mapped_column(Integer)
     cost_usd: Mapped[float | None] = mapped_column(Numeric(10, 6, asdecimal=False))
     duration_ms: Mapped[int | None] = mapped_column(Integer)
+
+
+class ActivityEvent(Base):
+    """Продуктова подія (воронка: вхід → скан → портфель). Без особистих даних у `props`.
+    При видаленні акаунта події знеособлюються (user_id = NULL) — агрегати лишаються."""
+
+    __tablename__ = "activity_events"
+    __table_args__ = (Index("ix_activity_events_name_created_at", "name", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    name: Mapped[str] = mapped_column(String(50))
+    props: Mapped[dict[str, object] | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())

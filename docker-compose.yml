@@ -24,11 +24,42 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://flux:flux@db:5432/flux
       ENVIRONMENT: docker
+      AUTH_MODE: dev
+      LOG_FORMAT: json
     ports:
       - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
+
+  # --- Спостережуваність (необов'язково): docker compose --profile observability up ---
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: [observability]
+    volumes:
+      - ./ops/prometheus:/etc/prometheus:ro
+    ports:
+      - "9090:9090"
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    profiles: [observability]
+    volumes:
+      - ./ops/alertmanager:/etc/alertmanager:ro
+    ports:
+      - "9093:9093"
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    profiles: [observability]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
 
 volumes:
   pgdata:

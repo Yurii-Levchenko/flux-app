@@ -1,0 +1,15 @@
+# Алерти Prometheus → Telegram (вбудована інтеграція Alertmanager, окремий сервіс не потрібен).
+# Токен бота — у файлі ops/alertmanager/telegram_token (не в git), chat_id — групи команди.
+route:
+  receiver: telegram
+  group_by: [alertname]
+  group_wait: 30s
+  repeat_interval: 4h
+
+receivers:
+  - name: telegram
+    telegram_configs:
+      - bot_token_file: /etc/alertmanager/telegram_token
+        chat_id: -1000000000000  # заглушка: замінити на chat id групи команди
+        parse_mode: ""
+        message: '{{ range .Alerts }}{{ if eq .Status "firing" }}🚨{{ else }}✅{{ end }} {{ .Labels.alertname }}: {{ .Annotations.summary }}{{ "\n" }}{{ end }}'

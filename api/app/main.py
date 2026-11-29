@@ -4,43 +4,59 @@ import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from opentelemetry.sdk.trace.export import SpanExporter
 
-from app.api.routes import account, grading, health, portfolio, prices, scan
+from app.api.routes import account, grading, health, metrics, portfolio, prices, scan
 from app.container import Container, build_container
 from app.core.config import Settings, settings
-from app.core.errors import AppError
-from app.core.logging import request_id_var, setup_logging
-from app.core.middleware import RequestContextMiddleware
+from app.core.error_handlers import register_error_handlers
 from app.core.security_headers import SecurityHeadersMiddleware
 from app.db.session import engine
+from app.main_version import VERSION
+from app.observability.logging import setup_logging
+from app.observability.middleware import RequestContextMiddleware
+from app.observability.telegram import TelegramAlertHandler, telegram_sender
+from app.observability.tracing import setup_tracing
 
 log = logging.getLogger("flux.api")
-VERSION = "0.5.0"
+
+
+def _alert_handlers(cfg: Settings) -> list[logging.Handler]:
+    if not (cfg.telegram_enabled and cfg.telegram_bot_token and cfg.telegram_chat_id):
+        return []
+    send = telegram_sender(cfg.telegram_bot_token.get_secret_value(), cfg.telegram_chat_id)
+    return [TelegramAlertHandler(send=send, environment=cfg.environment, dedupe_seconds=cfg.telegram_dedupe_seconds)]
 
 
 def create_app(
-    app_settings: Settings = settings, container_factory: Callable[[Settings], Container] = build_container
+    app_settings: Settings = settings,
+    container_factory: Callable[[Settings], Container] = build_container,
+    span_exporter: SpanExporter | None = None,
 ) -> FastAPI:
-    setup_logging(app_settings.log_level)
+    setup_logging(app_settings.log_level, app_settings.log_format, _alert_handlers(app_settings))
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         container = container_factory(app_settings)
         app.state.container = container
         log.info(
-            "start: env=%s, db=%s, mock_scan=%s",
+            "start: version=%s env=%s db=%s mock_scan=%s auth=%s",
+            VERSION,
             app_settings.environment,
             engine.url.drivername,
             app_settings.scan_is_mock,
+            app_settings.auth_mode,
         )
         try:
             yield
         finally:
+            log.info("shutdown")
             await container.aclose()
             await engine.dispose()
+            if tracer_provider is not None:
+                tracer_provider.shutdown()  # дописати буфер спанів перед зупинкою
 
     app = FastAPI(
         title="Flux API",
@@ -61,23 +77,12 @@ def create_app(
     )
     app.add_middleware(SecurityHeadersMiddleware, hsts=app_settings.is_production)
     app.add_middleware(RequestContextMiddleware)
+    register_error_handlers(app)
 
-    @app.exception_handler(AppError)
-    async def app_error(_: Request, exc: AppError) -> JSONResponse:
-        return JSONResponse(status_code=exc.status_code, content={"detail": exc.message}, headers=exc.headers)
-
-    @app.exception_handler(Exception)
-    async def unhandled(request: Request, _: Exception) -> JSONResponse:
-        rid = request_id_var.get()
-        log.exception("unhandled error on %s %s", request.method, request.url.path)
-        return JSONResponse(
-            status_code=500,
-            content={"detail": "Внутрішня помилка сервера", "request_id": rid},
-            headers={"X-Request-ID": rid},
-        )
-
-    for module in (health, scan, prices, grading, portfolio, account):
+    for module in (health, metrics, scan, prices, grading, portfolio, account):
         app.include_router(module.router)
+
+    tracer_provider = setup_tracing(app, engine, app_settings, exporter=span_exporter)
     return app
 
 

@@ -41,7 +41,9 @@ def add(api: TestClient, token: str, card_id: str = "base1-4") -> int:
 def test_no_token_is_401(api: TestClient) -> None:
     r = api.get("/portfolio")
     assert r.status_code == 401
-    assert r.json() == {"detail": "Потрібна автентифікація"}
+    assert r.json()["detail"] == "Потрібна автентифікація"
+    assert r.json()["code"] == "unauthorized"
+    assert r.json()["request_id"] == r.headers["X-Request-ID"]
     assert r.headers["WWW-Authenticate"] == "Bearer"
 
 
@@ -53,7 +55,7 @@ def test_x_user_id_is_ignored_in_supabase_mode(api: TestClient) -> None:
 def test_invalid_token_is_401_without_details(api: TestClient, supa: FakeSupabase) -> None:
     r = api.get("/portfolio", headers=bearer(supa.token(role="anon")))
     assert r.status_code == 401
-    assert r.json() == {"detail": "Потрібна автентифікація"}  # причину бачить лише лог
+    assert r.json()["detail"] == "Потрібна автентифікація"  # причину бачить лише лог
 
 
 def test_users_cannot_access_each_other(api: TestClient, supa: FakeSupabase) -> None:

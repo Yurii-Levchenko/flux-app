@@ -49,7 +49,7 @@ def test_scan_without_user_header_works_when_no_limit(client: TestClient) -> Non
 def test_scan_rejects_empty_file(client: TestClient) -> None:
     r = client.post("/scan", files={"image": ("card.jpg", b"", "image/jpeg")})
     assert r.status_code == 400
-    assert r.json() == {"detail": "Порожній файл"}
+    assert r.json()["detail"] == "Порожній файл"
 
 
 def test_scan_rejects_too_large_file(client: TestClient, with_settings: WithSettings) -> None:
@@ -105,6 +105,7 @@ def test_free_scan_limit(
     r = client.post("/scan", files=IMG, headers=USER)
     assert r.status_code == 429
     assert "PRO" in r.json()["detail"]
+    assert r.json()["code"] == "free_scan_limit"  # застосунок показує пейвол
     # Інший користувач має свій ліміт.
     assert client.post("/scan", files=IMG, headers={"X-User-Id": "other-device-02"}).status_code == 200
     # Без X-User-Id при увімкненому ліміті — помилка.
@@ -118,7 +119,7 @@ def test_failed_recognition_is_logged_and_not_counted(
     fake_recognizer.error = UnprocessableError("Не вдалося прочитати картку")
     r = client.post("/scan", files=IMG, headers=USER)
     assert r.status_code == 422
-    assert r.json() == {"detail": "Не вдалося прочитати картку"}
+    assert r.json()["detail"] == "Не вдалося прочитати картку"
     log = scan_logs()[-1]
     assert log.success is False
     assert log.error == "Не вдалося прочитати картку"

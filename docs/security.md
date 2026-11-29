@@ -30,7 +30,7 @@
 | A06 | Insecure Design | Ліміти: частота сканів (за замовчуванням 10 на хвилину) і змін (60 на хвилину) на користувача або IP, місячний ліміт безкоштовних сканів, розмір фото (читаємо не більше ліміту). Тип фото перевіряється за вмістом, а не за `Content-Type`. Кеш і rate limiter мають обмежену пам'ять |
 | A07 | Authentication Failures | Повна перевірка JWT (див. вище), захист від `alg: none` і підміни алгоритму (HS256 з публічним ключем). Оновлення JWKS при ротації ключів, але не частіше разу на 30 с (флуд невідомими `kid` не навантажує Supabase). 401 без деталей; причина — лише в лозі |
 | A08 | Software or Data Integrity Failures | Хеші залежностей; закріплені SHA дій CI; міграції схеми в git, перевірка `alembic check`; PR обов'язкові для `main` |
-| A09 | Security Logging and Alerting Failures | У лог пишемо невдалі автентифікації (причина, IP, шлях — **без токена**), спрацювання rate limit, помилки JWKS, 500. У кожному рядку `request_id`, який повертається клієнту. Алерти — див. «Відкриті питання» |
+| A09 | Security Logging and Alerting Failures | У лог пишемо невдалі автентифікації (причина, IP, шлях — **без токена**), спрацювання rate limit, помилки JWKS, 500; метрики `flux_auth_failures_total`, `flux_rate_limited_total`. JSON-логи з `request_id` і `trace_id`, псевдонім користувача замість ID. Алерти: Telegram на ERROR, правило `AuthFailuresSpike` |
 | A10 | Mishandling of Exceptional Conditions | Fail closed: JWKS недоступний → 503, а не пропуск; немає верифікатора → 503. Якщо JWKS «ліг», працюємо з кешованими ключами. Єдиний обробник помилок, 500 без стектрейсу назовні. Таймаути й повтори для зовнішніх сервісів |
 
 Тести безпеки: `tests/unit/test_jwt_verifier.py`, `tests/api/test_auth_supabase.py`, `tests/unit/test_security.py`.
@@ -78,6 +78,6 @@
 
 - **Видалення в Supabase Auth.** `DELETE /me` видаляє дані бекенду, а сам акаунт Auth видаляє застосунок через Supabase (`supabase.auth.admin` потребує service role key — не тримати його в застосунку; варіант — Edge Function).
 - **Rate limit у пам'яті процесу.** Коли буде більше одного інстансу сервера — Redis.
-- **Алерти.** Логи Render → Sentry або Better Stack зі сповіщенням про сплески 401, 429 і 5xx.
+- **Алерти** реалізовано: Telegram-бот на ERROR і правила Prometheus (сплески 401, 429, 5xx) → Alertmanager → Telegram. На сервері лишилося задати `TELEGRAM_*` і підключити збирач метрик.
 - **Скан без входу.** `/scan` без токена дозволено, коли ліміт безкоштовних сканів вимкнено (захищає rate limit за IP). Перед запуском реклами варто вимагати хоча б анонімний вхід (`FREE_SCANS_PER_MONTH` > 0 вмикає це автоматично).
 - **Docker-образ** закріплено на тегу `python:3.12-slim-bookworm`; закріплення на digest — коли буде локальний Docker.

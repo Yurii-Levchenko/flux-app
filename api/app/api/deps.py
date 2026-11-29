@@ -17,10 +17,13 @@ from app.core.config import Settings
 from app.core.errors import AuthenticationError, LimitExceededError, ServiceUnavailableError
 from app.core.rate_limit import RateLimiter
 from app.db.session import get_session
+from app.observability import metrics
+from app.observability.context import user_ref, user_ref_var
 from app.repositories.portfolio import PortfolioRepository
 from app.repositories.scans import ScanLogRepository
 from app.repositories.users import UserRepository
 from app.services.account import AccountService
+from app.services.activity import DbActivityTracker, Event
 from app.services.portfolio import PortfolioService
 from app.services.ports import CardCatalog, CardRecognizer, PriceProvider
 from app.services.scan import ScanService
@@ -97,7 +100,12 @@ async def optional_principal(
         log.warning("auth failed: %s (client=%s, path=%s)", e.reason, client, request.url.path)
         raise
     if principal is not None:
-        await UserRepository(session).touch(principal)
+        user_ref_var.set(user_ref(principal.user_id))
+        user = await UserRepository(session).touch(principal)
+        if user.is_new:
+            tracker = DbActivityTracker(session)
+            tracker.track(Event.USER_SIGNED_UP, principal.user_id, {"provider": principal.provider})
+            await tracker.commit()
     return principal
 
 
@@ -126,7 +134,7 @@ def rate_limited(pick: Callable[[Container], RateLimiter], bucket: str) -> Calla
         who = principal.user_id if principal else f"ip:{request.client.host if request.client else '-'}"
         retry_after = pick(container).hit(f"{bucket}:{who}")
         if retry_after is not None:
-            log.warning("rate limit: bucket=%s who=%s", bucket, who)
+            metrics.RATE_LIMITED.labels(bucket).inc()
             raise LimitExceededError(
                 "Забагато запитів, спробуй трохи пізніше", headers={"Retry-After": str(max(1, int(retry_after)))}
             )
@@ -152,15 +160,18 @@ def get_scan_service(
         logs=ScanLogRepository(session),
         costs=container.scan_costs,
         free_scans_per_month=settings.free_scans_per_month,
+        activity=DbActivityTracker(session),
     )
 
 
 def get_portfolio_service(session: SessionDep, prices: PricesDep) -> PortfolioService:
-    return PortfolioService(PortfolioRepository(session), prices)
+    return PortfolioService(PortfolioRepository(session), prices, DbActivityTracker(session))
 
 
 def get_account_service(session: SessionDep) -> AccountService:
-    return AccountService(UserRepository(session), PortfolioRepository(session), ScanLogRepository(session))
+    return AccountService(
+        UserRepository(session), PortfolioRepository(session), ScanLogRepository(session), DbActivityTracker(session)
+    )
 
 
 ScanServiceDep = Annotated[ScanService, Depends(get_scan_service)]

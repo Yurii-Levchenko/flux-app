@@ -1,10 +1,26 @@
-# Контракт API Flux (v0.5.0)
+# Контракт API Flux (v0.6.0)
 
 Для розробки застосунку. Інтерактивна версія з кнопкою «Try it out» — `/docs` (Swagger), машинна — `/openapi.json`. Якщо змінюєш відповіді бекенду, онови цей файл і попередь розробника застосунку.
 
 - **Базова адреса локально:** `http://127.0.0.1:8000`. Публічна адреса з'явиться після деплою на Render.
 - **Формат:** JSON, UTF-8. Гроші — числа в USD (Cardmarket — в EUR, поле `currency`). Дати — ISO 8601.
-- **Помилки:** `{"detail": "текст українською"}`. Помилки валідації (422) — `{"detail": [ {...} ]}` у форматі FastAPI. Непередбачена помилка — `500` з `{"detail": "Внутрішня помилка сервера", "request_id": "…"}`.
+- **Помилки** — завжди один формат:
+  ```json
+  {"detail": "текст для людини", "code": "машинний_код", "request_id": "a1b2c3d4e5f6"}
+  ```
+  `detail` показуємо користувачу; логіку застосунку будуємо на `code`:
+
+  | `code` | Статус | Що робити в застосунку |
+  |---|---|---|
+  | `unauthorized` | 401 | оновити сесію Supabase і повторити; не вийшло — на екран входу |
+  | `free_scan_limit` | 429 | показати пейвол PRO |
+  | `rate_limited` | 429 | почекати `Retry-After` секунд |
+  | `validation_error` | 422 | `detail` — список полів `{loc, msg, type}` |
+  | `not_found` | 404 | картки чи позиції немає |
+  | `unsupported_media_type`, `payload_too_large` | 415, 413 | попросити інше фото |
+  | `upstream_error`, `service_unavailable`, `database_unavailable` | 502, 503 | тимчасово: повторити пізніше (є `Retry-After`) |
+  | `conflict` | 409 | оновити дані й повторити |
+  | `internal_error` | 500 | показати загальну помилку, `request_id` — у звіт |
 - **`X-Request-ID`:** кожна відповідь має цей заголовок. Якщо щось зламалося, передай його розробнику бекенду — за ним знаходимо запит у логах. Можна надіслати свій `X-Request-ID` у запиті.
 - **Користувач:** див. розділ «Автентифікація» нижче. Коротко: `Authorization: Bearer <access token Supabase>` у кожному запиті; локально (`AUTH_MODE=dev`) — `X-User-Id`.
 - Приклади нижче зняті з реальних запитів 29.11.2026; ціни змінюються.
@@ -36,16 +52,18 @@
 
 ---
 
-## GET /health
+## GET /health/live, GET /health/ready
 
-Перевірка, що сервер живий.
+- `/health/live` — процес живий: `{"status": "ok", "version": "0.6.0"}`.
+- `/health/ready` (і `/health`) — готовий приймати трафік, БД відповідає:
 
 ```bash
-curl http://127.0.0.1:8000/health
+curl http://127.0.0.1:8000/health/ready
 ```
 ```json
-{"status": "ok", "mock_mode": true, "database": "ok"}
+{"status": "ok", "version": "0.6.0", "mock_mode": true, "database": "ok"}
 ```
+Якщо БД недоступна — `503` з `{"status": "unavailable", "database": "error", "code": "database_unavailable"}`.
 `mock_mode: true` — `/scan` повертає тестову картку (немає ключа Claude або `MOCK_MODE=true`).
 
 ## POST /scan

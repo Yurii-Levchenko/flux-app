@@ -1,6 +1,7 @@
 """Налаштування з оточення (.env у корені репозиторію або api/)."""
 import os
 from dataclasses import dataclass
+from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -21,6 +22,8 @@ class Settings:
     price_cache_ttl_seconds: int = int(os.getenv("PRICE_CACHE_TTL_SECONDS", "86400"))
     max_image_mb: int = int(os.getenv("MAX_IMAGE_MB", "8"))
     cors_origins: str = os.getenv("CORS_ORIGINS", "*")
+    # SQLite-файл портфелів. На Render без диска файл зникає після редеплою — для демо ок, далі Supabase.
+    database_path: str = os.getenv("DATABASE_PATH", str(Path(__file__).resolve().parent.parent / "flux.db"))
 
 
 settings = Settings()

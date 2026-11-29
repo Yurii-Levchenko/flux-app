@@ -30,6 +30,16 @@ def _alert_handlers(cfg: Settings) -> list[logging.Handler]:
     return [TelegramAlertHandler(send=send, environment=cfg.environment, dedupe_seconds=cfg.telegram_dedupe_seconds)]
 
 
+def _send_test_alert(cfg: Settings) -> None:
+    """Тестовий алерт тим самим шляхом, що й справжні помилки: логер → TelegramAlertHandler → бот."""
+    if not cfg.telegram_enabled:
+        log.warning("TELEGRAM_TEST_ALERT увімкнено, але TELEGRAM_BOT_TOKEN або TELEGRAM_CHAT_ID не задані")
+        return
+    logging.getLogger("flux.alerts").error(
+        "Тестовий алерт: сповіщення працюють (версія %s). Це не збій. Вимкни TELEGRAM_TEST_ALERT.", VERSION
+    )
+
+
 def create_app(
     app_settings: Settings = settings,
     container_factory: Callable[[Settings], Container] = build_container,
@@ -49,6 +59,8 @@ def create_app(
             app_settings.scan_is_mock,
             app_settings.auth_mode,
         )
+        if app_settings.telegram_test_alert:
+            _send_test_alert(app_settings)
         try:
             yield
         finally:

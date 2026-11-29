@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     telegram_bot_token: SecretStr | None = None
     telegram_chat_id: str | None = None
     telegram_dedupe_seconds: int = 600
+    # Один тестовий алерт під час старту — перевірити бота й чат без доступу до токена. Після перевірки вимкнути.
+    telegram_test_alert: bool = False
 
     # --- Захист від зловживань ---
     rate_limit_scan_per_minute: int = 10

@@ -55,7 +55,7 @@ class TestProductionGuard:
         cfg = Settings(**PROD, docs_enabled=True, database_ssl=False)
         assert cfg.show_docs
         assert not cfg.use_database_ssl
-        assert not Settings(auth_mode="dev").use_database_ssl  # SQLite
+        assert not Settings(auth_mode="dev", database_url="sqlite+aiosqlite:///x.db").use_database_ssl
         assert Settings(auth_mode="supabase", supabase_url=SUPABASE_URL + "/").supabase_url == SUPABASE_URL
 
 
@@ -150,4 +150,4 @@ class TestDatabaseOptions:
         assert "pool_size" not in options
 
     def test_sqlite_has_no_extra_options(self) -> None:
-        assert db_session.engine_options(Settings(auth_mode="dev")) == {}
+        assert db_session.engine_options(Settings(auth_mode="dev", database_url="sqlite+aiosqlite:///x.db")) == {}

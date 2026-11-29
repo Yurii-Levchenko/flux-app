@@ -1,0 +1,19 @@
+# Секрети
+.env
+.env.*
+!.env.example
+# Node / Expo
+node_modules/
+.expo/
+dist/
+web-build/
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+# ОС і редактори
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

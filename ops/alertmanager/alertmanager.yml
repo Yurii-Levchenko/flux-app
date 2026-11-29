@@ -10,6 +10,6 @@ receivers:
   - name: telegram
     telegram_configs:
       - bot_token_file: /etc/alertmanager/telegram_token
-        chat_id: 0  # замінити на chat id групи команди
+        chat_id: -1000000000000  # заглушка: замінити на chat id групи команди
         parse_mode: ""
         message: '{{ range .Alerts }}{{ if eq .Status "firing" }}🚨{{ else }}✅{{ end }} {{ .Labels.alertname }}: {{ .Annotations.summary }}{{ "\n" }}{{ end }}'

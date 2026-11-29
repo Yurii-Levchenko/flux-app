@@ -1,70 +1,64 @@
-"""Каталог карток. Pokémon — TCGdex (безкоштовний, без ключа). Спорт — поки немає."""
+"""Пошук кандидатів у каталозі за тим, що прочитала модель. Pokémon — TCGdex; спорт — поки немає."""
 
-import httpx
+import asyncio
 
-from app.core.config import settings
+from app.integrations.tcgdex import TcgdexClient
 from app.schemas import CardReading, CatalogCandidate
+from app.services.pricing import card_image
+
+# Скільки сирих результатів беремо з пошуку на один кандидат у відповіді (з запасом для ранжування).
+SEARCH_OVERFETCH = 3
+# Скільки карток одночасно догружаємо, щоб дізнатися назву сету (ввічливо до TCGdex).
+DETAILS_CONCURRENCY = 5
 
 
-def _local_id(number: str | None) -> str | None:
-    """'4/102' -> '4', '025' -> '025'."""
+class TcgdexCatalog:
+    def __init__(self, tcgdex: TcgdexClient) -> None:
+        self._tcgdex = tcgdex
+
+    async def find_candidates(self, reading: CardReading, limit: int = 5) -> list[CatalogCandidate]:
+        if reading.category != "pokemon" or not reading.name:
+            return []
+
+        local_id = local_number(reading.number)
+        items = await self._tcgdex.search(reading.name, local_id)
+        if not items and local_id:
+            # Номер міг бути прочитаний неточно — шукаємо лише за назвою.
+            items = await self._tcgdex.search(reading.name)
+
+        candidates = [
+            CatalogCandidate(id=i["id"], name=i["name"], number=i.get("localId"), image=card_image(i))
+            for i in items[: limit * SEARCH_OVERFETCH]
+        ]
+        if reading.set_name:
+            await self._attach_set_names(candidates[: limit * 2])
+            candidates.sort(key=lambda c: set_match_rank(c.set_name, reading.set_name))
+        return candidates[:limit]
+
+    async def _attach_set_names(self, candidates: list[CatalogCandidate]) -> None:
+        semaphore = asyncio.Semaphore(DETAILS_CONCURRENCY)
+
+        async def attach(c: CatalogCandidate) -> None:
+            async with semaphore:
+                card = await self._tcgdex.get_card(c.id)
+            c.set_name = (card.get("set") or {}).get("name") if card else None
+
+        await asyncio.gather(*(attach(c) for c in candidates))
+
+
+def local_number(number: str | None) -> str | None:
+    """'4/102' → '4', '025' → '025', '' → None."""
     if not number:
         return None
     return number.split("/")[0].strip() or None
 
 
-async def find_candidates(reading: CardReading, limit: int = 5) -> list[CatalogCandidate]:
-    if reading.category != "pokemon" or not reading.name:
-        return []
-
-    params = {"name": reading.name}
-    local_id = _local_id(reading.number)
-    if local_id:
-        params["localId"] = local_id
-
-    async with httpx.AsyncClient(base_url=settings.tcgdex_base_url, timeout=10) as client:
-        resp = await client.get("/cards", params=params)
-        if resp.status_code == 200 and not resp.json() and local_id:
-            # Номер міг бути прочитаний неточно — шукаємо лише за назвою.
-            resp = await client.get("/cards", params={"name": reading.name})
-        resp.raise_for_status()
-        items = resp.json()[: limit * 3]
-
-        candidates: list[CatalogCandidate] = []
-        for item in items:
-            candidates.append(
-                CatalogCandidate(
-                    id=item["id"],
-                    name=item["name"],
-                    number=item.get("localId"),
-                    image=f"{item['image']}/high.webp" if item.get("image") else None,
-                )
-            )
-
-    # Якщо модель прочитала сет — піднімаємо збіги за назвою сету вгору.
-    if reading.set_name:
-        details = await _set_names([c.id for c in candidates[: limit * 2]])
-        for c in candidates:
-            c.set_name = details.get(c.id)
-        wanted = reading.set_name.strip().lower()
-
-        def rank(c: CatalogCandidate) -> int:
-            got = (c.set_name or "").strip().lower()
-            if got == wanted:
-                return 0
-            return 1 if got and wanted in got else 2
-
-        candidates.sort(key=rank)
-
-    return candidates[:limit]
-
-
-async def _set_names(card_ids: list[str]) -> dict[str, str]:
-    out: dict[str, str] = {}
-    async with httpx.AsyncClient(base_url=settings.tcgdex_base_url, timeout=10) as client:
-        for cid in card_ids:
-            r = await client.get(f"/cards/{cid}")
-            name = (r.json().get("set") or {}).get("name") if r.status_code == 200 else None
-            if name:
-                out[cid] = name
-    return out
+def set_match_rank(got: str | None, wanted: str | None) -> int:
+    """0 — точний збіг назви сету, 1 — часткове входження, 2 — немає збігу."""
+    g = (got or "").strip().lower()
+    w = (wanted or "").strip().lower()
+    if not g or not w:
+        return 2
+    if g == w:
+        return 0
+    return 1 if w in g else 2

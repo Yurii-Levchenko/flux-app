@@ -1,122 +1,119 @@
-"""Сценарій скану: ліміт Free → Claude → каталог → журнал (токени, вартість, тривалість)."""
+"""Сценарій скану: ліміт Free → розпізнавання → каталог → журнал (токени, вартість, тривалість)."""
 
 import logging
 import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
 
-import httpx
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.config import settings
+from app.core.errors import AppError, LimitExceededError
 from app.db.models import ScanLog
-from app.repositories import scans as scans_repo
+from app.repositories.scans import ScanLogRepository, month_start
 from app.schemas import CardReading, CatalogCandidate, ScanResponse
-from app.services import catalog, scanner
+from app.services.ports import CardCatalog, CardRecognizer, Recognition
 
 log = logging.getLogger(__name__)
 
-MOCK_READING = CardReading(
-    category="pokemon",
-    name="Charizard",
-    set_name="Base Set",
-    number="4/102",
-    language="en",
-    year=1999,
-    variant="holo",
-    confidence=0.93,
-)
-MOCK_CANDIDATES = [
-    CatalogCandidate(
-        id="base1-4",
-        name="Charizard",
-        number="4",
-        set_name="Base Set",
-        image="https://assets.tcgdex.net/en/base/base1/4/high.webp",
-    )
-]
+TOKENS_PER_PRICE_UNIT = 1_000_000  # ціни моделі задаються за 1M токенів
+ERROR_TEXT_LIMIT = 300
 
 
-class ScanLimitExceeded(Exception):
-    pass
+@dataclass(frozen=True)
+class ScanCostCalculator:
+    """Вартість одного скану в USD за цінами моделі; None, якщо ціни не задані в налаштуваннях."""
+
+    input_price_per_mtok: float | None
+    output_price_per_mtok: float | None
+
+    def cost(self, input_tokens: int, output_tokens: int) -> float | None:
+        if self.input_price_per_mtok is None or self.output_price_per_mtok is None:
+            return None
+        total = input_tokens * self.input_price_per_mtok + output_tokens * self.output_price_per_mtok
+        return round(total / TOKENS_PER_PRICE_UNIT, 6)
 
 
-def scan_cost(input_tokens: int, output_tokens: int) -> float | None:
-    """Вартість одного скану в USD за цінами з налаштувань; None, якщо ціни не задані."""
-    pin, pout = settings.claude_input_price_per_mtok, settings.claude_output_price_per_mtok
-    if pin is None or pout is None:
-        return None
-    return round((input_tokens * pin + output_tokens * pout) / 1_000_000, 6)
+class ScanService:
+    def __init__(
+        self,
+        *,
+        recognizer: CardRecognizer,
+        catalog: CardCatalog,
+        logs: ScanLogRepository,
+        costs: ScanCostCalculator,
+        free_scans_per_month: int = 0,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        self._recognizer = recognizer
+        self._catalog = catalog
+        self._logs = logs
+        self._costs = costs
+        self._limit = free_scans_per_month
+        self._clock = clock
 
+    @property
+    def limit_enabled(self) -> bool:
+        return self._limit > 0
 
-async def scans_left(session: AsyncSession, user_id: str | None) -> int | None:
-    limit = settings.free_scans_per_month
-    if not limit or not user_id:
-        return None
-    used = await scans_repo.count_billable_since(session, user_id, scans_repo.month_start())
-    return max(limit - used, 0)
+    async def scans_left(self, user_id: str | None) -> int | None:
+        if not self.limit_enabled or user_id is None:
+            return None
+        used = await self._logs.count_billable_since(user_id, month_start(self._clock()))
+        return max(self._limit - used, 0)
 
+    async def scan(self, user_id: str | None, image: bytes, media_type: str) -> ScanResponse:
+        left = await self.scans_left(user_id)
+        if left == 0:
+            raise LimitExceededError(f"Безкоштовні скани на цей місяць закінчилися ({self._limit}). Оформи PRO.")
 
-async def run_scan(session: AsyncSession, user_id: str | None, image: bytes, media_type: str) -> ScanResponse:
-    if settings.scan_is_mock:
-        await scans_repo.add(session, _log(user_id, MOCK_READING, MOCK_CANDIDATES, mock=True))
-        return ScanResponse(
-            reading=MOCK_READING, candidates=MOCK_CANDIDATES, mock=True, scans_left=await scans_left(session, user_id)
+        started = time.perf_counter()
+        try:
+            recognition = await self._recognizer.recognize(image, media_type)
+        except AppError as e:
+            await self._logs.add(ScanLog(user_id=user_id, success=False, error=e.message[:ERROR_TEXT_LIMIT]))
+            raise
+
+        try:
+            candidates = await self._catalog.find_candidates(recognition.reading)
+        except AppError:
+            log.warning("Каталог недоступний, повертаємо скан без кандидатів", exc_info=True)
+            candidates = []
+
+        entry = self._build_log(user_id, recognition, candidates, _elapsed_ms(started))
+        await self._logs.add(entry)
+        log.info(
+            "scan: %s, mock=%s, %s ms, cost=%s",
+            recognition.reading.name,
+            recognition.mock,
+            entry.duration_ms,
+            entry.cost_usd,
         )
 
-    left = await scans_left(session, user_id)
-    if left == 0:
-        raise ScanLimitExceeded()
+        # Тестовий скан не зменшує ліміт.
+        if left is not None and not recognition.mock:
+            left -= 1
+        return ScanResponse(reading=recognition.reading, candidates=candidates, mock=recognition.mock, scans_left=left)
 
-    started = time.perf_counter()
-    try:
-        result = await scanner.read_card(image, media_type)
-    except scanner.ScanError as e:
-        await scans_repo.add(
-            session,
-            ScanLog(
-                user_id=user_id,
-                success=False,
-                error=str(e)[:300],
-                model=settings.claude_model,
-                duration_ms=_ms(started),
-            ),
+    def _build_log(
+        self, user_id: str | None, rec: Recognition, candidates: list[CatalogCandidate], duration_ms: int
+    ) -> ScanLog:
+        reading: CardReading = rec.reading
+        return ScanLog(
+            user_id=user_id,
+            mock=rec.mock,
+            success=True,
+            category=reading.category,
+            name=reading.name[:200],
+            set_name=reading.set_name,
+            number=reading.number,
+            confidence=reading.confidence,
+            top_candidate_id=candidates[0].id if candidates else None,
+            model=rec.model,
+            input_tokens=rec.input_tokens,
+            output_tokens=rec.output_tokens,
+            cost_usd=None if rec.mock else self._costs.cost(rec.input_tokens, rec.output_tokens),
+            duration_ms=duration_ms,
         )
-        raise
-
-    try:
-        candidates = await catalog.find_candidates(result.reading)
-    except httpx.HTTPError:
-        log.warning("Каталог недоступний, повертаємо скан без кандидатів")
-        candidates = []
-
-    entry = _log(user_id, result.reading, candidates, mock=False)
-    entry.model = result.model
-    entry.input_tokens = result.input_tokens
-    entry.output_tokens = result.output_tokens
-    entry.cost_usd = scan_cost(result.input_tokens, result.output_tokens)
-    entry.duration_ms = _ms(started)
-    await scans_repo.add(session, entry)
-    log.info("scan ok: %s, %s ms, cost=%s", result.reading.name, entry.duration_ms, entry.cost_usd)
-
-    return ScanResponse(
-        reading=result.reading,
-        candidates=candidates,
-        scans_left=None if left is None else left - 1,
-    )
 
 
-def _log(user_id: str | None, r: CardReading, candidates: list[CatalogCandidate], mock: bool) -> ScanLog:
-    return ScanLog(
-        user_id=user_id,
-        mock=mock,
-        success=True,
-        category=r.category,
-        name=r.name[:200],
-        set_name=r.set_name,
-        number=r.number,
-        confidence=r.confidence,
-        top_candidate_id=candidates[0].id if candidates else None,
-    )
-
-
-def _ms(started: float) -> int:
+def _elapsed_ms(started: float) -> int:
     return int((time.perf_counter() - started) * 1000)

@@ -1,6 +1,6 @@
 [project]
 name = "flux-api"
-version = "0.3.0"
+version = "0.4.0"
 description = "Flux API — бекенд MVP Mintbinder: AI-скан колекційних карток, ціни, порада щодо грейду, портфель"
 requires-python = ">=3.12"
 
@@ -10,21 +10,56 @@ target-version = "py312"
 extend-exclude = ["alembic/versions"]
 
 [tool.ruff.lint]
-# E/W — стиль, F — помилки, I — порядок імпортів, B — типові баги, UP — сучасний синтаксис,
-# SIM — спрощення, ASYNC — помилки в async-коді, RUF — інше корисне.
-select = ["E", "W", "F", "I", "B", "UP", "SIM", "ASYNC", "RUF"]
+select = [
+    "E", "W",     # стиль (pycodestyle)
+    "F",          # помилки (pyflakes)
+    "I",          # порядок імпортів
+    "N",          # іменування
+    "B",          # типові баги (bugbear)
+    "UP",         # сучасний синтаксис
+    "SIM",        # спрощення
+    "C4",         # comprehensions
+    "RET",        # return
+    "ARG",        # невикористані аргументи
+    "PTH",        # pathlib замість os.path
+    "DTZ",        # дати без часової зони
+    "S",          # безпека (bandit)
+    "ASYNC",      # помилки в async-коді
+    "PT",         # стиль pytest
+    "PERF",       # продуктивність
+    "PL",         # pylint
+    "TRY",        # обробка винятків
+    "T20",        # забуті print
+    "ERA",        # закоментований код
+    "RUF",        # інше корисне
+]
 ignore = [
-    "B008",    # File(...)/Depends(...) у дефолтах — так працює FastAPI
-    "RUF001",  # кирилиця в рядках — це не помилка
+    "B008",     # File(...)/Depends(...) у дефолтах — так працює FastAPI
+    "RUF001",   # кирилиця в рядках — не помилка
     "RUF002",
     "RUF003",
+    "TRY003",   # довгі повідомлення у винятках: у нас тексти для користувача
+    "PLR0913",  # багато аргументів: конструктори з DI
 ]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    "S101",     # assert у тестах
+    "PLR2004",  # «магічні» числа в очікуваннях
+    "ARG001",   # фікстури як аргументи
+    "ARG002",
+    "PLC0415",  # імпорт усередині тесту
+    "S105",
+    "S106",
+]
+"alembic/**" = ["ERA001"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]
 
 [tool.mypy]
 python_version = "3.12"
+strict = true
 check_untyped_defs = true
 warn_unused_ignores = true
 warn_redundant_casts = true
@@ -35,3 +70,14 @@ packages = ["app"]
 pythonpath = ["."]
 testpaths = ["tests"]
 filterwarnings = ["ignore::DeprecationWarning:aiosqlite.*"]
+
+[tool.coverage.run]
+source = ["app"]
+# SQLAlchemy async працює через greenlet, а TestClient — в окремому потоці.
+concurrency = ["greenlet", "thread"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 90
+exclude_also = ['if __name__ == .__main__.:', '^\s*\.\.\.$']

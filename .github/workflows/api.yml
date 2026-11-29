@@ -29,6 +29,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false  # падіння на одній БД не скасовує перевірку на іншій
       matrix:
         db: [sqlite, postgres]
     services:
@@ -51,7 +52,7 @@ jobs:
           cache: pip
           cache-dependency-path: api/requirements*.txt
       - run: pip install -r requirements-dev.txt
-      - run: pytest -q
+      - run: pytest -q --cov
 
   docker:
     runs-on: ubuntu-latest

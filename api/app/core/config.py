@@ -36,13 +36,24 @@ class Settings(BaseSettings):
     # Каталог і ціни
     tcgdex_base_url: str = "https://api.tcgdex.net/v2/en"
     price_cache_ttl_seconds: int = 86400
+    card_cache_max_entries: int = 10_000
+
+    # Вихідні HTTP-запити (один спільний клієнт із пулом з'єднань)
+    http_timeout_seconds: float = 10.0
+    http_max_connections: int = 100
+    http_retries: int = 2
 
     # БД: SQLite локально, Postgres на сервері (postgresql://… перетворюється на драйвер asyncpg).
     database_url: str = f"sqlite+aiosqlite:///{(API_DIR / 'flux.db').as_posix()}"
 
+    # Пул з'єднань Postgres (для SQLite не використовується)
+    db_pool_size: int = 5
+    db_max_overflow: int = 10
+
     @field_validator("database_url")
     @classmethod
     def _async_driver(cls, v: str) -> str:
+        """Supabase і Render дають postgresql://… — додаємо async-драйвер."""
         for prefix in ("postgres://", "postgresql://"):
             if v.startswith(prefix):
                 return "postgresql+asyncpg://" + v[len(prefix) :]

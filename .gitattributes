@@ -1,0 +1,4 @@
+# Однакові переноси рядків (LF) на Windows, Mac і в Docker
+* text=auto eol=lf
+*.jpg binary
+*.png binary

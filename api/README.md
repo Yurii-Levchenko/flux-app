@@ -24,27 +24,34 @@ docker compose up --build           # з кореня репозиторію →
 ## Перевірки (те саме робить CI на кожен PR)
 
 ```bash
-ruff check .            # лінтер
+ruff check .            # лінтер (розширений набір правил, див. pyproject.toml)
 ruff format .           # форматування (у CI: ruff format --check .)
-mypy                    # типи
-pytest                  # тести на SQLite; на Postgres: TEST_DATABASE_URL=postgresql+asyncpg://…
+mypy                    # типи (strict)
+pytest --cov            # тести + покриття (мінімум 90%); на Postgres: TEST_DATABASE_URL=postgresql+asyncpg://…
 ```
 
-## Структура
+## Архітектура
+
+Шари залежать лише «вниз», а зовнішні сервіси підключаються через інтерфейси (протоколи). Детально — [../docs/backend_architecture.md](../docs/backend_architecture.md).
 
 ```
 app/
-  main.py            створення застосунку, middleware (request_id, логи), обробник помилок
-  core/              налаштування (pydantic-settings), логування
-  api/deps.py        залежності: сесія БД, поточний користувач (X-User-Id)
-  api/routes/        ендпоінти: health, scan, prices, grading, portfolio
-  schemas/           контракт API (Pydantic)
+  main.py            create_app(): middleware, обробник помилок, роути; контейнер створюється в lifespan
+  container.py       composition root: єдине місце, що знає конкретні реалізації (Claude, TCGdex, mock)
+  api/
+    deps.py          DI: сесія БД, користувач (X-User-Id), сервіси з контейнера
+    routes/          тонкі ендпоінти: валідація входу → виклик сервісу → відповідь
+  services/          сценарії: ScanService, PortfolioService, ціни, каталог
+    ports.py         інтерфейси: CardRecognizer, CardCatalog, PriceProvider
+  domain/            чиста логіка без IO: порада щодо грейду, оцінка портфеля
+  integrations/      адаптери: Claude, TCGdex, mock-режим
+  repositories/      доступ до БД: UserRepository, PortfolioRepository, ScanLogRepository
   db/                моделі SQLAlchemy, сесія
-  repositories/      запити до БД
-  services/          бізнес-логіка і зовнішні API (Claude, TCGdex)
+  schemas/           контракт API (Pydantic)
+  core/              налаштування, помилки, кеш, логування, middleware
   scripts/           службові скрипти
 alembic/             міграції схеми БД
-tests/               pytest
+tests/               api/ (HTTP), unit/ (логіка й адаптери), db/ (репозиторії)
 ```
 
 ## База даних

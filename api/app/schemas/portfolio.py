@@ -1,16 +1,21 @@
 """Портфель користувача."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
 Condition = Literal["raw", "graded"]
+MONEY_DECIMALS = 2
+
+
+# Гроші на вході округлюємо до центів: однаково для SQLite і Postgres (Numeric(12, 2)).
+Money = Annotated[float, Field(ge=0), AfterValidator(lambda v: round(v, MONEY_DECIMALS))]
 
 
 class PortfolioItemCreate(BaseModel):
     card_id: str = Field(description="ID картки з каталогу (TCGdex), напр. 'base1-4' — береться з /scan → candidates")
     quantity: int = Field(default=1, ge=1, le=10_000)
-    purchase_price: float | None = Field(default=None, ge=0, description="Ціна купівлі за 1 шт., USD")
+    purchase_price: Money | None = Field(default=None, description="Ціна купівлі за 1 шт., USD")
     condition: Condition = "raw"
     grade_company: str | None = Field(default=None, description="PSA, BGS, CGC… (лише для graded)")
     grade: str | None = Field(default=None, description="Напр. '10', '9.5' (лише для graded)")
@@ -24,7 +29,7 @@ class PortfolioItemUpdate(BaseModel):
     """Часткове оновлення: передавай лише поля, які змінюються."""
 
     quantity: int | None = Field(default=None, ge=1, le=10_000)
-    purchase_price: float | None = Field(default=None, ge=0)
+    purchase_price: Money | None = None
     condition: Condition | None = None
     grade_company: str | None = None
     grade: str | None = None

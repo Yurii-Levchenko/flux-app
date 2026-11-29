@@ -1,5 +1,10 @@
 """«Чи варто грейдити»: очікувана вартість після грейдингу проти продажу картки без грейду."""
+
+from typing import Literal
+
 from app.schemas import GradeAdviceRequest, GradeAdviceResponse
+
+Recommendation = Literal["grade", "dont_grade", "borderline"]
 
 # Поріг: рекомендуємо грейдити, якщо очікуваний прибуток > 20% від ціни raw.
 GRADE_THRESHOLD = 0.20
@@ -16,6 +21,7 @@ def advise(req: GradeAdviceRequest) -> GradeAdviceResponse:
     profit = ev_graded - cost - req.raw_price
     roi = profit / (req.raw_price + cost)
 
+    rec: Recommendation
     if profit > GRADE_THRESHOLD * req.raw_price:
         rec, text = "grade", "Грейдинг, імовірно, окупиться."
     elif profit < 0:

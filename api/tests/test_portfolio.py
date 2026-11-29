@@ -1,13 +1,9 @@
 import pytest
-from fastapi.testclient import TestClient
 
-from app import db
-from app.main import app
 from app.schemas import PricePoint, PriceResponse
 from app.services import pricing
 from app.services.portfolio import pick_price
 
-client = TestClient(app)
 ALICE = {"X-User-Id": "alice-device-0001"}
 BOB = {"X-User-Id": "bob-device-0002"}
 
@@ -47,27 +43,25 @@ def fake_prices(monkeypatch):
         return PRICES[card_id]
 
     monkeypatch.setattr(pricing, "get_price", get_price)
-    with db.connect() as conn:
-        conn.execute("DELETE FROM portfolio_items")
 
 
-def add(card_id, headers=ALICE, **kw):
+def add(client, card_id, headers=ALICE, **kw):
     return client.post("/portfolio/items", json={"card_id": card_id, **kw}, headers=headers)
 
 
-def test_requires_user_header():
+def test_requires_user_header(client):
     assert client.get("/portfolio").status_code == 422
 
 
-def test_add_and_value_portfolio():
-    r = add("base1-4", quantity=2, purchase_price=800)
+def test_add_and_value_portfolio(client):
+    r = add(client, "base1-4", quantity=2, purchase_price=800)
     assert r.status_code == 201
     item = r.json()
     assert item["name"] == "Charizard" and item["set_name"] == "Base Set"
     assert item["unit_value"] == 1000.0 and item["total_value"] == 2000.0
     assert item["pnl"] == 400.0  # 2000 − 800 × 2
 
-    add("sv1-1")  # без ціни купівлі
+    add(client, "sv1-1")  # без ціни купівлі
     p = client.get("/portfolio", headers=ALICE).json()
     assert p["total_value"] == 2000.1
     assert p["total_cost"] == 1600.0
@@ -76,19 +70,19 @@ def test_add_and_value_portfolio():
     assert p["unpriced_items"] == 0
 
 
-def test_unknown_card_404():
-    assert add("nope-1").status_code == 404
+def test_unknown_card_404(client):
+    assert add(client, "nope-1").status_code == 404
 
 
-def test_users_are_isolated():
-    item_id = add("base1-4").json()["id"]
+def test_users_are_isolated(client):
+    item_id = add(client, "base1-4").json()["id"]
     assert client.get("/portfolio", headers=BOB).json()["items"] == []
     assert client.delete(f"/portfolio/items/{item_id}", headers=BOB).status_code == 404
     assert client.patch(f"/portfolio/items/{item_id}", json={"quantity": 5}, headers=BOB).status_code == 404
 
 
-def test_update_and_delete():
-    item_id = add("base1-4").json()["id"]
+def test_update_and_delete(client):
+    item_id = add(client, "base1-4").json()["id"]
     r = client.patch(
         f"/portfolio/items/{item_id}",
         json={"quantity": 3, "condition": "graded", "grade_company": "PSA", "grade": "9"},
@@ -103,8 +97,8 @@ def test_update_and_delete():
     assert client.get(f"/portfolio/items/{item_id}", headers=ALICE).status_code == 404
 
 
-def test_eur_only_card_is_unpriced():
-    add("eur-only")
+def test_eur_only_card_is_unpriced(client):
+    add(client, "eur-only")
     p = client.get("/portfolio", headers=ALICE).json()
     assert p["items"][0]["total_value"] is None
     assert p["unpriced_items"] == 1 and p["total_value"] == 0

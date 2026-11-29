@@ -1,0 +1,64 @@
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.models import ScanLog
+
+
+def month_start(now: datetime | None = None) -> datetime:
+    now = now or datetime.now(UTC)
+    return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+
+async def add(session: AsyncSession, log: ScanLog) -> ScanLog:
+    session.add(log)
+    await session.commit()
+    return log
+
+
+async def count_billable_since(session: AsyncSession, user_id: str, since: datetime) -> int:
+    """Справжні (не тестові) успішні скани користувача — саме їх рахує ліміт Free."""
+    stmt = select(func.count(ScanLog.id)).where(
+        ScanLog.user_id == user_id,
+        ScanLog.mock.is_(False),
+        ScanLog.success.is_(True),
+        ScanLog.created_at >= since,
+    )
+    return int(await session.scalar(stmt) or 0)
+
+
+@dataclass
+class CostRow:
+    model: str | None
+    scans: int
+    avg_cost_usd: float | None
+    total_cost_usd: float | None
+    avg_input_tokens: float | None
+    avg_output_tokens: float | None
+    avg_duration_ms: float | None
+
+
+async def cost_summary(session: AsyncSession, since: datetime | None = None) -> list[CostRow]:
+    stmt = (
+        select(
+            ScanLog.model,
+            func.count(ScanLog.id),
+            func.avg(ScanLog.cost_usd),
+            func.sum(ScanLog.cost_usd),
+            func.avg(ScanLog.input_tokens),
+            func.avg(ScanLog.output_tokens),
+            func.avg(ScanLog.duration_ms),
+        )
+        .where(ScanLog.mock.is_(False), ScanLog.success.is_(True))
+        .group_by(ScanLog.model)
+    )
+    if since is not None:
+        stmt = stmt.where(ScanLog.created_at >= since)
+    rows = (await session.execute(stmt)).all()
+    return [CostRow(r[0], int(r[1]), *(_num(v) for v in r[2:])) for r in rows]
+
+
+def _num(v: object) -> float | None:
+    return None if v is None else float(v)  # type: ignore[arg-type]

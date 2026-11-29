@@ -1,0 +1,28 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# БД — Postgres у Supabase (безкоштовний план Render Postgres видаляється через 30 днів).
+# Секрети (sync: false) вводяться в панелі Render, у git їх немає.
+services:
+  - type: web
+    name: flux-api
+    runtime: docker
+    rootDir: api
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: CLAUDE_MODEL
+        value: claude-opus-5-5
+      - key: CLAUDE_INPUT_PRICE_PER_MTOK
+        sync: false
+      - key: CLAUDE_OUTPUT_PRICE_PER_MTOK
+        sync: false
+      - key: FREE_SCANS_PER_MONTH
+        value: "0"
+      - key: MOCK_MODE
+        value: "false"

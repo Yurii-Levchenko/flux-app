@@ -1,8 +1,9 @@
 """Ціни. Raw — TCGplayer і Cardmarket через TCGdex. Грейдовані (PSA 9/10) — джерело ще не підключене."""
+
 import httpx
 
 from app.cache import TTLCache
-from app.config import settings
+from app.core.config import settings
 from app.schemas import PricePoint, PriceResponse
 
 _cache = TTLCache(settings.price_cache_ttl_seconds)

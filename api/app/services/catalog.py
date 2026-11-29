@@ -1,7 +1,8 @@
 """Каталог карток. Pokémon — TCGdex (безкоштовний, без ключа). Спорт — поки немає."""
+
 import httpx
 
-from app.config import settings
+from app.core.config import settings
 from app.schemas import CardReading, CatalogCandidate
 
 
@@ -63,6 +64,7 @@ async def _set_names(card_ids: list[str]) -> dict[str, str]:
     async with httpx.AsyncClient(base_url=settings.tcgdex_base_url, timeout=10) as client:
         for cid in card_ids:
             r = await client.get(f"/cards/{cid}")
-            if r.status_code == 200:
-                out[cid] = (r.json().get("set") or {}).get("name")
+            name = (r.json().get("set") or {}).get("name") if r.status_code == 200 else None
+            if name:
+                out[cid] = name
     return out

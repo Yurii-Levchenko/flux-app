@@ -1,10 +1,13 @@
-"""Портфель користувача: зберігання карток і оцінка вартості колекції за поточними цінами."""
+"""Портфель: картки користувача і оцінка вартості колекції за поточними цінами."""
+
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import db
+from app.db.models import PortfolioItem as PortfolioItemRow
+from app.repositories import portfolio as repo
 from app.schemas import (
     PortfolioItem,
     PortfolioItemCreate,
@@ -16,9 +19,14 @@ from app.schemas import (
 from app.services import pricing
 
 # Якщо варіант не вказано, беремо ціну в такому порядку (назви варіантів TCGplayer).
-VARIANT_PRIORITY = ["holofoil", "normal", "reverseHolofoil", "1stEditionHolofoil", "1stEditionNormal", "unlimitedHolofoil"]
-
-_COLUMNS = "id, card_id, name, set_name, image, quantity, purchase_price, condition, grade_company, grade, variant, added_at"
+VARIANT_PRIORITY = [
+    "holofoil",
+    "normal",
+    "reverseHolofoil",
+    "1stEditionHolofoil",
+    "1stEditionNormal",
+    "unlimitedHolofoil",
+]
 
 
 class ItemNotFound(Exception):
@@ -41,65 +49,45 @@ def pick_price(price: PriceResponse, variant: str | None) -> PricePoint | None:
     return usd[0]
 
 
-async def add_item(user_id: str, data: PortfolioItemCreate) -> PortfolioItem:
+async def add_item(session: AsyncSession, user_id: str, data: PortfolioItemCreate) -> PortfolioItem:
     # Перевіряємо, що картка існує, і беремо назву, сет і зображення з каталогу.
-    price = await pricing.get_price(data.card_id)  # CardNotFound / httpx.HTTPError — обробляє main.py
-    added_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    with db.connect() as conn:
-        cur = conn.execute(
-            """INSERT INTO portfolio_items
-               (user_id, card_id, name, set_name, image, quantity, purchase_price, condition, grade_company, grade, variant, added_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                user_id,
-                data.card_id,
-                price.name,
-                price.set_name,
-                price.image,
-                data.quantity,
-                data.purchase_price,
-                data.condition,
-                data.grade_company,
-                data.grade,
-                data.variant,
-                added_at,
-            ),
-        )
-        item_id = cur.lastrowid
-    return _with_value(_get_row(user_id, item_id), price)
+    price = await pricing.get_price(data.card_id)  # CardNotFound / httpx.HTTPError — обробляє роут
+    row = PortfolioItemRow(
+        user_id=user_id,
+        name=price.name,
+        set_name=price.set_name,
+        image=price.image,
+        **data.model_dump(),
+    )
+    row = await repo.add(session, row)
+    return to_schema(row, price)
 
 
-def update_item(user_id: str, item_id: int, data: PortfolioItemUpdate) -> None:
-    changes = data.model_dump(exclude_unset=True)
-    _get_row(user_id, item_id)  # 404, якщо чужа або неіснуюча
-    if not changes:
-        return
-    cols = ", ".join(f"{k} = ?" for k in changes)
-    with db.connect() as conn:
-        conn.execute(f"UPDATE portfolio_items SET {cols} WHERE id = ? AND user_id = ?", (*changes.values(), item_id, user_id))
+async def update_item(session: AsyncSession, user_id: str, item_id: int, data: PortfolioItemUpdate) -> PortfolioItem:
+    row = await repo.get(session, user_id, item_id)
+    if row is None:
+        raise ItemNotFound(item_id)
+    row = await repo.update(session, row, data.model_dump(exclude_unset=True))
+    return to_schema(row, await _safe_price(row.card_id))
 
 
-def delete_item(user_id: str, item_id: int) -> None:
-    with db.connect() as conn:
-        cur = conn.execute("DELETE FROM portfolio_items WHERE id = ? AND user_id = ?", (item_id, user_id))
-    if cur.rowcount == 0:
+async def delete_item(session: AsyncSession, user_id: str, item_id: int) -> None:
+    if not await repo.remove(session, user_id, item_id):
         raise ItemNotFound(item_id)
 
 
-async def get_item(user_id: str, item_id: int) -> PortfolioItem:
-    row = _get_row(user_id, item_id)
-    return _with_value(row, await _safe_price(row["card_id"]))
+async def get_item(session: AsyncSession, user_id: str, item_id: int) -> PortfolioItem:
+    row = await repo.get(session, user_id, item_id)
+    if row is None:
+        raise ItemNotFound(item_id)
+    return to_schema(row, await _safe_price(row.card_id))
 
 
-async def get_portfolio(user_id: str) -> PortfolioResponse:
-    with db.connect() as conn:
-        rows = conn.execute(
-            f"SELECT {_COLUMNS} FROM portfolio_items WHERE user_id = ? ORDER BY added_at DESC, id DESC", (user_id,)
-        ).fetchall()
-
-    card_ids = sorted({r["card_id"] for r in rows})
-    prices = dict(zip(card_ids, await asyncio.gather(*(_safe_price(c) for c in card_ids))))
-    items = [_with_value(r, prices[r["card_id"]]) for r in rows]
+async def get_portfolio(session: AsyncSession, user_id: str) -> PortfolioResponse:
+    rows = await repo.list_for_user(session, user_id)
+    card_ids = sorted({r.card_id for r in rows})
+    prices = dict(zip(card_ids, await asyncio.gather(*(_safe_price(c) for c in card_ids)), strict=True))
+    items = [to_schema(r, prices[r.card_id]) for r in rows]
 
     priced = [i for i in items if i.total_value is not None]
     with_cost = [i for i in items if i.purchase_price is not None]
@@ -113,23 +101,13 @@ async def get_portfolio(user_id: str) -> PortfolioResponse:
 
     return PortfolioResponse(
         items=items,
-        total_value=round(sum(i.total_value for i in priced), 2),
-        total_cost=round(sum(i.purchase_price * i.quantity for i in with_cost), 2) if with_cost else None,
-        pnl=round(sum(i.pnl for i in with_pnl), 2) if with_pnl else None,
+        total_value=round(sum(i.total_value or 0 for i in priced), 2),
+        total_cost=round(sum((i.purchase_price or 0) * i.quantity for i in with_cost), 2) if with_cost else None,
+        pnl=round(sum(i.pnl or 0 for i in with_pnl), 2) if with_pnl else None,
         cards_count=sum(i.quantity for i in items),
         unpriced_items=len(items) - len(priced),
         notes=notes,
     )
-
-
-def _get_row(user_id: str, item_id: int):
-    with db.connect() as conn:
-        row = conn.execute(
-            f"SELECT {_COLUMNS} FROM portfolio_items WHERE id = ? AND user_id = ?", (item_id, user_id)
-        ).fetchone()
-    if row is None:
-        raise ItemNotFound(item_id)
-    return row
 
 
 async def _safe_price(card_id: str) -> PriceResponse | None:
@@ -140,10 +118,23 @@ async def _safe_price(card_id: str) -> PriceResponse | None:
         return None
 
 
-def _with_value(row, price: PriceResponse | None) -> PortfolioItem:
-    item = PortfolioItem(**dict(row))
+def to_schema(row: PortfolioItemRow, price: PriceResponse | None) -> PortfolioItem:
+    item = PortfolioItem(
+        id=row.id,
+        card_id=row.card_id,
+        name=row.name,
+        set_name=row.set_name,
+        image=row.image,
+        quantity=row.quantity,
+        purchase_price=row.purchase_price,
+        condition=row.condition,  # type: ignore[arg-type]
+        grade_company=row.grade_company,
+        grade=row.grade,
+        variant=row.variant,
+        added_at=_utc(row.created_at).isoformat(timespec="seconds"),
+    )
     point = pick_price(price, item.variant) if price else None
-    if point:
+    if point and point.market is not None:
         item.unit_value = point.market
         item.total_value = round(point.market * item.quantity, 2)
         item.price_source = point.source
@@ -151,3 +142,8 @@ def _with_value(row, price: PriceResponse | None) -> PortfolioItem:
         if item.purchase_price is not None:
             item.pnl = round(item.total_value - item.purchase_price * item.quantity, 2)
     return item
+
+
+def _utc(dt: datetime) -> datetime:
+    """SQLite повертає дату без часової зони; зберігаємо завжди UTC."""
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)

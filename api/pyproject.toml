@@ -1,0 +1,37 @@
+[project]
+name = "flux-api"
+version = "0.3.0"
+description = "Flux API — бекенд MVP Mintbinder: AI-скан колекційних карток, ціни, порада щодо грейду, портфель"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+# E/W — стиль, F — помилки, I — порядок імпортів, B — типові баги, UP — сучасний синтаксис,
+# SIM — спрощення, ASYNC — помилки в async-коді, RUF — інше корисне.
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "ASYNC", "RUF"]
+ignore = [
+    "B008",    # File(...)/Depends(...) у дефолтах — так працює FastAPI
+    "RUF001",  # кирилиця в рядках — це не помилка
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
+
+[tool.mypy]
+python_version = "3.12"
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+ignore_missing_imports = true
+packages = ["app"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning:aiosqlite.*"]

@@ -8,8 +8,10 @@ from dataclasses import dataclass
 import anthropic
 import httpx
 
+from app.auth.supabase import SupabaseJwtVerifier
 from app.core.cache import TTLCache
 from app.core.config import Settings
+from app.core.rate_limit import RateLimiter, SlidingWindowLimiter
 from app.integrations.claude import ClaudeRecognizer
 from app.integrations.mock import MockRecognizer, StaticCatalog
 from app.integrations.tcgdex import Card, TcgdexClient
@@ -27,28 +29,33 @@ class Container:
     catalog: CardCatalog
     recognizer: CardRecognizer
     scan_costs: ScanCostCalculator
+    token_verifier: SupabaseJwtVerifier | None
+    scan_limiter: RateLimiter
+    write_limiter: RateLimiter
 
     async def aclose(self) -> None:
         await self.http.aclose()
 
 
-def build_container(settings: Settings) -> Container:
+def build_container(settings: Settings, transport: httpx.AsyncBaseTransport | None = None) -> Container:
+    """`transport` — для тестів (httpx.MockTransport); у проді — стандартний з повторами."""
     http = httpx.AsyncClient(
         base_url=settings.tcgdex_base_url,
         timeout=settings.http_timeout_seconds,
         limits=httpx.Limits(max_connections=settings.http_max_connections),
-        transport=httpx.AsyncHTTPTransport(retries=settings.http_retries),
+        transport=transport or httpx.AsyncHTTPTransport(retries=settings.http_retries),
         headers={"User-Agent": "flux-api"},
+        follow_redirects=False,  # не йдемо за редиректами зовнішніх сервісів (SSRF)
     )
     card_cache: TTLCache[Card | None] = TTLCache(settings.price_cache_ttl_seconds, settings.card_cache_max_entries)
     tcgdex = TcgdexClient(http, card_cache)
 
     recognizer: CardRecognizer
     catalog: CardCatalog
-    if settings.scan_is_mock:
+    if settings.anthropic_api_key is None or settings.mock_mode:
         recognizer, catalog = MockRecognizer(), StaticCatalog()
     else:
-        client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+        client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key.get_secret_value())
         recognizer, catalog = ClaudeRecognizer(client, settings.claude_model), TcgdexCatalog(tcgdex)
 
     return Container(
@@ -58,4 +65,22 @@ def build_container(settings: Settings) -> Container:
         catalog=catalog,
         recognizer=recognizer,
         scan_costs=ScanCostCalculator(settings.claude_input_price_per_mtok, settings.claude_output_price_per_mtok),
+        token_verifier=_token_verifier(settings, http),
+        scan_limiter=SlidingWindowLimiter(settings.rate_limit_scan_per_minute),
+        write_limiter=SlidingWindowLimiter(settings.rate_limit_write_per_minute),
+    )
+
+
+def _token_verifier(settings: Settings, http: httpx.AsyncClient) -> SupabaseJwtVerifier | None:
+    if settings.auth_mode != "supabase" or not (settings.jwks_url and settings.jwt_issuer):
+        return None
+    secret = settings.supabase_jwt_secret.get_secret_value() if settings.supabase_jwt_secret else None
+    return SupabaseJwtVerifier(
+        http=http,
+        jwks_url=settings.jwks_url,
+        issuer=settings.jwt_issuer,
+        audience=settings.jwt_audience,
+        secret=secret,
+        leeway_seconds=settings.jwt_leeway_seconds,
+        jwks_cache_seconds=settings.jwks_cache_seconds,
     )

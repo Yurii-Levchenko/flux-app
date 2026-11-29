@@ -10,11 +10,26 @@ class AppError(Exception):
 
     status_code = 400
 
-    def __init__(self, message: str, status_code: int | None = None) -> None:
+    def __init__(self, message: str, status_code: int | None = None, headers: dict[str, str] | None = None) -> None:
         super().__init__(message)
         self.message = message
+        self.headers = headers or {}
         if status_code is not None:
             self.status_code = status_code
+
+
+class AuthenticationError(AppError):
+    """Немає токена або він недійсний. Причину пишемо в лог, а клієнту — загальне повідомлення."""
+
+    status_code = 401
+
+    def __init__(self, reason: str = "token invalid") -> None:
+        super().__init__("Потрібна автентифікація", headers={"WWW-Authenticate": "Bearer"})
+        self.reason = reason
+
+
+class ServiceUnavailableError(AppError):
+    status_code = 503
 
 
 class BadRequestError(AppError):

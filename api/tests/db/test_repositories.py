@@ -3,9 +3,12 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.principal import Principal
+from app.core.time import as_utc
 from app.db.models import PortfolioItem, ScanLog, User
 from app.repositories.portfolio import PortfolioRepository
 from app.repositories.scans import ScanLogRepository
@@ -16,18 +19,40 @@ NOW = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
 
 
 async def make_user(session: AsyncSession, user_id: str = "user-0001") -> str:
-    await UserRepository(session).touch(user_id)
+    await UserRepository(session).touch(Principal(user_id))
     return user_id
 
 
 class TestUsers:
     async def test_touch_creates_then_updates(self, session: AsyncSession) -> None:
         repo = UserRepository(session)
-        created = await repo.touch("device-1234")
-        first_seen = created.last_seen_at
-        again = await repo.touch("device-1234")
-        assert again.id == "device-1234"
-        assert again.last_seen_at >= first_seen
+        created = await repo.touch(Principal("device-1234", is_anonymous=True, provider="anonymous"), now=NOW)
+        assert (created.is_anonymous, created.auth_provider) == (True, "anonymous")
+
+        # Протягом 5 хвилин last_seen не перезаписується (менше записів у БД).
+        same = await repo.touch(
+            Principal("device-1234", is_anonymous=True, provider="anonymous"), now=NOW + timedelta(minutes=1)
+        )
+        assert as_utc(same.last_seen_at) == NOW
+
+        # Користувач прив'язав Google: тип входу оновлюється одразу.
+        linked = await repo.touch(Principal("device-1234", provider="google"), now=NOW + timedelta(minutes=2))
+        assert (linked.is_anonymous, linked.auth_provider) == (False, "google")
+
+        later = await repo.touch(Principal("device-1234", provider="google"), now=NOW + timedelta(minutes=10))
+        assert as_utc(later.last_seen_at) == NOW + timedelta(minutes=10)
+
+    async def test_delete_cascades_portfolio_and_anonymizes_scans(self, session: AsyncSession) -> None:
+        user_id = await make_user(session, "deleted-0001")
+        await PortfolioRepository(session).add(PortfolioItem(user_id=user_id, card_id="x", name="x"))
+        await ScanLogRepository(session).add(ScanLog(user_id=user_id, name="Pikachu"))
+        assert await UserRepository(session).delete(user_id)
+        session.expunge_all()
+        assert await PortfolioRepository(session).list_for_user(user_id) == []
+        assert await ScanLogRepository(session).list_for_user(user_id) == []
+        orphan = (await session.scalars(select(ScanLog).where(ScanLog.name == "Pikachu"))).one()
+        assert orphan.user_id is None  # статистика лишається, людина — ні
+        assert not await UserRepository(session).delete(user_id)
 
     async def test_concurrent_create_returns_existing(
         self, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
@@ -45,7 +70,7 @@ class TestUsers:
 
         monkeypatch.setattr(session, "get", first_miss)
         session.expunge_all()
-        user = await repo.touch("racer-0001")
+        user = await repo.touch(Principal("racer-0001"))
         assert user.id == "racer-0001"
 
     async def test_integrity_error_without_existing_user_is_raised(
@@ -60,7 +85,7 @@ class TestUsers:
         monkeypatch.setattr(session, "get", always_none)
         monkeypatch.setattr(session, "commit", failing_commit)
         with pytest.raises(IntegrityError):
-            await UserRepository(session).touch("ghost-0001")
+            await UserRepository(session).touch(Principal("ghost-0001"))
 
 
 class TestPortfolio:
@@ -135,3 +160,33 @@ class TestScanLogs:
         assert rows["m1"].avg_input_tokens == pytest.approx(2000)
         assert rows["m2"].avg_cost_usd is None
         assert await repo.cost_summary(since=datetime.now(UTC) + timedelta(days=1)) == []
+
+
+class TestAccountService:
+    async def test_missing_user(self, session: AsyncSession) -> None:
+        from app.core.errors import NotFoundError
+        from app.services.account import AccountService
+
+        service = AccountService(UserRepository(session), PortfolioRepository(session), ScanLogRepository(session))
+        with pytest.raises(NotFoundError):
+            await service.me("nobody-0001")
+        with pytest.raises(NotFoundError):
+            await service.delete("nobody-0001")
+
+
+class TestRetention:
+    async def test_anonymize_older_than(self, session: AsyncSession) -> None:
+        user = await make_user(session, "retained-0001")
+        repo = ScanLogRepository(session)
+        await repo.add(ScanLog(user_id=user, name="old", created_at=NOW - timedelta(days=400)))
+        await repo.add(ScanLog(user_id=user, name="new", created_at=NOW - timedelta(days=10)))
+        assert await repo.anonymize_older_than(NOW - timedelta(days=365)) == 1
+        session.expunge_all()
+        assert [s.name for s in await repo.list_for_user(user)] == ["new"]
+
+
+def test_retention_script(capsys: pytest.CaptureFixture[str]) -> None:
+    from app.scripts import retention
+
+    retention.main(["--days", "30"])
+    assert "старших за 30 дн." in capsys.readouterr().out

@@ -53,10 +53,17 @@
 
 Опис архітектури — [backend_architecture.md](backend_architecture.md).
 
+## Етап 8. Автентифікація, авторизація, безпека ✅
+
+- Supabase Auth: OAuth (Google, Apple), email, анонімний вхід; бекенд перевіряє JWT через JWKS (білий список алгоритмів, `iss`/`aud`/`exp`/`role`), fail closed.
+- Авторизація за `user_id` з токена; `X-User-Id` — лише dev-режим, у продакшні старт заблоковано.
+- Акаунт: `GET /me`, `GET /me/export`, `DELETE /me` (GDPR, вимога App Store).
+- OWASP Top 10:2025: RLS у Postgres, заголовки безпеки, захист продакшн-конфігурації, rate limit, перевірка фото за вмістом, lock-файли з хешами, pip-audit, Dependabot, дії CI на SHA, TLS до БД, термін зберігання журналу.
+- 184 тести, покриття 100%. Деталі — [security.md](security.md).
+
 ## Далі ⏳
 
 - Ціни PSA 9 / PSA 10 (картка в Trello) → автоматичні ціни в `/grade-advice` і вартість грейдованих карток у портфелі.
 - Історія цін (`price_snapshots`) — графік вартості портфеля.
 - Каталог спортивних карток (картка «Спортивні картки в MVP»).
-- Справжня авторизація (Supabase Auth) замість `X-User-Id`, коли з'являться акаунти й оплата.
 - Деплой на Render + Postgres (Supabase) — потрібні акаунти команди.

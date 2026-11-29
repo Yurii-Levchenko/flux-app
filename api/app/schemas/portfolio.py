@@ -5,6 +5,8 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, Field
 
 Condition = Literal["raw", "graded"]
+# ID картки TCGdex, напр. base1-4, sv03.5-001. Жорсткий формат: ID потрапляє в URL зовнішнього API.
+CARD_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
 MONEY_DECIMALS = 2
 
 
@@ -13,14 +15,19 @@ Money = Annotated[float, Field(ge=0), AfterValidator(lambda v: round(v, MONEY_DE
 
 
 class PortfolioItemCreate(BaseModel):
-    card_id: str = Field(description="ID картки з каталогу (TCGdex), напр. 'base1-4' — береться з /scan → candidates")
+    card_id: str = Field(
+        pattern=CARD_ID_PATTERN,
+        max_length=64,
+        description="ID картки з каталогу (TCGdex), напр. 'base1-4' — береться з /scan → candidates",
+    )
     quantity: int = Field(default=1, ge=1, le=10_000)
     purchase_price: Money | None = Field(default=None, description="Ціна купівлі за 1 шт., USD")
     condition: Condition = "raw"
-    grade_company: str | None = Field(default=None, description="PSA, BGS, CGC… (лише для graded)")
-    grade: str | None = Field(default=None, description="Напр. '10', '9.5' (лише для graded)")
+    grade_company: str | None = Field(default=None, max_length=20, description="PSA, BGS, CGC… (лише для graded)")
+    grade: str | None = Field(default=None, max_length=10, description="Напр. '10', '9.5' (лише для graded)")
     variant: str | None = Field(
         default=None,
+        max_length=50,
         description="Варіант ціни TCGplayer: holofoil, normal, reverseHolofoil… Порожньо — обираємо автоматично",
     )
 
@@ -31,9 +38,9 @@ class PortfolioItemUpdate(BaseModel):
     quantity: int | None = Field(default=None, ge=1, le=10_000)
     purchase_price: Money | None = None
     condition: Condition | None = None
-    grade_company: str | None = None
-    grade: str | None = None
-    variant: str | None = None
+    grade_company: str | None = Field(default=None, max_length=20)
+    grade: str | None = Field(default=None, max_length=10)
+    variant: str | None = Field(default=None, max_length=50)
 
 
 class PortfolioItem(BaseModel):

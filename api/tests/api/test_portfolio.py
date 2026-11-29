@@ -14,7 +14,7 @@ def add(client: TestClient, card_id: str, headers: dict[str, str] = ALICE, **kw:
 
 
 def test_requires_user_header(client: TestClient, fake_prices: FakePrices) -> None:
-    assert client.get("/portfolio").status_code == 422
+    assert client.get("/portfolio").status_code == 401
 
 
 def test_empty_portfolio(client: TestClient, fake_prices: FakePrices) -> None:

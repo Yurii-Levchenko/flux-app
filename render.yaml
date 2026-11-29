@@ -12,6 +12,17 @@ services:
     envVars:
       - key: ENVIRONMENT
         value: production
+      # Автентифікація: JWT від Supabase Auth (OAuth Google/Apple, анонімний вхід). Перевірка через JWKS.
+      - key: AUTH_MODE
+        value: supabase
+      - key: SUPABASE_URL
+        sync: false
+      # Мобільний застосунок CORS не використовує; тут — лише веб-клієнти, якщо з'являться.
+      - key: CORS_ORIGINS
+        value: https://flux-api.onrender.com
+      # Supabase connection pooler (порт 6543, transaction mode)
+      - key: DATABASE_PGBOUNCER
+        value: "true"
       - key: DATABASE_URL
         sync: false
       - key: ANTHROPIC_API_KEY

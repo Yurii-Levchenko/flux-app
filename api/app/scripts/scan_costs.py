@@ -10,7 +10,10 @@ import asyncio
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
-from app.db.session import SessionLocal, engine
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
+
+from app.core.config import settings
 from app.repositories.scans import CostRow, ScanLogRepository
 
 
@@ -31,12 +34,15 @@ def format_report(rows: Sequence[CostRow], days: int | None) -> list[str]:
     ]
 
 
-async def load_rows(days: int | None) -> list[CostRow]:
+async def load_rows(days: int | None, database_url: str = settings.database_url) -> list[CostRow]:
+    """Разовий CLI-запуск: власний рушій без пулу, щоб не ділити з'єднання із застосунком."""
     since = datetime.now(UTC) - timedelta(days=days) if days else None
-    async with SessionLocal() as session:
-        rows = await ScanLogRepository(session).cost_summary(since)
-    await engine.dispose()
-    return rows
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    try:
+        async with async_sessionmaker(engine)() as session:
+            return await ScanLogRepository(session).cost_summary(since)
+    finally:
+        await engine.dispose()
 
 
 def main(argv: Sequence[str] | None = None) -> None:

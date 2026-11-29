@@ -29,6 +29,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false  # падіння на одній БД не скасовує перевірку на іншій
       matrix:
         db: [sqlite, postgres]
     services:

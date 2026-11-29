@@ -1,14 +1,14 @@
 # syntax=docker/dockerfile:1
 # Багатоетапна збірка: залежності ставимо окремо, у фінальний образ іде лише потрібне.
 
-FROM python:3.12-slim-bookworm AS deps
+FROM python:3.15-slim-bookworm AS deps
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN python -m venv /venv
 COPY requirements.txt .
 # --require-hashes: ставимо рівно ті пакети, що в lock-файлі (захист від підміни в ланцюгу постачання).
 RUN /venv/bin/pip install --require-hashes -r requirements.txt
 
-FROM python:3.12-slim-bookworm
+FROM python:3.15-slim-bookworm
 ENV PATH="/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

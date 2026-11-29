@@ -67,6 +67,14 @@ async def get_price(card_id: str) -> PriceResponse:
         notes.append("Для цієї картки немає ринкових цін у TCGdex.")
     notes.append("Ціни грейдованих карток (PSA 9/10) ще не підключені — TODO: JustTCG / PokemonPriceTracker.")
 
-    result = PriceResponse(card_id=card_id, name=card.get("name", card_id), raw=raw, graded=None, notes=notes)
+    result = PriceResponse(
+        card_id=card_id,
+        name=card.get("name", card_id),
+        set_name=(card.get("set") or {}).get("name"),
+        image=f"{card['image']}/high.webp" if card.get("image") else None,
+        raw=raw,
+        graded=None,
+        notes=notes,
+    )
     _cache.set(card_id, result)
     return result

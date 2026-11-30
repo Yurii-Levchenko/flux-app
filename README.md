@@ -60,7 +60,7 @@ cd api
 python -m venv .venv
 # Windows: .venv\Scripts\activate    Mac: source .venv/bin/activate
 pip install --require-hashes -r requirements-dev.txt
-cp ../.env.example ../.env    # AUTH_MODE=dev, MOCK_MODE — без ключів і без Supabase
+cp ../.env.example ../.env    # AUTH_MODE=dev; без ANTHROPIC_API_KEY скан у mock-режимі; Supabase не потрібен
 alembic upgrade head
 uvicorn app.main:app --reload # → http://127.0.0.1:8000/docs
 ```

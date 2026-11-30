@@ -33,7 +33,7 @@ services:
         value: https://ahpuzmqmkfthwzfixodj.supabase.co
       # Мобільний застосунок CORS не використовує; тут — лише веб-клієнти, якщо з'являться.
       - key: CORS_ORIGINS
-        value: https://flux-api.onrender.com
+        value: https://flux-api-6s2b.onrender.com
       # Supabase connection pooler (порт 6543, transaction mode)
       - key: DATABASE_PGBOUNCER
         value: "true"

@@ -4,6 +4,8 @@
 
 Дослідження, конкуренти й рішення — у базі знань: https://github.com/Yurii-Levchenko/flux-knowledge-base
 
+**Бекенд на сервері:** https://flux-api-6s2b.onrender.com (перевірка — `/health/ready`). Контракт API для застосунку — [`api/CONTRACT.md`](api/CONTRACT.md).
+
 ## Структура
 | Папка | Що всередині | Стек (пропозиція, узгоджуємо на дзвінку) |
 |---|---|---|

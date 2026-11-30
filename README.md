@@ -1,19 +1,77 @@
-# Flux App — MVP (Genesis Warsaw IT School 5.0, Final Project)
+# Flux App — Mintbinder MVP
 
-Код MVP команди **Flux**: AI-сканер колекційних карток (старт — Pokémon TCG, далі спортивні картки) з ціною, портфелем і порадою «чи варто грейдити».
+Genesis Warsaw IT School 5.0, Final Project, команда **Flux**. Захист — 07.12.2026.
 
-Дослідження, конкуренти й рішення — у базі знань: https://github.com/Yurii-Levchenko/flux-knowledge-base
+**Mintbinder** — AI-сканер колекційних карток. Сфотографував картку → застосунок впізнає її, показує ціну, підказує, чи варто віддавати в грейдинг (PSA), і додає в портфель з вартістю колекції. Старт — Pokémon TCG, далі спортивні картки.
 
-**Бекенд на сервері:** https://flux-api-6s2b.onrender.com (перевірка — `/health/ready`). Контракт API для застосунку — [`api/CONTRACT.md`](api/CONTRACT.md).
+Дослідження ринку, конкуренти, юніт-економіка й пітч — у базі знань: https://github.com/Yurii-Levchenko/flux-knowledge-base
+
+## Стан на 30.11.2026
+
+| Частина | Стан |
+|---|---|
+| **Бекенд** (`api/`) | ✅ Працює на сервері: **https://flux-api-6s2b.onrender.com** (перевірка — [`/health/ready`](https://flux-api-6s2b.onrender.com/health/ready)) |
+| Вхід | ✅ Supabase Auth, анонімний вхід. Google і Apple — пізніше |
+| База даних | ✅ Postgres у Supabase, міграції Alembic, RLS |
+| Скан картки | ⏳ Mock-режим: завжди повертає Charizard. Справжнє розпізнавання (Claude Vision) вмикається ключем `ANTHROPIC_API_KEY` |
+| Ціни | ✅ TCGdex (ціни TCGplayer і Cardmarket для карток без грейду). PSA 9 / 10 — ще ні |
+| Моніторинг | ✅ Health-ендпоінти, JSON-логи, метрики Prometheus, трейсинг OpenTelemetry, алерти в Telegram |
+| **Застосунок** (`app/`) | ⏳ Expo + TypeScript, у роботі |
+
+Безкоштовний Render засинає після ~15 хв без запитів, тож перший запит після паузи йде до хвилини. Перед демо відкрий `/health/ready` за кілька хвилин.
+
+## Як це працює
+
+```mermaid
+flowchart LR
+    APP[Застосунок Expo] -- "вхід" --> AUTH[Supabase Auth]
+    APP -- "запити + токен" --> API[flux-api, FastAPI на Render]
+    API -- "перевірка токена (JWKS)" --> AUTH
+    API --> DB[(Postgres у Supabase)]
+    API -- "розпізнавання фото" --> CLAUDE[Claude Vision]
+    API -- "каталог і ціни" --> TCGDEX[TCGdex]
+    API -- "помилки" --> TG[Telegram-алерти]
+```
+
+Застосунок робить вхід через Supabase і з отриманим токеном звертається до нашого API. Бекенд перевіряє токен, розпізнає картку, бере ціну і зберігає портфель. Детально — [`system-design/system-design.md`](system-design/system-design.md).
 
 ## Структура
-| Папка | Що всередині | Стек (пропозиція, узгоджуємо на дзвінку) |
-|---|---|---|
-| `app/` | Мобільний застосунок (iOS, Android, веб) | Expo (React Native) + TypeScript |
-| `api/` | Бекенд: розпізнавання картки, ціни, порада щодо грейду | Python + FastAPI |
+
+| Шлях | Що там |
+|---|---|
+| [`api/`](api/README.md) | Бекенд: Python 3.12 + FastAPI, SQLAlchemy, Alembic. Запуск, тести, деплой — в [`api/README.md`](api/README.md) |
+| [`api/CONTRACT.md`](api/CONTRACT.md) | **Контракт API для застосунку:** ендпоінти, приклади, коди помилок, налаштування Supabase |
+| [`app/`](app/README.md) | Мобільний застосунок: Expo (React Native) + TypeScript |
+| [`system-design/`](system-design/README.md) | System design (вимоги, потоки, схема БД, транзакції, CAP, навантаження) і 12 ADR — записів про архітектурні рішення |
+| [`docs/`](docs) | [План бекенду](docs/backend_plan.md), [архітектура коду](docs/backend_architecture.md), [безпека (OWASP Top 10:2025)](docs/security.md) |
+| [`ops/`](ops) | Prometheus, Alertmanager, Grafana для локального моніторингу |
+| `render.yaml` | Опис сервісу для Render (Blueprint) |
+| `docker-compose.yml` | API + Postgres локально, як на сервері; профіль `observability` додає моніторинг |
+| `.github/` | CI: лінтер, типи, тести на SQLite і Postgres, аудит залежностей, збірка Docker. Dependabot |
+
+## Швидкий старт
+
+**Застосунку:** базова адреса API і налаштування Supabase — у [`api/CONTRACT.md`](api/CONTRACT.md).
+
+**Бекенд локально** (детально — [`api/README.md`](api/README.md)):
+
+```bash
+cd api
+python -m venv .venv
+# Windows: .venv\Scripts\activate    Mac: source .venv/bin/activate
+pip install --require-hashes -r requirements-dev.txt
+cp ../.env.example ../.env    # AUTH_MODE=dev, MOCK_MODE — без ключів і без Supabase
+alembic upgrade head
+uvicorn app.main:app --reload # → http://127.0.0.1:8000/docs
+```
+
+Локально вхід не потрібен: користувача передаєш заголовком `X-User-Id`. На сервері цей режим заборонений.
 
 ## Правила
-1. **Ключі й паролі — лише в `.env`**, який не комітимо. Список змінних — у `.env.example`.
-2. **Гілка на задачу:** `<нік>/<тема>`, у `main` напряму не пушимо. Зміни — через Pull Request; автор зливає сам, коли готово.
-3. **Вайбкодинг вітається:** нова фіча — окрема гілка й окремий PR, не ламай чужі екрани.
-4. **Перед комітом:** `git diff --staged` — без секретів і особистих даних.
+
+1. **Ключі й паролі — лише в `.env`** (не комітимо) або в змінних Render. Список змінних — у [`.env.example`](.env.example). Публічні значення (адреса Supabase, publishable key) можна тримати в коді.
+2. **Гілка на задачу:** `<нік>/<тема>`. У `main` напряму не пушимо, зміни йдуть через Pull Request. Автор зливає PR сам, коли CI зелений.
+3. **Кожен коміт у `main` Render розгортає автоматично.** Не зливай те, що не пройшло CI.
+4. **Змінюєш відповіді API** — онови `api/CONTRACT.md` і попередь розробника застосунку.
+5. **Вайбкодинг вітається:** нова фіча — окрема гілка й окремий PR, не ламай чужі екрани.
+6. **Перед комітом:** `git diff --staged`. Без секретів і особистих даних.

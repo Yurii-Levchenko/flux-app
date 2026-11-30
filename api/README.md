@@ -125,4 +125,16 @@ python -m app.scripts.scan_costs --days 30
 
 ## Деплой
 
-`render.yaml` у корені — опис сервісу для Render (Docker). Секрети (`DATABASE_URL`, `ANTHROPIC_API_KEY`) вводяться в панелі Render. Postgres — Supabase.
+Сервер: **https://flux-api-6s2b.onrender.com** (Render, Blueprint `render.yaml` у корені, Docker). Postgres — Supabase. Кожен коміт у `main` Render розгортає сам; міграції виконуються під час старту контейнера.
+
+Як розгорнути заново:
+1. Render → **New → Blueprint** → репозиторій `flux-app`, гілка `main`.
+2. `DATABASE_URL` — Supabase → **Connect → Direct → Transaction pooler** (URI, порт **6543**, користувач `postgres.<id проєкту>`). Замінити `[YOUR-PASSWORD]` на пароль БД разом із дужками. Direct connection (порт 5432) не підходить: він лише IPv6, а Render free — IPv4.
+3. Решта секретів необов'язкові: без `ANTHROPIC_API_KEY` скан працює в mock-режимі, без `TELEGRAM_*` алерти лише в логах, без `OTEL_*` трейсинг вимкнено.
+4. Перевірка: `GET /health/ready` → `"database": "ok"`.
+
+Telegram-алерти: `TELEGRAM_BOT_TOKEN` (від @BotFather) і `TELEGRAM_CHAT_ID` (ID групи з `https://api.telegram.org/bot<токен>/getUpdates`, з мінусом; бот має бути в групі). Перевірка: `TELEGRAM_TEST_ALERT=true` → один алерт під час старту, потім змінну прибрати.
+
+Типові збої:
+- `InvalidPasswordError: password authentication failed` — у `DATABASE_URL` немає пароля або він не той (скинути в Supabase → Database → Settings).
+- Таймаут підключення — узято Direct connection замість Transaction pooler.

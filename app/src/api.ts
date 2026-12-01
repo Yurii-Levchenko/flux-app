@@ -3,9 +3,11 @@ import { Platform } from "react-native";
 import type { ImagePickerAsset } from "expo-image-picker";
 
 import { getDeviceId } from "./deviceId";
+import { accessToken } from "./supabase";
 import type {
   GradeAdvice,
   GradeAdviceRequest,
+  Me,
   PortfolioItem,
   PortfolioResponse,
   PriceResponse,
@@ -32,7 +34,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   const headers = new Headers(init.headers);
+  // Без реєстрації користувача визначає ID пристрою; якщо людина увійшла — діє токен акаунта.
   headers.set("X-Device-Id", await getDeviceId());
+  const token = await accessToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
   try {
     const res = await fetch(`${API_URL}${path}`, { ...init, headers, signal: controller.signal });
     if (res.status === 204) return undefined as T;
@@ -93,3 +98,12 @@ export const addToPortfolio = (cardId: string, purchasePrice?: number) =>
 
 export const removeFromPortfolio = (itemId: number) =>
   request<void>(`/portfolio/${itemId}`, { method: "DELETE" });
+
+export const getMe = () => request<Me>("/me");
+
+/** Після входу: картки, зібрані без реєстрації, переходять в акаунт. */
+export const claimDevice = () => request<{ moved_items: number }>("/me/claim-device", { method: "POST" });
+
+export const exportMyData = () => request<unknown>("/me/export");
+
+export const deleteAccount = () => request<void>("/me", { method: "DELETE" });

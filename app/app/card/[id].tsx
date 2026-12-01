@@ -133,8 +133,8 @@ export default function CardScreen() {
             </Text>
             <View style={{ flexDirection: "row", gap: 8 }}>
               {/* minWidth: 0 — у вебі поле має природну ширину і без цього вилазить за край картки */}
-              <TextInput style={[styles.input, { flex: 1, minWidth: 0 }]} placeholder="PSA 9, $" keyboardType="decimal-pad" value={psa9} onChangeText={setPsa9} />
-              <TextInput style={[styles.input, { flex: 1, minWidth: 0 }]} placeholder="PSA 10, $" keyboardType="decimal-pad" value={psa10} onChangeText={setPsa10} />
+              <TextInput style={[styles.input, { flex: 1, minWidth: 0 }]} placeholderTextColor={colors.muted} placeholder="PSA 9, $" keyboardType="decimal-pad" value={psa9} onChangeText={setPsa9} />
+              <TextInput style={[styles.input, { flex: 1, minWidth: 0 }]} placeholderTextColor={colors.muted} placeholder="PSA 10, $" keyboardType="decimal-pad" value={psa10} onChangeText={setPsa10} />
             </View>
             <Button title="Check" variant="secondary" onPress={checkGrading} loading={adviceBusy} disabled={!usd?.market} />
             {advice && (

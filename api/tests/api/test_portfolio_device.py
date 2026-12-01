@@ -129,3 +129,25 @@ def test_endpoints_in_openapi(api: TestClient) -> None:
     assert "delete" in paths["/portfolio/{item_id}"]
     params = {p["name"] for p in paths["/portfolio"]["get"]["parameters"]}
     assert "X-Device-Id" in params
+
+
+def test_claim_device_moves_collection_to_account(api: TestClient, supa: FakeSupabase) -> None:
+    """Зібрав колекцію без реєстрації → увійшов в акаунт → картки тепер в акаунті."""
+    add(api, "base1-4")
+    add(api, "sv1-1")
+    account = bearer(supa.token())
+
+    r = api.post("/me/claim-device", headers={**account, **PHONE_A})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"moved_items": 2}
+    assert api.get("/portfolio", headers=account).json()["cards_count"] == 2
+    assert api.get("/portfolio", headers=PHONE_A).json()["items"] == []
+    # Повторний виклик нічого не ламає.
+    assert api.post("/me/claim-device", headers={**account, **PHONE_A}).json() == {"moved_items": 0}
+
+
+def test_claim_device_needs_account_and_device(api: TestClient, supa: FakeSupabase) -> None:
+    assert api.post("/me/claim-device", headers=PHONE_A).status_code == 400  # без акаунта
+    assert api.post("/me/claim-device", headers=bearer(supa.token())).status_code == 400  # без device_id
+    bad = {"X-Device-Id": "not-a-uuid"}
+    assert api.post("/me/claim-device", headers={**bearer(supa.token()), **bad}).status_code == 400

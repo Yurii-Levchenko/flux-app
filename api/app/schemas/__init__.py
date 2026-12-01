@@ -1,6 +1,6 @@
 """Контракт API. Зміни тут = зміни для застосунку: онови api/CONTRACT.md і попередь розробника застосунку."""
 
-from app.schemas.account import AccountExport, ExportedPortfolioItem, ExportedScan, MeResponse
+from app.schemas.account import AccountExport, ClaimDeviceResponse, ExportedPortfolioItem, ExportedScan, MeResponse
 from app.schemas.grading import GradeAdviceRequest, GradeAdviceResponse
 from app.schemas.portfolio import (
     Condition,
@@ -16,6 +16,7 @@ __all__ = [
     "CardReading",
     "CatalogCandidate",
     "Category",
+    "ClaimDeviceResponse",
     "Condition",
     "ExportedPortfolioItem",
     "ExportedScan",

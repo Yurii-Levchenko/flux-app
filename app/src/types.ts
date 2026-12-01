@@ -96,3 +96,11 @@ export type PortfolioResponse = {
   unpriced_items: number;
   notes: string[];
 };
+
+export type Me = {
+  user_id: string;
+  is_anonymous: boolean;
+  auth_provider: string | null;
+  created_at: string;
+  portfolio_items: number;
+};

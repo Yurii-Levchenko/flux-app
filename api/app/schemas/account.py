@@ -40,3 +40,7 @@ class AccountExport(BaseModel):
     profile: MeResponse
     portfolio: list[ExportedPortfolioItem]
     scans: list[ExportedScan]
+
+
+class ClaimDeviceResponse(BaseModel):
+    moved_items: int = Field(description="Скільки карток перенесено з пристрою в акаунт")

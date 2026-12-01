@@ -94,12 +94,6 @@ export default function PortfolioScreen() {
           </Pressable>
         </View>
       ))}
-
-      {data?.notes.map((n) => (
-        <Text key={n} style={styles.muted}>
-          {n}
-        </Text>
-      ))}
     </ScrollView>
   );
 }

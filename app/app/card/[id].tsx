@@ -149,7 +149,7 @@ export default function CardScreen() {
           </View>
 
           <Button title="Add to my collection" onPress={add} loading={adding} />
-          {price.notes.length > 0 && <Text style={styles.muted}>{price.notes.join(" ")}</Text>}
+          {/* price.notes — службові примітки бекенду (українською, для розробників), користувачу не показуємо. */}
         </>
       )}
     </ScrollView>

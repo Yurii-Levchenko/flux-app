@@ -14,7 +14,9 @@
           "cameraPermission": "Mintbinder uses the camera to scan your cards.",
           "photosPermission": "Mintbinder opens your photos so you can scan a card picture."
         }
-      ]
+      ],
+      "expo-status-bar",
+      "expo-image"
     ],
     "web": {
       "bundler": "metro",

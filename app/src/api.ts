@@ -1,0 +1,95 @@
+// Клієнт API Flux. Контракт — api/CONTRACT.md.
+import { Platform } from "react-native";
+import type { ImagePickerAsset } from "expo-image-picker";
+
+import { getDeviceId } from "./deviceId";
+import type {
+  GradeAdvice,
+  GradeAdviceRequest,
+  PortfolioItem,
+  PortfolioResponse,
+  PriceResponse,
+  ScanResponse,
+} from "./types";
+
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "https://flux-api-6s2b.onrender.com").replace(/\/$/, "");
+
+// Безкоштовний Render засинає: перший запит після паузи йде до хвилини.
+const TIMEOUT_MS = 70_000;
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+    public retryAfter: number | null = null,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const headers = new Headers(init.headers);
+  headers.set("X-Device-Id", await getDeviceId());
+  try {
+    const res = await fetch(`${API_URL}${path}`, { ...init, headers, signal: controller.signal });
+    if (res.status === 204) return undefined as T;
+    const body = await res.json().catch(() => null);
+    if (!res.ok) {
+      const detail = typeof body?.detail === "string" ? body.detail : "Something went wrong. Please try again.";
+      const retry = Number(res.headers.get("Retry-After"));
+      throw new ApiError(res.status, body?.code ?? "unknown", detail, Number.isFinite(retry) && retry > 0 ? retry : null);
+    }
+    return body as T;
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    if ((e as Error)?.name === "AbortError") {
+      throw new ApiError(0, "timeout", "The server is taking too long. Please try again in a moment.");
+    }
+    throw new ApiError(0, "network", "No connection to the server. Check your internet and try again.");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const json = (body: unknown): RequestInit => ({
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+/** Будить сервер заздалегідь, поки людина фотографує картку. Помилки ігноруємо. */
+export function warmUp(): void {
+  fetch(`${API_URL}/health/live`).catch(() => undefined);
+}
+
+export async function scanCard(asset: ImagePickerAsset): Promise<ScanResponse> {
+  const form = new FormData();
+  const type = asset.mimeType ?? "image/jpeg";
+  if (Platform.OS === "web") {
+    // У вебі image-picker дає File або blob:/data: URL.
+    const blob = asset.file ?? (await (await fetch(asset.uri)).blob());
+    form.append("image", blob, asset.fileName ?? "card.jpg");
+  } else {
+    // React Native приймає {uri, name, type} як файл у FormData.
+    form.append("image", { uri: asset.uri, name: asset.fileName ?? "card.jpg", type } as unknown as Blob);
+  }
+  return request<ScanResponse>("/scan", { method: "POST", body: form });
+}
+
+export const getPrice = (cardId: string) => request<PriceResponse>(`/price/${encodeURIComponent(cardId)}`);
+
+export const getGradeAdvice = (data: GradeAdviceRequest) =>
+  request<GradeAdvice>("/grade-advice", { method: "POST", ...json(data) });
+
+export const getPortfolio = () => request<PortfolioResponse>("/portfolio");
+
+export const addToPortfolio = (cardId: string, purchasePrice?: number) =>
+  request<PortfolioItem>("/portfolio", {
+    method: "POST",
+    ...json({ card_id: cardId, quantity: 1, condition: "raw", purchase_price: purchasePrice ?? null }),
+  });
+
+export const removeFromPortfolio = (itemId: number) =>
+  request<void>(`/portfolio/${itemId}`, { method: "DELETE" });

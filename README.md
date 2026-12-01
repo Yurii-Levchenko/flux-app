@@ -1,4 +1,4 @@
-﻿# Flux App — Mintbinder MVP
+# Flux App — Mintbinder MVP
 
 Genesis Warsaw IT School 5.0, Final Project, команда **Flux**. Захист — 07.12.2026.
 

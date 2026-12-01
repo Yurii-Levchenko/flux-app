@@ -1,0 +1,110 @@
+// Home: вартість колекції, свіжі картки, швидкі дії, Atlas / Alerts / Pro.
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
+import { useEffect } from "react";
+import { Pressable, ScrollView, Text, View } from "react-native";
+
+import { warmUp } from "../../src/api";
+import { Logo, SLOGAN } from "../../src/brand";
+import { CardGrid } from "../../src/cards";
+import { useCollection } from "../../src/collection";
+import { portfolioTile } from "../../src/portfolioTiles";
+import { comingSoon } from "../../src/toast";
+import { Button, Card, EmptyState, IconButton, LargeHeader, Pill, colors, fonts, money, styles, type IconName } from "../../src/ui";
+
+export default function Home() {
+  const { data, error } = useCollection();
+  const items = data?.items ?? [];
+  useEffect(warmUp, []); // будимо сервер, поки людина роздивляється головний екран
+
+  return (
+    <View style={styles.screen}>
+      <LargeHeader
+        title=""
+        left={<Logo />}
+        right={
+          <>
+            <IconButton icon="notifications-outline" label="Price alerts" onPress={() => router.push("/alerts")} />
+            <IconButton icon="settings-outline" label="Settings" onPress={() => router.push("/settings")} />
+          </>
+        }
+      />
+      <ScrollView contentContainerStyle={styles.content}>
+        {items.length === 0 ? (
+          <EmptyState art="cards" title="Your collection starts here" text="Snap a card — we'll find it, price it and tell you if it's worth grading.">
+            <Button title="Scan your first card" icon="scan" variant="gold" onPress={() => router.push("/scan")} />
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <Button title="Search & add" icon="search" variant="secondary" onPress={() => router.push("/search")} style={{ flex: 1 }} small />
+              <Button title="Add sealed" icon="cube-outline" variant="secondary" onPress={() => comingSoon("Sealed products")} style={{ flex: 1 }} small />
+            </View>
+          </EmptyState>
+        ) : (
+          <>
+            <Pressable onPress={() => router.push("/collection")} style={[styles.card, { backgroundColor: colors.navy, padding: 20 }]}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <Text style={{ color: colors.cream, fontFamily: fonts.bold, fontSize: 13 }}>Collection value</Text>
+                <Ionicons name="chevron-forward" size={18} color={colors.cream} />
+              </View>
+              <Text style={[styles.big, { color: "#FFFFFF", fontSize: 38 }]}>{money(data?.total_value, data?.currency)}</Text>
+              <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+                <Text style={{ color: colors.steel, fontFamily: fonts.semibold }}>
+                  {data?.cards_count} {data?.cards_count === 1 ? "card" : "cards"}
+                </Text>
+                {data?.pnl !== null && data?.pnl !== undefined && (
+                  <Pill label={`${data.pnl >= 0 ? "▲" : "▼"} ${money(Math.abs(data.pnl), data.currency)}`} tone={data.pnl >= 0 ? "up" : "down"} />
+                )}
+              </View>
+            </Pressable>
+
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 4 }}>
+              <Text style={styles.h2}>✨ Fresh Catch</Text>
+              <Text style={[styles.muted, { color: colors.navy }]} onPress={() => router.push("/collection")}>
+                See all
+              </Text>
+            </View>
+            <CardGrid
+              layout="3"
+              cards={items.slice(0, 6).map(portfolioTile)}
+            />
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <Button title="Scan more" icon="scan" variant="gold" onPress={() => router.push("/scan")} style={{ flex: 1 }} />
+              <Button title="Search" icon="search" variant="secondary" onPress={() => router.push("/search")} style={{ flex: 1 }} />
+            </View>
+          </>
+        )}
+        {error && <Text style={[styles.muted, { textAlign: "center" }]}>{error}</Text>}
+
+        <Text style={[styles.h2, { marginTop: 8 }]}>Explore</Text>
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <Tile icon="planet-outline" tint={colors.blue} title="Atlas" text="Pokémon, trainers, artists" onPress={() => router.push("/atlas")} />
+          <Tile icon="notifications-outline" tint={colors.goldDark} title="Alerts" text="Get pinged on price moves" onPress={() => router.push("/alerts")} />
+        </View>
+
+        <Pressable onPress={() => router.push("/pro")} style={[styles.card, { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.creamSoft }]}>
+          <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: colors.navy, alignItems: "center", justifyContent: "center" }}>
+            <Ionicons name="diamond" size={20} color={colors.gold} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.h3}>Mintbinder Pro</Text>
+            <Text style={styles.muted}>Unlimited scans, PSA prices, price history</Text>
+          </View>
+          <Pill label="Try Pro" tone="gold" />
+        </Pressable>
+
+        <Text style={[styles.muted, { textAlign: "center", marginTop: 12, color: colors.faint }]}>{SLOGAN}</Text>
+      </ScrollView>
+    </View>
+  );
+}
+
+function Tile({ icon, tint, title, text, onPress }: { icon: IconName; tint: string; title: string; text: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.card, { flex: 1, gap: 8 }, pressed && { opacity: 0.85 }]}>
+      <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: tint, alignItems: "center", justifyContent: "center" }}>
+        <Ionicons name={icon} size={19} color="#FFFFFF" />
+      </View>
+      <Text style={styles.h3}>{title}</Text>
+      <Text style={styles.muted}>{text}</Text>
+    </Pressable>
+  );
+}

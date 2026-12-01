@@ -1,0 +1,42 @@
+// Плитка сету: лого, назва, прогрес колекції.
+import { Image } from "expo-image";
+import { router } from "expo-router";
+import { Pressable, Text, View } from "react-native";
+
+import { setLogo, type Lang, type SetBrief } from "./catalog";
+import { colors, fonts, styles } from "./ui";
+
+export function SetTile({ set, owned, lang }: { set: SetBrief; owned: number; lang: Lang }) {
+  const total = set.cardCount.official || set.cardCount.total;
+  const pct = Math.min(1, owned / total);
+  const logo = setLogo(set);
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: "/set/[id]", params: { id: set.id, lang } })}
+      style={({ pressed }) => [styles.card, { width: "48.5%", alignItems: "center", gap: 8, paddingVertical: 14 }, pressed && { opacity: 0.85 }]}
+    >
+      <View style={{ height: 52, width: "100%", alignItems: "center", justifyContent: "center" }}>
+        {logo ? (
+          <Image source={{ uri: logo }} style={{ width: "88%", height: 52 }} contentFit="contain" transition={150} />
+        ) : (
+          <Text style={{ fontFamily: fonts.black, fontSize: 22, color: colors.steel }}>{set.id.toUpperCase()}</Text>
+        )}
+      </View>
+      <Text style={[styles.h3, { textAlign: "center", fontSize: 14 }]} numberOfLines={2}>
+        {set.name}
+      </Text>
+      {owned > 0 ? (
+        <View style={{ width: "100%", gap: 4 }}>
+          <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surfaceAlt, overflow: "hidden" }}>
+            <View style={{ width: `${pct * 100}%`, height: "100%", backgroundColor: pct >= 1 ? colors.up : colors.gold }} />
+          </View>
+          <Text style={[styles.muted, { textAlign: "center", fontSize: 12 }]}>
+            {owned}/{total} collected
+          </Text>
+        </View>
+      ) : (
+        <Text style={[styles.muted, { fontSize: 12 }]}>{total} cards</Text>
+      )}
+    </Pressable>
+  );
+}

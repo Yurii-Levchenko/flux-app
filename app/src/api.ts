@@ -1,6 +1,5 @@
 // Клієнт API Flux. Контракт — api/CONTRACT.md.
 import { Platform } from "react-native";
-import type { ImagePickerAsset } from "expo-image-picker";
 
 import { getDeviceId } from "./deviceId";
 import { accessToken } from "./supabase";
@@ -69,7 +68,10 @@ export function warmUp(): void {
   fetch(`${API_URL}/health/live`).catch(() => undefined);
 }
 
-export async function scanCard(asset: ImagePickerAsset): Promise<ScanResponse> {
+/** Фото для скану: з камери або з галереї. У вебі може бути File. */
+export type PhotoAsset = { uri: string; mimeType?: string | null; fileName?: string | null; file?: Blob | null };
+
+export async function scanCard(asset: PhotoAsset): Promise<ScanResponse> {
   const form = new FormData();
   const type = asset.mimeType ?? "image/jpeg";
   if (Platform.OS === "web") {
@@ -90,10 +92,20 @@ export const getGradeAdvice = (data: GradeAdviceRequest) =>
 
 export const getPortfolio = () => request<PortfolioResponse>("/portfolio");
 
-export const addToPortfolio = (cardId: string, purchasePrice?: number) =>
+export type AddOptions = { purchasePrice?: number; grade?: { company: string; grade: string } };
+
+/** Додати картку: raw або слаб (грейдована, напр. PSA 10). */
+export const addToPortfolio = (cardId: string, opts: AddOptions = {}) =>
   request<PortfolioItem>("/portfolio", {
     method: "POST",
-    ...json({ card_id: cardId, quantity: 1, condition: "raw", purchase_price: purchasePrice ?? null }),
+    ...json({
+      card_id: cardId,
+      quantity: 1,
+      condition: opts.grade ? "graded" : "raw",
+      grade_company: opts.grade?.company ?? null,
+      grade: opts.grade?.grade ?? null,
+      purchase_price: opts.purchasePrice ?? null,
+    }),
   });
 
 export const removeFromPortfolio = (itemId: number) =>

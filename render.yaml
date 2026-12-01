@@ -31,9 +31,9 @@ services:
       # Адреса проєкту не секретна (вона є і в застосунку). Секрети — лише DATABASE_URL і ключі нижче.
       - key: SUPABASE_URL
         value: https://ahpuzmqmkfthwzfixodj.supabase.co
-      # Мобільний застосунок CORS не використовує; тут — лише веб-клієнти, якщо з'являться.
+      # Застосунок у Expo Go CORS не використовує; тут — веб-версія застосунку і локальна розробка (expo start --web).
       - key: CORS_ORIGINS
-        value: https://flux-api-6s2b.onrender.com
+        value: https://flux-api-6s2b.onrender.com,https://mintbinder-web.onrender.com,http://localhost:8081
       # Supabase connection pooler (порт 6543, transaction mode)
       - key: DATABASE_PGBOUNCER
         value: "true"
@@ -51,3 +51,18 @@ services:
         value: "0"
       - key: MOCK_MODE
         value: "false"
+
+  # Веб-версія застосунку (app/): статичний сайт, QR-код для суддів. Кожен коміт у main збирає її заново.
+  - type: web
+    name: mintbinder-web
+    runtime: static
+    rootDir: app
+    buildCommand: npm ci && npx expo export --platform web
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: "24"

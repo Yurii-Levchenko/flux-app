@@ -1,26 +1,43 @@
 {
-  "expo": {
-    "name": "Mintbinder",
-    "slug": "mintbinder",
-    "scheme": "mintbinder",
-    "version": "0.1.0",
-    "orientation": "portrait",
-    "userInterfaceStyle": "light",
-    "plugins": [
-      "expo-router",
-      [
-        "expo-image-picker",
-        {
-          "cameraPermission": "Mintbinder uses the camera to scan your cards.",
-          "photosPermission": "Mintbinder opens your photos so you can scan a card picture."
-        }
-      ],
-      "expo-status-bar",
-      "expo-image"
-    ],
-    "web": {
-      "bundler": "metro",
-      "output": "single"
-    }
-  }
+    "expo":  {
+                 "name":  "Mintbinder",
+                 "slug":  "mintbinder",
+                 "scheme":  "mintbinder",
+                 "version":  "0.1.0",
+                 "orientation":  "portrait",
+                 "userInterfaceStyle":  "light",
+                 "plugins":  [
+                                 "expo-router",
+                                 [
+                                     "expo-image-picker",
+                                     {
+                                         "cameraPermission":  "Mintbinder uses the camera to scan your cards.",
+                                         "photosPermission":  "Mintbinder opens your photos so you can scan a card picture."
+                                     }
+                                 ],
+                                 "expo-status-bar",
+                                 "expo-image"
+                             ],
+                 "web":  {
+                             "bundler":  "metro",
+                             "output":  "single"
+                         },
+                 "extra":  {
+                               "router":  {
+                                              "asyncRoutes":  {
+                                                                  "web":  true
+                                                              }
+                                          },
+                               "eas":  {
+                                           "projectId":  "04688086-673d-46db-9de4-1f747077a34e"
+                                       }
+                           },
+                 "owner":  "fluxxx",
+                 "runtimeVersion":  {
+                                        "policy":  "sdkVersion"
+                                    },
+                 "updates":  {
+                                 "url":  "https://u.expo.dev/04688086-673d-46db-9de4-1f747077a34e"
+                             }
+             }
 }

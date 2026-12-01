@@ -132,8 +132,9 @@ export default function CardScreen() {
               Enter recent PSA 9 and PSA 10 sale prices. We assume a ${GRADING_FEE} fee and typical odds: PSA 10 — {P10 * 100}%, PSA 9 — {P9 * 100}%.
             </Text>
             <View style={{ flexDirection: "row", gap: 8 }}>
-              <TextInput style={[styles.input, { flex: 1 }]} placeholder="PSA 9, $" keyboardType="decimal-pad" value={psa9} onChangeText={setPsa9} />
-              <TextInput style={[styles.input, { flex: 1 }]} placeholder="PSA 10, $" keyboardType="decimal-pad" value={psa10} onChangeText={setPsa10} />
+              {/* minWidth: 0 — у вебі поле має природну ширину і без цього вилазить за край картки */}
+              <TextInput style={[styles.input, { flex: 1, minWidth: 0 }]} placeholder="PSA 9, $" keyboardType="decimal-pad" value={psa9} onChangeText={setPsa9} />
+              <TextInput style={[styles.input, { flex: 1, minWidth: 0 }]} placeholder="PSA 10, $" keyboardType="decimal-pad" value={psa10} onChangeText={setPsa10} />
             </View>
             <Button title="Check" variant="secondary" onPress={checkGrading} loading={adviceBusy} disabled={!usd?.market} />
             {advice && (

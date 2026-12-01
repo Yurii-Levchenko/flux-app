@@ -32,7 +32,7 @@ def api(supa: FakeSupabase) -> Iterator[TestClient]:
 
 
 def add(api: TestClient, token: str, card_id: str = "base1-4") -> int:
-    r = api.post("/portfolio/items", json={"card_id": card_id}, headers=bearer(token))
+    r = api.post("/portfolio", json={"card_id": card_id}, headers=bearer(token))
     assert r.status_code == 201, r.text
     item_id: int = r.json()["id"]
     return item_id
@@ -63,10 +63,8 @@ def test_users_cannot_access_each_other(api: TestClient, supa: FakeSupabase) -> 
     item_id = add(api, alice)
 
     assert api.get("/portfolio", headers=bearer(bob)).json()["items"] == []
-    for method in ("get", "delete"):
-        assert getattr(api, method)(f"/portfolio/items/{item_id}", headers=bearer(bob)).status_code == 404
-    assert api.patch(f"/portfolio/items/{item_id}", json={"quantity": 9}, headers=bearer(bob)).status_code == 404
-    assert api.get(f"/portfolio/items/{item_id}", headers=bearer(alice)).json()["quantity"] == 1
+    assert api.delete(f"/portfolio/{item_id}", headers=bearer(bob)).status_code == 404
+    assert api.get("/portfolio", headers=bearer(alice)).json()["cards_count"] == 1
 
 
 def test_me_reflects_sign_in_type(api: TestClient, supa: FakeSupabase) -> None:
@@ -100,7 +98,7 @@ def test_write_rate_limit(api: TestClient, supa: FakeSupabase) -> None:
     alice = supa.token(sub=ALICE_ID)
     for _ in range(3):
         add(api, alice)
-    r = api.post("/portfolio/items", json={"card_id": "base1-4"}, headers=bearer(alice))
+    r = api.post("/portfolio", json={"card_id": "base1-4"}, headers=bearer(alice))
     assert r.status_code == 429
     assert int(r.headers["Retry-After"]) >= 1
     # Ліміт — на користувача: інший не постраждав.

@@ -6,7 +6,6 @@ from app.schemas.portfolio import (
     Condition,
     PortfolioItem,
     PortfolioItemCreate,
-    PortfolioItemUpdate,
     PortfolioResponse,
 )
 from app.schemas.price import PricePoint, PriceResponse
@@ -25,7 +24,6 @@ __all__ = [
     "MeResponse",
     "PortfolioItem",
     "PortfolioItemCreate",
-    "PortfolioItemUpdate",
     "PortfolioResponse",
     "PricePoint",
     "PriceResponse",

@@ -66,7 +66,7 @@ app/
   main.py            create_app(): middleware, обробник помилок, роути; контейнер створюється в lifespan
   container.py       composition root: єдине місце, що знає конкретні реалізації (Claude, TCGdex, mock)
   api/
-    deps.py          DI: сесія БД, користувач (X-User-Id), сервіси з контейнера
+    deps.py          DI: сесія БД, користувач (X-Device-Id / токен / X-User-Id), сервіси з контейнера
     routes/          тонкі ендпоінти: валідація входу → виклик сервісу → відповідь
   services/          сценарії: ScanService, PortfolioService, ціни, каталог
     ports.py         інтерфейси: CardRecognizer, CardCatalog, PriceProvider
@@ -107,6 +107,7 @@ python -m app.scripts.scan_costs --days 30
 |---|---|---|
 | `ENVIRONMENT` | `local` | `production` вмикає перевірку безпечної конфігурації, HSTS, TLS до БД, ховає `/docs` |
 | `AUTH_MODE` | `supabase` | `supabase` — JWT Supabase; `dev` — `X-User-Id` (лише локально) |
+| `DEVICE_AUTH_ENABLED` | `true` | вхід без реєстрації за заголовком `X-Device-Id` (UUID пристрою) |
 | `SUPABASE_URL` | — | `https://<project>.supabase.co`; звідси JWKS і `iss` |
 | `SUPABASE_JWT_SECRET` | — | Лише для HS256 (старі проєкти) |
 | `RATE_LIMIT_SCAN_PER_MINUTE`, `RATE_LIMIT_WRITE_PER_MINUTE` | `10`, `60` | Ліміти частоти на користувача / IP |

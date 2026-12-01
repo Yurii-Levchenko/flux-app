@@ -74,7 +74,7 @@ class TestErrorEnvelope:
         assert r.json()["code"] == "method_not_allowed"
 
     def test_validation_error_does_not_echo_input(self, client: TestClient, fake_prices: FakePrices) -> None:
-        r = client.post("/portfolio/items", json={"card_id": "base1-4", "quantity": "SECRET-VALUE"}, headers=USER)
+        r = client.post("/portfolio", json={"card_id": "base1-4", "quantity": "SECRET-VALUE"}, headers=USER)
         assert r.status_code == 422
         body = r.json()
         assert body["code"] == "validation_error"
@@ -144,8 +144,8 @@ class TestMetrics:
 class TestActivity:
     def test_funnel_events_recorded(self, client: TestClient, fake_prices: FakePrices) -> None:
         client.post("/scan", files=JPEG, headers=USER)
-        item = client.post("/portfolio/items", json={"card_id": "base1-4"}, headers=USER).json()
-        client.delete(f"/portfolio/items/{item['id']}", headers=USER)
+        item = client.post("/portfolio", json={"card_id": "base1-4"}, headers=USER).json()
+        client.delete(f"/portfolio/{item['id']}", headers=USER)
         client.get("/me/export", headers=USER)
         uid = USER["X-User-Id"]
         assert events() == [

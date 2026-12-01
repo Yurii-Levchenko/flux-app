@@ -1,5 +1,4 @@
-from collections.abc import Mapping, Sequence
-from typing import Any
+from collections.abc import Sequence
 
 from sqlalchemy import delete, select
 from sqlalchemy.engine import CursorResult
@@ -20,19 +19,8 @@ class PortfolioRepository:
         )
         return (await self._session.scalars(stmt)).all()
 
-    async def get(self, user_id: str, item_id: int) -> PortfolioItem | None:
-        item = await self._session.get(PortfolioItem, item_id)
-        return item if item is not None and item.user_id == user_id else None
-
     async def add(self, item: PortfolioItem) -> PortfolioItem:
         self._session.add(item)
-        await self._session.commit()
-        await self._session.refresh(item)
-        return item
-
-    async def update(self, item: PortfolioItem, changes: Mapping[str, Any]) -> PortfolioItem:
-        for field, value in changes.items():
-            setattr(item, field, value)
         await self._session.commit()
         await self._session.refresh(item)
         return item

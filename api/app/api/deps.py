@@ -11,7 +11,7 @@ from fastapi import Depends, Header, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.principal import USER_ID_PATTERN, Principal
+from app.auth.principal import USER_ID_PATTERN, Principal, device_principal, parse_device_id
 from app.container import Container
 from app.core.config import Settings
 from app.core.errors import AuthenticationError, LimitExceededError, ServiceUnavailableError
@@ -68,32 +68,56 @@ DevUserHeader = Annotated[
     str | None,
     Header(alias="X-User-Id", description="Лише AUTH_MODE=dev (локальна розробка): ID користувача без токена"),
 ]
+DeviceIdHeader = Annotated[
+    str | None,
+    Header(
+        alias="X-Device-Id",
+        description="Вхід без реєстрації: UUID, який застосунок генерує при першому запуску і зберігає на пристрої",
+    ),
+]
 
 
 async def _authenticate(
-    container: Container, bearer: HTTPAuthorizationCredentials | None, dev_user: str | None
+    container: Container,
+    bearer: HTTPAuthorizationCredentials | None,
+    dev_user: str | None,
+    device_id: str | None = None,
 ) -> Principal | None:
-    """Principal з перевіреного токена; None — запит без облікових даних."""
-    if container.settings.auth_mode == "dev":
-        if dev_user is None:
-            return None
+    """Principal з токена, X-Device-Id або (dev) X-User-Id; None — запит без облікових даних."""
+    if container.settings.auth_mode == "dev" and dev_user is not None:
         if not USER_ID_PATTERN.fullmatch(dev_user):
             raise AuthenticationError("invalid dev user id")
         return Principal(user_id=dev_user, provider="dev")
 
-    if bearer is None:
-        return None
+    if bearer is None or container.settings.auth_mode == "dev":
+        return _device(container, device_id)
     verifier = container.token_verifier
     if verifier is None:  # конфігурація перевіряється при старті; сюди не маємо потрапити
         raise ServiceUnavailableError("Автентифікацію не налаштовано")
     return await verifier.verify(bearer.credentials)
 
 
+def _device(container: Container, raw: str | None) -> Principal | None:
+    """Портфель без реєстрації: користувача визначає device_id, який генерує застосунок."""
+    if raw is None or not container.settings.device_auth_enabled:
+        return None
+    device_id = parse_device_id(raw)
+    if device_id is None:
+        raise AuthenticationError("invalid device id")
+    return device_principal(device_id)
+
+
 async def optional_principal(
-    request: Request, session: SessionDep, container: ContainerDep, bearer: BearerDep, dev_user: DevUserHeader = None
+    request: Request,
+    session: SessionDep,
+    container: ContainerDep,
+    bearer: BearerDep,
+    *,
+    dev_user: DevUserHeader = None,
+    device_id: DeviceIdHeader = None,
 ) -> Principal | None:
     try:
-        principal = await _authenticate(container, bearer, dev_user)
+        principal = await _authenticate(container, bearer, dev_user, device_id)
     except AuthenticationError as e:
         # Причину — в лог (без токена), клієнту — загальна 401 (OWASP A07, A09).
         client = request.client.host if request.client else "-"

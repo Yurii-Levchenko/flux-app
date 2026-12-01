@@ -11,7 +11,6 @@ from app.repositories.portfolio import PortfolioRepository
 from app.schemas import (
     PortfolioItem,
     PortfolioItemCreate,
-    PortfolioItemUpdate,
     PortfolioResponse,
     PriceResponse,
 )
@@ -43,15 +42,6 @@ class PortfolioService:
         self._activity.track(Event.PORTFOLIO_ITEM_ADDED, user_id, {"condition": data.condition})
         return to_schema(await self._repo.add(row), price)  # один commit: позиція + подія
 
-    async def get_item(self, user_id: str, item_id: int) -> PortfolioItem:
-        row = await self._get_row(user_id, item_id)
-        return to_schema(row, await self._safe_price(row.card_id))
-
-    async def update_item(self, user_id: str, item_id: int, data: PortfolioItemUpdate) -> PortfolioItem:
-        row = await self._get_row(user_id, item_id)
-        row = await self._repo.update(row, data.model_dump(exclude_unset=True))
-        return to_schema(row, await self._safe_price(row.card_id))
-
     async def delete_item(self, user_id: str, item_id: int) -> None:
         self._activity.track(Event.PORTFOLIO_ITEM_REMOVED, user_id)
         if not await self._repo.remove(user_id, item_id):
@@ -82,12 +72,6 @@ class PortfolioService:
             unpriced_items=totals.unpriced_items,
             notes=totals.notes,
         )
-
-    async def _get_row(self, user_id: str, item_id: int) -> PortfolioRow:
-        row = await self._repo.get(user_id, item_id)
-        if row is None:
-            raise NotFoundError(ITEM_NOT_FOUND)
-        return row
 
     async def _prices_for(self, card_ids: Iterable[str]) -> dict[str, PriceResponse | None]:
         unique = sorted(set(card_ids))

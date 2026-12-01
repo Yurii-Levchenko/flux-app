@@ -1,0 +1,113 @@
+// Сітка карток (2 або 3 в ряд) і список — для колекції, пошуку і сетів.
+import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
+import { router } from "expo-router";
+import { Pressable, Text, View } from "react-native";
+
+import { colors, fonts, styles } from "./ui";
+
+export type Layout = "2" | "3" | "list";
+
+export type TileCard = {
+  key: string;
+  cardId: string;
+  name: string;
+  image?: string;
+  subtitle?: string;
+  price?: string;
+  badge?: string; // напр. PSA 10
+  owned?: boolean;
+  dim?: boolean; // картки, якої ще немає в колекції (сет)
+  lang?: "en" | "ja";
+};
+
+const RATIO = 1.395; // пропорції покемон-картки 63×88 мм
+
+export function CardGrid({ cards, layout = "3" }: { cards: TileCard[]; layout?: Layout }) {
+  if (layout === "list") {
+    return (
+      <View style={styles.listGroup}>
+        {cards.map((c, i) => (
+          <Pressable
+            key={c.key}
+            onPress={() => open(c)}
+            style={({ pressed }) => [
+              { flexDirection: "row", alignItems: "center", gap: 12, padding: 10 },
+              i < cards.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.border },
+              pressed && { backgroundColor: colors.surfaceAlt },
+            ]}
+          >
+            <Thumb card={c} width={44} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.h3} numberOfLines={1}>
+                {c.name}
+              </Text>
+              {c.subtitle && (
+                <Text style={styles.muted} numberOfLines={1}>
+                  {c.subtitle}
+                </Text>
+              )}
+            </View>
+            {c.price && <Text style={[styles.h3, { color: colors.navy }]}>{c.price}</Text>}
+            <Ionicons name="chevron-forward" size={16} color={colors.faint} />
+          </Pressable>
+        ))}
+      </View>
+    );
+  }
+  const width = layout === "2" ? "48.5%" : "31.6%";
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, rowGap: 14 }}>
+      {cards.map((c) => (
+        <Pressable key={c.key} onPress={() => open(c)} style={({ pressed }) => [{ width }, pressed && { opacity: 0.8 }]}>
+          <Thumb card={c} />
+          <Text style={[styles.muted, { fontSize: 11, marginTop: 6 }]} numberOfLines={1}>
+            {c.subtitle}
+          </Text>
+          <Text style={{ fontFamily: fonts.extrabold, fontSize: 13, color: colors.text }} numberOfLines={1}>
+            {c.name}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function Thumb({ card, width }: { card: TileCard; width?: number }) {
+  return (
+    <View style={{ width: width ?? "100%", aspectRatio: 1 / RATIO }}>
+      {card.image ? (
+        <Image
+          source={{ uri: card.image }}
+          style={{ width: "100%", height: "100%", borderRadius: width ? 4 : 8, opacity: card.dim ? 0.35 : 1 }}
+          contentFit="cover"
+          transition={150}
+          recyclingKey={card.key}
+        />
+      ) : (
+        <View style={{ flex: 1, borderRadius: 8, backgroundColor: colors.surfaceAlt, alignItems: "center", justifyContent: "center" }}>
+          <Ionicons name="image-outline" size={20} color={colors.faint} />
+        </View>
+      )}
+      {!width && card.price && (
+        <View style={{ position: "absolute", bottom: 6, alignSelf: "center", backgroundColor: "rgba(255,255,255,0.95)", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
+          <Text style={{ fontFamily: fonts.extrabold, fontSize: 11, color: colors.navyDark }}>{card.price}</Text>
+        </View>
+      )}
+      {!width && card.badge && (
+        <View style={{ position: "absolute", top: 6, left: 6, backgroundColor: colors.navy, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
+          <Text style={{ fontFamily: fonts.extrabold, fontSize: 10, color: colors.gold }}>{card.badge}</Text>
+        </View>
+      )}
+      {!width && card.owned && (
+        <View style={{ position: "absolute", top: 6, right: 6, backgroundColor: colors.up, borderRadius: 10, width: 20, height: 20, alignItems: "center", justifyContent: "center" }}>
+          <Ionicons name="checkmark" size={13} color="#FFFFFF" />
+        </View>
+      )}
+    </View>
+  );
+}
+
+function open(c: TileCard) {
+  router.push({ pathname: "/card/[id]", params: c.lang === "ja" ? { id: c.cardId, lang: "ja" } : { id: c.cardId } });
+}

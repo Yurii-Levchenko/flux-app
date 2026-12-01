@@ -5,7 +5,7 @@ import { ScrollView, Text, TextInput, View } from "react-native";
 
 import { claimDevice } from "./api";
 import { supabase } from "./supabase";
-import { Button, ErrorBox, colors, styles } from "./ui";
+import { Button, ErrorBox, colors, fonts, styles } from "./ui";
 
 const MIN_PASSWORD = 8;
 
@@ -66,7 +66,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         <Text style={styles.muted}>Email</Text>
         <TextInput
           style={styles.input}
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={colors.faint}
           value={email}
           onChangeText={setEmail}
           placeholder="you@example.com"
@@ -78,7 +78,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         <Text style={[styles.muted, { marginTop: 6 }]}>Password</Text>
         <TextInput
           style={styles.input}
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={colors.faint}
           value={password}
           onChangeText={setPassword}
           placeholder={signup ? `At least ${MIN_PASSWORD} characters` : "Your password"}
@@ -89,7 +89,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         />
       </View>
       <Button title={signup ? "Create account" : "Log in"} onPress={submit} loading={busy} />
-      <Link href={signup ? "/login" : "/signup"} replace style={{ color: colors.mintDark, textAlign: "center", padding: 8 }}>
+      <Link href={signup ? "/login" : "/signup"} replace style={{ color: colors.navy, textAlign: "center", padding: 8, fontFamily: fonts.bold }}>
         {signup ? "Already have an account? Log in" : "New here? Create an account"}
       </Link>
     </ScrollView>

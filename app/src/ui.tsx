@@ -1,17 +1,54 @@
-// Спільні кольори, форматування і прості компоненти.
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
+// Дизайн-система Mintbinder: кольори з брендингу (branding.pdf, Дарина), шрифт Nunito, спільні компоненти.
+import { Ionicons } from "@expo/vector-icons";
+import type { ComponentProps, ReactNode } from "react";
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+export type IconName = ComponentProps<typeof Ionicons>["name"];
+
+// Палітра бренду: #1B4284 · #F0DD9B · #F6C868 · #87AEC2 · #6793E6. Решта — нейтральні відтінки під неї.
 export const colors = {
-  bg: "#F6F8F7",
-  card: "#FFFFFF",
-  text: "#14201B",
-  muted: "#5C6B64",
-  border: "#DDE5E1",
-  mint: "#1F9D74",
-  mintDark: "#167A5A",
-  mintSoft: "#E3F5EE",
+  navy: "#1B4284",
+  navyDark: "#122F5F",
+  blue: "#6793E6",
+  blueSoft: "#E6EEFC",
+  steel: "#87AEC2",
+  gold: "#F6C868",
+  goldDark: "#C9952B",
+  cream: "#F0DD9B",
+  creamSoft: "#FBF3DA",
+  bg: "#FBF8F1",
+  surface: "#FFFFFF",
+  surfaceAlt: "#F3EEE2",
+  text: "#14223D",
+  muted: "#5E6B80",
+  faint: "#9AA5B5",
+  border: "#E8E1D2",
+  up: "#2F9E6E",
+  upSoft: "#E3F4EC",
+  down: "#D0453B",
   danger: "#C0392B",
   warn: "#B7791F",
+};
+
+export const fonts = {
+  regular: "Nunito_400Regular",
+  semibold: "Nunito_600SemiBold",
+  bold: "Nunito_700Bold",
+  extrabold: "Nunito_800ExtraBold",
+  black: "Nunito_900Black",
 };
 
 export function money(value: number | null | undefined, currency = "USD"): string {
@@ -25,17 +62,33 @@ export function shortDate(iso: string | null | undefined): string {
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
+// ---------- Текст ----------
+export function Title({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
+  return <Text style={[styles.h1, style]}>{children}</Text>;
+}
+
+// ---------- Кнопки ----------
 type ButtonProps = {
   title: string;
   onPress: () => void;
-  variant?: "primary" | "secondary" | "danger";
+  variant?: "primary" | "gold" | "secondary" | "ghost" | "danger";
+  icon?: IconName;
   disabled?: boolean;
   loading?: boolean;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
+  small?: boolean;
 };
 
-export function Button({ title, onPress, variant = "primary", disabled, loading, style }: ButtonProps) {
-  const primary = variant === "primary";
+const BUTTON = {
+  primary: { bg: colors.navy, border: colors.navy, fg: "#FFFFFF" },
+  gold: { bg: colors.gold, border: colors.gold, fg: colors.navyDark },
+  secondary: { bg: colors.surface, border: colors.border, fg: colors.navy },
+  ghost: { bg: "transparent", border: "transparent", fg: colors.navy },
+  danger: { bg: colors.surface, border: "#F1C9C4", fg: colors.danger },
+} as const;
+
+export function Button({ title, onPress, variant = "primary", icon, disabled, loading, style, small }: ButtonProps) {
+  const v = BUTTON[variant];
   return (
     <Pressable
       accessibilityRole="button"
@@ -43,55 +96,448 @@ export function Button({ title, onPress, variant = "primary", disabled, loading,
       disabled={disabled || loading}
       style={({ pressed }) => [
         styles.button,
-        primary ? styles.primary : styles.secondary,
-        variant === "danger" && { borderColor: colors.danger },
+        small && { paddingVertical: 10, paddingHorizontal: 14 },
+        { backgroundColor: v.bg, borderColor: v.border },
+        variant === "primary" && styles.shadow,
         (disabled || loading) && { opacity: 0.5 },
-        pressed && { opacity: 0.8 },
+        pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] },
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={primary ? "#fff" : colors.mint} />
+        <ActivityIndicator color={v.fg} />
       ) : (
-        <Text style={[styles.buttonText, { color: primary ? "#fff" : variant === "danger" ? colors.danger : colors.mintDark }]}>
-          {title}
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          {icon && <Ionicons name={icon} size={small ? 16 : 18} color={v.fg} />}
+          <Text style={[styles.buttonText, small && { fontSize: 14 }, { color: v.fg }]}>{title}</Text>
+        </View>
       )}
     </Pressable>
   );
 }
 
-export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
+export function IconButton({
+  icon,
+  onPress,
+  dark,
+  label,
+  badge,
+}: {
+  icon: IconName;
+  onPress: () => void;
+  dark?: boolean;
+  label: string;
+  badge?: boolean;
+}) {
   return (
-    <View style={styles.error}>
-      <Text style={{ color: colors.danger }}>{message}</Text>
-      {onRetry && <Button title="Try again" variant="secondary" onPress={onRetry} style={{ marginTop: 8 }} />}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => [
+        styles.iconButton,
+        dark && { backgroundColor: colors.navy, borderColor: colors.navy },
+        pressed && { opacity: 0.75 },
+      ]}
+    >
+      <Ionicons name={icon} size={20} color={dark ? colors.gold : colors.navy} />
+      {badge && <View style={styles.badge} />}
+    </Pressable>
+  );
+}
+
+// ---------- Заголовки екранів ----------
+/** Великий заголовок для вкладок (Home, Collection, Sets, Search). */
+export function LargeHeader({ title, left, right }: { title: string; left?: ReactNode; right?: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.largeHeader, { paddingTop: insets.top + 12 }]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexShrink: 1 }}>
+        {left}
+        <Text style={styles.h1} numberOfLines={1}>
+          {title}
+        </Text>
+      </View>
+      <View style={{ flexDirection: "row", gap: 8 }}>{right}</View>
     </View>
   );
 }
 
+// ---------- Контейнери ----------
+export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[styles.card, style]}>{children}</View>;
+}
+
+export function SectionLabel({ children }: { children: string }) {
+  return <Text style={styles.sectionLabel}>{children.toUpperCase()}</Text>;
+}
+
+export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <View style={styles.error}>
+      <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
+        <Ionicons name="alert-circle" size={18} color={colors.danger} />
+        <Text style={[styles.body, { color: colors.danger, flex: 1 }]}>{message}</Text>
+      </View>
+      {onRetry && <Button title="Try again" variant="secondary" small onPress={onRetry} style={{ marginTop: 10 }} />}
+    </View>
+  );
+}
+
+export function Loading({ label }: { label?: string }) {
+  return (
+    <View style={{ padding: 40, alignItems: "center", gap: 10 }}>
+      <ActivityIndicator color={colors.navy} size="large" />
+      {label && <Text style={styles.muted}>{label}</Text>}
+    </View>
+  );
+}
+
+// ---------- Перемикачі ----------
+/** Сегментований перемикач у вигляді «таблеток» (Cards / Sealed / Slabs…). */
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  style,
+}: {
+  options: { value: T; label: string; icon?: IconName; count?: number }[];
+  value: T;
+  onChange: (v: T) => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View style={[styles.segmented, style]}>
+      {options.map((o) => {
+        const active = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            onPress={() => onChange(o.value)}
+            style={[styles.segment, active && styles.segmentActive]}
+          >
+            {o.icon && <Ionicons name={o.icon} size={15} color={active ? colors.navy : colors.muted} />}
+            <Text style={[styles.segmentText, active && { color: colors.navy, fontFamily: fonts.extrabold }]} numberOfLines={1}>
+              {o.label}
+              {o.count !== undefined ? <Text style={{ color: colors.faint }}> {o.count}</Text> : null}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function Chip({ label, active, onPress }: { label: string; active?: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      style={[styles.chip, active && { backgroundColor: colors.navy, borderColor: colors.navy }]}
+    >
+      <Text style={[styles.chipText, active && { color: "#FFFFFF" }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+// ---------- Поля ----------
+export function SearchField({
+  value,
+  onChangeText,
+  placeholder,
+  onSubmit,
+  right,
+}: {
+  value: string;
+  onChangeText: (t: string) => void;
+  placeholder: string;
+  onSubmit?: () => void;
+  right?: ReactNode;
+}) {
+  return (
+    <View style={styles.searchField}>
+      <Ionicons name="search" size={18} color={colors.faint} />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.faint}
+        style={styles.searchInput}
+        returnKeyType="search"
+        onSubmitEditing={onSubmit}
+        autoCorrect={false}
+        autoCapitalize="none"
+      />
+      {value.length > 0 && (
+        <Pressable onPress={() => onChangeText("")} hitSlop={8} accessibilityLabel="Clear search">
+          <Ionicons name="close-circle" size={18} color={colors.faint} />
+        </Pressable>
+      )}
+      {right}
+    </View>
+  );
+}
+
+// ---------- Рядки налаштувань ----------
+export function ListGroup({ children }: { children: ReactNode }) {
+  return <View style={styles.listGroup}>{children}</View>;
+}
+
+export function ListRow({
+  icon,
+  tint,
+  label,
+  value,
+  onPress,
+  toggle,
+  onToggle,
+  last,
+  external,
+}: {
+  icon: IconName;
+  tint: string;
+  label: string;
+  value?: string;
+  onPress?: () => void;
+  toggle?: boolean;
+  onToggle?: (v: boolean) => void;
+  last?: boolean;
+  external?: boolean;
+}) {
+  const content = (
+    <View style={[styles.listRow, !last && styles.listRowBorder]}>
+      <View style={[styles.listIcon, { backgroundColor: tint }]}>
+        <Ionicons name={icon} size={16} color="#FFFFFF" />
+      </View>
+      <Text style={[styles.body, { flex: 1, fontFamily: fonts.bold }]}>{label}</Text>
+      {value !== undefined && <Text style={styles.muted}>{value}</Text>}
+      {toggle !== undefined ? (
+        <Switch
+          value={toggle}
+          onValueChange={onToggle}
+          trackColor={{ true: colors.navy, false: colors.border }}
+          thumbColor="#FFFFFF"
+          {...({ activeThumbColor: "#FFFFFF" } as object)}
+        />
+      ) : (
+        onPress && <Ionicons name={external ? "arrow-up-outline" : "chevron-forward"} size={16} color={colors.faint} style={external ? { transform: [{ rotate: "45deg" }] } : undefined} />
+      )}
+    </View>
+  );
+  if (!onPress) return content;
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => pressed && { backgroundColor: colors.surfaceAlt }}>
+      {content}
+    </Pressable>
+  );
+}
+
+// ---------- Порожні стани ----------
+type Art = "cards" | "sealed" | "slab" | "binder" | "set" | "search" | "bell";
+
+/** Ілюстрація з пунктирних «карток» — як заготовка, яку заповнить колекція. */
+export function EmptyArt({ kind }: { kind: Art }) {
+  if (kind === "binder") {
+    return (
+      <View style={[styles.binder]}>
+        {[0, 1].map((side) => (
+          <View key={side} style={styles.binderPage}>
+            {Array.from({ length: 9 }).map((_, i) => (
+              <View key={i} style={styles.binderPocket} />
+            ))}
+          </View>
+        ))}
+        <View style={styles.binderRings}>
+          {[0, 1, 2].map((i) => (
+            <View key={i} style={styles.binderRing} />
+          ))}
+        </View>
+      </View>
+    );
+  }
+  const icon: Record<Art, IconName> = {
+    cards: "add",
+    sealed: "cube-outline",
+    slab: "ribbon-outline",
+    binder: "add",
+    set: "albums-outline",
+    search: "search",
+    bell: "notifications-outline",
+  };
+  return (
+    <View style={{ width: 200, height: 210, alignItems: "center", justifyContent: "center" }}>
+      <View style={[styles.ghostCard, { transform: [{ rotate: "-9deg" }, { translateX: -34 }], opacity: 0.7 }]} />
+      <View style={[styles.ghostCard, { position: "absolute", transform: [{ rotate: "5deg" }, { translateX: 22 }] }]}>
+        <Ionicons name={icon[kind]} size={34} color={colors.steel} />
+      </View>
+      <Ionicons name="sparkles" size={18} color={colors.gold} style={{ position: "absolute", top: 6, right: 26 }} />
+    </View>
+  );
+}
+
+export function EmptyState({
+  art,
+  title,
+  text,
+  children,
+}: {
+  art: Art;
+  title: string;
+  text?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <View style={styles.emptyBox}>
+      <EmptyArt kind={art} />
+      <Text style={[styles.h2, { textAlign: "center", marginTop: 8 }]}>{title}</Text>
+      {text && <Text style={[styles.muted, { textAlign: "center", maxWidth: 300 }]}>{text}</Text>}
+      {children && <View style={{ alignSelf: "stretch", gap: 10, marginTop: 14 }}>{children}</View>}
+    </View>
+  );
+}
+
+export function Pill({ label, tone = "navy" }: { label: string; tone?: "navy" | "gold" | "up" | "down" | "muted" }) {
+  const map = {
+    navy: [colors.blueSoft, colors.navy],
+    gold: [colors.creamSoft, colors.goldDark],
+    up: [colors.upSoft, colors.up],
+    down: ["#FBE7E5", colors.down],
+    muted: [colors.surfaceAlt, colors.muted],
+  } as const;
+  const [bg, fg] = map[tone];
+  return (
+    <View style={{ backgroundColor: bg, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 }}>
+      <Text style={{ color: fg, fontFamily: fonts.extrabold, fontSize: 11 }}>{label}</Text>
+    </View>
+  );
+}
+
+// У вебі браузер малює жовту рамку фокусу навколо поля всередині нашої рамки — прибираємо її.
+const noOutline = (Platform.OS === "web" ? { outlineStyle: "none" } : {}) as object;
+
 export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 16, gap: 12, maxWidth: 560, width: "100%", alignSelf: "center" },
-  card: { backgroundColor: colors.card, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: colors.border, gap: 6 },
-  h1: { fontSize: 26, fontWeight: "700", color: colors.text },
-  h2: { fontSize: 18, fontWeight: "700", color: colors.text },
-  body: { fontSize: 15, color: colors.text },
-  muted: { fontSize: 13, color: colors.muted },
-  big: { fontSize: 30, fontWeight: "800", color: colors.text },
-  button: { borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, alignItems: "center", borderWidth: 1 },
-  primary: { backgroundColor: colors.mint, borderColor: colors.mint },
-  secondary: { backgroundColor: colors.card, borderColor: colors.mint },
-  buttonText: { fontSize: 16, fontWeight: "600" },
-  error: { backgroundColor: "#FDECEA", borderRadius: 12, padding: 12 },
+  content: { padding: 16, gap: 12, maxWidth: 640, width: "100%", alignSelf: "center", paddingBottom: 120 },
+  shadow: { shadowColor: colors.navyDark, shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: 20,
+    padding: 16,
+    gap: 6,
+    shadowColor: "#8A7650",
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 1,
+  },
+  h1: { fontSize: 30, fontFamily: fonts.black, color: colors.text, letterSpacing: -0.5 },
+  h2: { fontSize: 20, fontFamily: fonts.extrabold, color: colors.text },
+  h3: { fontSize: 16, fontFamily: fonts.extrabold, color: colors.text },
+  body: { fontSize: 15, fontFamily: fonts.semibold, color: colors.text },
+  muted: { fontSize: 13, fontFamily: fonts.semibold, color: colors.muted },
+  big: { fontSize: 32, fontFamily: fonts.black, color: colors.text, letterSpacing: -0.5 },
+  sectionLabel: { fontSize: 11, fontFamily: fonts.extrabold, color: colors.faint, letterSpacing: 1.4, marginTop: 10, marginLeft: 4 },
+  button: { borderRadius: 999, paddingVertical: 15, paddingHorizontal: 18, alignItems: "center", borderWidth: 1 },
+  buttonText: { fontSize: 16, fontFamily: fonts.extrabold },
+  iconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badge: { position: "absolute", top: 8, right: 9, width: 8, height: 8, borderRadius: 4, backgroundColor: colors.gold },
+  largeHeader: {
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    maxWidth: 640,
+    width: "100%",
+    alignSelf: "center",
+  },
+  error: { backgroundColor: "#FDECEA", borderRadius: 16, padding: 12 },
+  segmented: { flexDirection: "row", backgroundColor: colors.surfaceAlt, borderRadius: 999, padding: 4, gap: 2 },
+  segment: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderRadius: 999,
+  },
+  segmentActive: { backgroundColor: colors.surface, shadowColor: "#8A7650", shadowOpacity: 0.12, shadowRadius: 6, elevation: 1 },
+  segmentText: { fontSize: 13, fontFamily: fonts.bold, color: colors.muted },
+  chip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  chipText: { fontSize: 13, fontFamily: fonts.bold, color: colors.text },
+  searchField: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 14,
+    height: 48,
+  },
+  searchInput: { flex: 1, minWidth: 0, fontSize: 16, fontFamily: fonts.semibold, color: colors.text, height: "100%", ...noOutline },
   input: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     fontSize: 16,
-    backgroundColor: colors.card,
+    fontFamily: fonts.semibold,
+    backgroundColor: colors.surface,
     color: colors.text,
   },
+  listGroup: { backgroundColor: colors.surface, borderRadius: 20, overflow: "hidden" },
+  listRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 13, minHeight: 52 },
+  listRowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  listIcon: { width: 28, height: 28, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  emptyBox: { backgroundColor: colors.surface, borderRadius: 24, padding: 20, alignItems: "center", gap: 6 },
+  ghostCard: {
+    width: 118,
+    height: 164,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderStyle: "dashed",
+    borderColor: "#D9D1BE",
+    backgroundColor: "#FAF7EF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  binder: {
+    width: 230,
+    height: 160,
+    borderRadius: 14,
+    backgroundColor: colors.navyDark,
+    padding: 8,
+    flexDirection: "row",
+    gap: 10,
+    marginVertical: 18,
+  },
+  binderPage: { flex: 1, backgroundColor: "#FAF7EF", borderRadius: 6, flexDirection: "row", flexWrap: "wrap", padding: 4, gap: 4 },
+  binderPocket: { width: "29%", height: "29%", borderRadius: 3, borderWidth: 1, borderStyle: "dashed", borderColor: "#D9D1BE", flexGrow: 1 },
+  binderRings: { position: "absolute", left: "50%", top: 24, bottom: 24, marginLeft: -9, justifyContent: "space-between" },
+  binderRing: { width: 18, height: 10, borderRadius: 5, backgroundColor: colors.steel },
 });

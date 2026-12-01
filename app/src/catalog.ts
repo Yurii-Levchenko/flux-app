@@ -1,0 +1,102 @@
+// Каталог карток і сетів напряму з TCGdex (безкоштовний, без ключа, CORS дозволено). Ціни — через наш бекенд.
+export type Lang = "en" | "ja";
+
+export type SetBrief = {
+  id: string;
+  name: string;
+  logo?: string;
+  symbol?: string;
+  cardCount: { total: number; official: number };
+};
+
+export type CardBrief = { id: string; localId: string; name: string; image?: string };
+
+export type SetDetail = SetBrief & {
+  releaseDate?: string;
+  serie?: { id: string; name: string };
+  cards: CardBrief[];
+};
+
+export type SortField = "relevance" | "name" | "localId";
+
+const BASE = "https://api.tcgdex.net/v2";
+const cache = new Map<string, Promise<unknown>>();
+
+function get<T>(path: string): Promise<T> {
+  const hit = cache.get(path);
+  if (hit) return hit as Promise<T>;
+  const p = fetch(`${BASE}${path}`).then((r) => {
+    if (!r.ok) throw new Error(`TCGdex ${r.status}`);
+    return r.json();
+  });
+  p.catch(() => cache.delete(path));
+  cache.set(path, p);
+  return p as Promise<T>;
+}
+
+/** Картинка картки: low — для сіток, high — для екрана картки. */
+export function cardImage(image: string | undefined | null, quality: "low" | "high" = "low"): string | undefined {
+  return image ? `${image}/${quality}.webp` : undefined;
+}
+
+export function setLogo(set: { logo?: string; symbol?: string }): string | undefined {
+  if (set.logo) return `${set.logo}.webp`;
+  return set.symbol ? `${set.symbol}.webp` : undefined;
+}
+
+/** Сети цифрової гри TCG Pocket — це не фізичні картки, їх не показуємо. */
+async function pocketSetIds(lang: Lang): Promise<Set<string>> {
+  const serie = await get<{ sets: { id: string }[] }>(`/${lang}/series/tcgp`).catch(() => ({ sets: [] }));
+  return new Set(serie.sets.map((s) => s.id));
+}
+
+const setIdOf = (cardId: string) => cardId.slice(0, cardId.lastIndexOf("-"));
+
+/** Сети від нових до старих. */
+export async function listSets(lang: Lang): Promise<SetBrief[]> {
+  const [sets, skip] = await Promise.all([get<SetBrief[]>(`/${lang}/sets`), pocketSetIds(lang)]);
+  return sets.filter((s) => !skip.has(s.id) && s.cardCount.total > 0).reverse();
+}
+
+export const getSet = (lang: Lang, id: string) => get<SetDetail>(`/${lang}/sets/${encodeURIComponent(id)}`);
+
+export async function searchCards(opts: {
+  lang: Lang;
+  name?: string;
+  rarity?: string;
+  illustrator?: string;
+  sort?: SortField;
+  page?: number;
+  perPage?: number;
+}): Promise<CardBrief[]> {
+  const q = new URLSearchParams();
+  if (opts.name) q.set("name", opts.name);
+  if (opts.rarity) q.set("rarity", `eq:${opts.rarity}`);
+  if (opts.illustrator) q.set("illustrator", `eq:${opts.illustrator}`);
+  if (opts.sort && opts.sort !== "relevance") q.set("sort:field", opts.sort);
+  q.set("pagination:page", String(opts.page ?? 1));
+  q.set("pagination:itemsPerPage", String(opts.perPage ?? 30));
+  const [cards, skip] = await Promise.all([get<CardBrief[]>(`/${opts.lang}/cards?${q.toString()}`), pocketSetIds(opts.lang)]);
+  // Без картинки картка в сітці виглядає зламаною.
+  return cards.filter((c) => c.image && !skip.has(setIdOf(c.id)));
+}
+
+export const listIllustrators = () => get<string[]>("/en/illustrators");
+
+/** Рідкісності, які мають сенс у фільтрі (повний список TCGdex містить і службові значення). */
+export const RARITIES = [
+  "Common",
+  "Uncommon",
+  "Rare",
+  "Rare Holo",
+  "Double rare",
+  "Ultra Rare",
+  "Illustration rare",
+  "Special illustration rare",
+  "Hyper rare",
+  "Secret Rare",
+  "Shiny rare",
+  "Promo",
+];
+
+export { setIdOf };

@@ -1,4 +1,4 @@
-# Flux App — Mintbinder MVP
+﻿# Flux App — Mintbinder MVP
 
 Genesis Warsaw IT School 5.0, Final Project, команда **Flux**. Захист — 07.12.2026.
 
@@ -6,12 +6,13 @@ Genesis Warsaw IT School 5.0, Final Project, команда **Flux**. Захис
 
 Дослідження ринку, конкуренти, юніт-економіка й пітч — у базі знань: https://github.com/Yurii-Levchenko/flux-knowledge-base
 
-## Стан на 30.11.2026
+## Стан на 01.12.2026
 
 | Частина | Стан |
 |---|---|
 | **Бекенд** (`api/`) | ✅ Працює на сервері: **https://flux-api-6s2b.onrender.com** (перевірка — [`/health/ready`](https://flux-api-6s2b.onrender.com/health/ready)) |
-| Вхід | ✅ Supabase Auth, анонімний вхід. Google і Apple — пізніше |
+| Вхід | ✅ Без реєстрації: застосунок генерує ID пристрою (`X-Device-Id`), до нього прив'язаний портфель. Supabase Auth — для прив'язки акаунта; Google і Apple — пізніше |
+| Портфель | ✅ Додати / список / видалити, загальна вартість колекції |
 | База даних | ✅ Postgres у Supabase, міграції Alembic, RLS |
 | Скан картки | ⏳ Mock-режим: завжди повертає Charizard. Справжнє розпізнавання (Claude Vision) вмикається ключем `ANTHROPIC_API_KEY` |
 | Ціни | ✅ TCGdex (ціни TCGplayer і Cardmarket для карток без грейду). PSA 9 / 10 — ще ні |
@@ -24,16 +25,16 @@ Genesis Warsaw IT School 5.0, Final Project, команда **Flux**. Захис
 
 ```mermaid
 flowchart LR
-    APP[Застосунок Expo] -- "вхід" --> AUTH[Supabase Auth]
-    APP -- "запити + токен" --> API[flux-api, FastAPI на Render]
-    API -- "перевірка токена (JWKS)" --> AUTH
+    APP[Застосунок Expo] -- "запити + X-Device-Id" --> API[flux-api, FastAPI на Render]
+    APP -. "вхід в акаунт (пізніше)" .-> AUTH[Supabase Auth]
+    API -. "перевірка токена (JWKS)" .-> AUTH
     API --> DB[(Postgres у Supabase)]
     API -- "розпізнавання фото" --> CLAUDE[Claude Vision]
     API -- "каталог і ціни" --> TCGDEX[TCGdex]
     API -- "помилки" --> TG[Telegram-алерти]
 ```
 
-Застосунок робить вхід через Supabase і з отриманим токеном звертається до нашого API. Бекенд перевіряє токен, розпізнає картку, бере ціну і зберігає портфель. Детально — [`system-design/system-design.md`](system-design/system-design.md).
+Застосунок при першому запуску генерує ID пристрою (UUID) і надсилає його в заголовку `X-Device-Id` з кожним запитом — реєстрація не потрібна. Бекенд розпізнає картку, бере ціну і зберігає портфель для цього ID. Якщо користувач увійшов в акаунт Supabase, замість ID пристрою діє токен. Детально — [`system-design/system-design.md`](system-design/system-design.md).
 
 ## Структура
 

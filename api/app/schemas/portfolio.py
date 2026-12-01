@@ -32,17 +32,6 @@ class PortfolioItemCreate(BaseModel):
     )
 
 
-class PortfolioItemUpdate(BaseModel):
-    """Часткове оновлення: передавай лише поля, які змінюються."""
-
-    quantity: int | None = Field(default=None, ge=1, le=10_000)
-    purchase_price: Money | None = None
-    condition: Condition | None = None
-    grade_company: str | None = Field(default=None, max_length=20)
-    grade: str | None = Field(default=None, max_length=10)
-    variant: str | None = Field(default=None, max_length=50)
-
-
 class PortfolioItem(BaseModel):
     id: int
     card_id: str

@@ -98,12 +98,8 @@ class TestPortfolio:
         assert item.id is not None
         assert item.purchase_price == pytest.approx(12.35)
 
-        assert await repo.get(owner, item.id) is not None
-        assert await repo.get(other, item.id) is None
-        assert await repo.get(owner, 999_999) is None
-
-        updated = await repo.update(item, {"quantity": 4, "grade": "10"})
-        assert (updated.quantity, updated.grade) == (4, "10")
+        assert [i.id for i in await repo.list_for_user(owner)] == [item.id]
+        assert await repo.list_for_user(other) == []
 
         assert not await repo.remove(other, item.id)
         assert await repo.remove(owner, item.id)

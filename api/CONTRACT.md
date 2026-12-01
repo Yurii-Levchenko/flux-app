@@ -24,10 +24,22 @@
   | `conflict` | 409 | оновити дані й повторити |
   | `internal_error` | 500 | показати загальну помилку, `request_id` — у звіт |
 - **`X-Request-ID`:** кожна відповідь має цей заголовок. Якщо щось зламалося, передай його розробнику бекенду — за ним знаходимо запит у логах. Можна надіслати свій `X-Request-ID` у запиті.
-- **Користувач:** див. розділ «Автентифікація» нижче. Коротко: `Authorization: Bearer <access token Supabase>` у кожному запиті; локально (`AUTH_MODE=dev`) — `X-User-Id`.
+- **Користувач:** див. розділ «Автентифікація» нижче. Коротко: без реєстрації — заголовок `X-Device-Id: <UUID пристрою>` у кожному запиті; з акаунтом — `Authorization: Bearer <access token Supabase>`; локально (`AUTH_MODE=dev`) можна ще `X-User-Id`.
 - Приклади нижче зняті з реальних запитів 29.11.2026; ціни змінюються.
 
 ## Автентифікація
+
+### Без реєстрації: `X-Device-Id` (основний спосіб для MVP)
+
+Портфель прив'язаний до `device_id`, який генерує застосунок:
+
+1. При першому запуску згенеруй UUID (`Crypto.randomUUID()` з `expo-crypto`) і збережи на пристрої (`expo-secure-store` або `AsyncStorage`). Далі завжди використовуй той самий.
+2. Додавай до кожного запиту заголовок `X-Device-Id: 3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b`.
+3. Формат — UUID (36 символів). Інший формат → `401`. Регістр не має значення.
+
+Видалив застосунок або втратив `device_id` — портфель недоступний (немає акаунта, до якого його прив'язати). Якщо разом із `X-Device-Id` передано токен Supabase, діє токен.
+
+### З акаунтом: Supabase Auth
 
 Вхід робить застосунок через **Supabase Auth** (`@supabase/supabase-js` у Expo), бекенд лише перевіряє токен.
 
@@ -41,13 +53,13 @@
 Секретних ключів Supabase (`service_role`, пароль БД) у застосунку бути не повинно.
 Анонімний вхід увімкнено; Google і Apple — ще ні.
 
-1. **Перший запуск, без реєстрації:** `supabase.auth.signInAnonymously()` — користувач одразу має токен і власний портфель.
+1. **Анонімний вхід Supabase** (альтернатива `X-Device-Id`, якщо згодом знадобиться прив'язка до акаунта): `supabase.auth.signInAnonymously()`.
 2. **Вхід / прив'язка акаунта:** `supabase.auth.signInWithOAuth({ provider: 'google' | 'apple' })` або `linkIdentity` для анонімного користувача — ID і дані зберігаються.
 3. **Кожен запит до API:** `Authorization: Bearer ${session.access_token}`. Supabase-клієнт сам оновлює токен; бери актуальний із `supabase.auth.getSession()`.
 
 | Ситуація | Відповідь |
 |---|---|
-| Немає токена на ендпоінті, що його вимагає (`/portfolio…`, `/me…`) | `401`, `WWW-Authenticate: Bearer`, `{"detail": "Потрібна автентифікація"}` |
+| Немає ні `X-Device-Id`, ні токена на ендпоінті, що їх вимагає (`/portfolio…`, `/me…`) | `401`, `WWW-Authenticate: Bearer`, `{"detail": "Потрібна автентифікація"}` |
 | Токен прострочений або недійсний | `401` — онови сесію (`supabase.auth.refreshSession()`) і повтори запит |
 | Сервіс входу тимчасово недоступний | `503` |
 | Забагато запитів | `429` + заголовок `Retry-After` (секунди) |
@@ -60,7 +72,7 @@
 1. `POST /scan` → фото → користувач обирає правильну картку з `candidates`.
 2. `GET /price/{card_id}` → ціни.
 3. `POST /grade-advice` → чи варто грейдити.
-4. `POST /portfolio/items` → додати в колекцію; `GET /portfolio` → колекція і її вартість.
+4. `POST /portfolio` → додати в колекцію; `GET /portfolio` → колекція і її загальна вартість; `DELETE /portfolio/{item_id}` → прибрати.
 
 ---
 
@@ -205,7 +217,7 @@ curl -X POST http://127.0.0.1:8000/grade-advice -H "Content-Type: application/js
 
 ## Портфель
 
-Усі запити — з токеном (без нього `401`). Користувач бачить і змінює лише свої позиції; чужа позиція — `404`. Зміни (POST/PATCH/DELETE) обмежені за частотою — `429` з `Retry-After`.
+Усі запити — з `X-Device-Id` (або токеном), без нього `401`. Користувач бачить і змінює лише свої позиції; чужа позиція — `404`. Зміни (POST/PATCH/DELETE) обмежені за частотою — `429` з `Retry-After`.
 
 Позиція (`PortfolioItem`):
 
@@ -227,11 +239,11 @@ curl -X POST http://127.0.0.1:8000/grade-advice -H "Content-Type: application/js
 
 Правила оцінки: беремо ціну `market` у USD з TCGplayer; Cardmarket (EUR) у вартість не входить, валюти не змішуємо. Грейдовані картки поки оцінюються за ціною raw — про це буде повідомлення в `notes`.
 
-### POST /portfolio/items — додати картку
+### POST /portfolio — додати картку
 
 ```bash
-curl -X POST http://127.0.0.1:8000/portfolio/items \
-  -H "Content-Type: application/json" -H "Authorization: Bearer $TOKEN" \
+curl -X POST http://127.0.0.1:8000/portfolio \
+  -H "Content-Type: application/json" -H "X-Device-Id: $DEVICE_ID" \
   -d '{"card_id":"base1-4","quantity":1,"purchase_price":850,"condition":"raw"}'
 ```
 Відповідь `201`:
@@ -256,19 +268,19 @@ curl -X POST http://127.0.0.1:8000/portfolio/items \
   "price_updated": "2026-11-29T05:47:42.617Z"
 }
 ```
-Обов'язкове лише `card_id`; решта має значення за замовчуванням (`quantity: 1`, `condition: "raw"`).
+Обов'язкове лише `card_id`; решта має значення за замовчуванням (`quantity: 1`, `condition: "raw"`). Грейдована картка: `{"card_id":"base1-4","condition":"graded","grade_company":"PSA","grade":"10"}`.
 
 | Код | Коли |
 |---|---|
 | 404 | картки немає в каталозі |
-| 401 | немає токена або він недійсний |
+| 401 | немає `X-Device-Id` / токена або вони невалідні |
 | 422 | невалідні дані |
 | 502 | каталог недоступний |
 
 ### GET /portfolio — колекція і її вартість
 
 ```bash
-curl http://127.0.0.1:8000/portfolio -H "Authorization: Bearer $TOKEN"
+curl http://127.0.0.1:8000/portfolio -H "X-Device-Id: $DEVICE_ID"
 ```
 ```json
 {
@@ -313,25 +325,10 @@ curl http://127.0.0.1:8000/portfolio -H "Authorization: Bearer $TOKEN"
 - `total_cost` і `pnl` рахуються лише по позиціях, де вказано `purchase_price`; якщо таких немає — `null`.
 - Якщо джерело цін недоступне, список однаково повертається, просто з `unit_value: null`.
 
-### GET /portfolio/items/{id} — одна позиція
-
-Відповідь — `PortfolioItem`, як у POST. `404`, якщо позиції немає або вона чужа.
-
-### PATCH /portfolio/items/{id} — змінити позицію
-
-Передавай лише поля, які змінюються: `quantity`, `purchase_price`, `condition`, `grade_company`, `grade`, `variant`. Щоб очистити поле, передай `null`.
+### DELETE /portfolio/{item_id} — видалити картку
 
 ```bash
-curl -X PATCH http://127.0.0.1:8000/portfolio/items/2 \
-  -H "Content-Type: application/json" -H "Authorization: Bearer $TOKEN" \
-  -d '{"quantity":3}'
-```
-Відповідь `200` — оновлений `PortfolioItem` (тут `quantity: 3`, `total_value: 697.29`).
-
-### DELETE /portfolio/items/{id} — видалити позицію
-
-```bash
-curl -X DELETE http://127.0.0.1:8000/portfolio/items/2 -H "Authorization: Bearer $TOKEN"
+curl -X DELETE http://127.0.0.1:8000/portfolio/2 -H "X-Device-Id: $DEVICE_ID"
 ```
 Відповідь `204` без тіла. `404`, якщо позиції немає або вона чужа.
 

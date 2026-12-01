@@ -84,7 +84,7 @@ def create_app(
         CORSMiddleware,
         allow_origins=app_settings.cors_origin_list,
         allow_methods=["GET", "POST", "PATCH", "DELETE"],
-        allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-User-Id"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-User-Id", "X-Device-Id"],
         expose_headers=["X-Request-ID", "Retry-After"],
     )
     app.add_middleware(SecurityHeadersMiddleware, hsts=app_settings.is_production)

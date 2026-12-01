@@ -10,7 +10,7 @@ BOB = {"X-User-Id": "bob-device-0002"}
 
 
 def add(client: TestClient, card_id: str, headers: dict[str, str] = ALICE, **kw: Any) -> httpx.Response:
-    return client.post("/portfolio/items", json={"card_id": card_id, **kw}, headers=headers)
+    return client.post("/portfolio", json={"card_id": card_id, **kw}, headers=headers)
 
 
 def test_requires_user_header(client: TestClient, fake_prices: FakePrices) -> None:
@@ -74,36 +74,19 @@ def test_add_validation(client: TestClient, fake_prices: FakePrices) -> None:
 def test_users_are_isolated(client: TestClient, fake_prices: FakePrices) -> None:
     item_id = add(client, "base1-4").json()["id"]
     assert client.get("/portfolio", headers=BOB).json()["items"] == []
-    assert client.get(f"/portfolio/items/{item_id}", headers=BOB).status_code == 404
-    assert client.delete(f"/portfolio/items/{item_id}", headers=BOB).status_code == 404
-    assert client.patch(f"/portfolio/items/{item_id}", json={"quantity": 5}, headers=BOB).status_code == 404
+    assert client.delete(f"/portfolio/{item_id}", headers=BOB).status_code == 404
+    assert client.get("/portfolio", headers=ALICE).json()["cards_count"] == 1
 
 
-def test_update_and_delete(client: TestClient, fake_prices: FakePrices) -> None:
+def test_delete(client: TestClient, fake_prices: FakePrices) -> None:
     item_id = add(client, "base1-4").json()["id"]
-    r = client.patch(
-        f"/portfolio/items/{item_id}",
-        json={"quantity": 3, "condition": "graded", "grade_company": "PSA", "grade": "9"},
-        headers=ALICE,
-    )
-    assert r.status_code == 200
-    assert r.json()["quantity"] == 3
-    assert r.json()["total_value"] == 3000.0
-    assert r.json()["grade"] == "9"
+    add(client, "base1-4", condition="graded", grade_company="PSA", grade="9")
     notes = client.get("/portfolio", headers=ALICE).json()["notes"]
     assert any("PSA 9/10" in n for n in notes)
 
-    assert client.get(f"/portfolio/items/{item_id}", headers=ALICE).json()["quantity"] == 3
-    assert client.delete(f"/portfolio/items/{item_id}", headers=ALICE).status_code == 204
-    assert client.get(f"/portfolio/items/{item_id}", headers=ALICE).status_code == 404
-    assert client.delete(f"/portfolio/items/{item_id}", headers=ALICE).status_code == 404
-
-
-def test_patch_can_clear_field(client: TestClient, fake_prices: FakePrices) -> None:
-    item_id = add(client, "base1-4", purchase_price=100).json()["id"]
-    r = client.patch(f"/portfolio/items/{item_id}", json={"purchase_price": None}, headers=ALICE)
-    assert r.json()["purchase_price"] is None
-    assert r.json()["pnl"] is None
+    assert client.delete(f"/portfolio/{item_id}", headers=ALICE).status_code == 204
+    assert client.get("/portfolio", headers=ALICE).json()["cards_count"] == 1
+    assert client.delete(f"/portfolio/{item_id}", headers=ALICE).status_code == 404
 
 
 def test_variant_selects_price(client: TestClient, fake_prices: FakePrices) -> None:
@@ -137,5 +120,3 @@ def test_add_when_price_source_down_is_502(client: TestClient, fake_prices: Fake
 def test_purchase_price_rounded_to_cents(client: TestClient, fake_prices: FakePrices) -> None:
     item = add(client, "base1-4", purchase_price=12.345).json()
     assert item["purchase_price"] == 12.35
-    r = client.patch(f"/portfolio/items/{item['id']}", json={"purchase_price": 1.005}, headers=ALICE)
-    assert r.json()["purchase_price"] in (1.0, 1.01)  # двійкове округлення float — обидва коректні

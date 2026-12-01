@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     # supabase — перевірка JWT від Supabase Auth (OAuth Google/Apple, email, анонімний вхід).
     # dev — довіряємо заголовку X-User-Id. Лише для локальної розробки; у продакшні старт буде зупинено.
     auth_mode: AuthMode = "supabase"
+    # Вхід без реєстрації: портфель прив'язаний до X-Device-Id (UUID, який генерує застосунок).
+    # Токен Supabase, якщо він є, має пріоритет.
+    device_auth_enabled: bool = True
     supabase_url: str | None = None  # https://<project>.supabase.co
     # Лише для старих проєктів із симетричним ключем (HS256). Нові проєкти підписують токени
     # асиметрично (ES256/RS256), і тоді ключ не потрібен: публічні ключі беремо з JWKS.

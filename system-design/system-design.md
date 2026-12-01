@@ -136,13 +136,13 @@ sequenceDiagram
     participant DB as Postgres
     participant Cat as TCGdex (через кеш)
 
-    App->>API: POST /portfolio/items {card_id, quantity, purchase_price}
+    App->>API: POST /portfolio {card_id, quantity, condition} + X-Device-Id
     API->>Cat: перевірити картку, взяти назву/сет/фото
     API->>DB: ОДНА транзакція: portfolio_items + activity_events
     API-->>App: 201 позиція з поточною вартістю
 
     App->>API: GET /portfolio
-    API->>DB: позиції користувача (WHERE user_id = sub з токена)
+    API->>DB: позиції користувача (WHERE user_id = device_id або sub з токена)
     par ціни паралельно (≤ 10 одночасно, кожна картка — один раз)
         API->>Cat: ціна картки A
         API->>Cat: ціна картки B
@@ -163,8 +163,8 @@ sequenceDiagram
 | `GET /price/{card_id}` | — | ціни картки |
 | `POST /grade-advice` | — | чи варто грейдити |
 | `GET /portfolio` | так | колекція і вартість |
-| `POST /portfolio/items` | так | додати картку |
-| `GET/PATCH/DELETE /portfolio/items/{id}` | так | позиція |
+| `POST /portfolio` | так | додати картку |
+| `DELETE /portfolio/{item_id}` | так | видалити картку |
 | `GET /me`, `GET /me/export`, `DELETE /me` | так | профіль, експорт, видалення |
 
 **Помилки** — один формат: `{"detail", "code", "request_id"}`. `code` стабільний і машинний (`free_scan_limit`, `unauthorized`, `rate_limited`, `database_unavailable`…). 429 і 503 мають `Retry-After`.

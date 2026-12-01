@@ -61,5 +61,5 @@ def test_openapi_lists_all_endpoints(client: TestClient) -> None:
         "/price/{card_id}",
         "/grade-advice",
         "/portfolio",
-        "/portfolio/items",
+        "/portfolio/{item_id}",
     } <= paths

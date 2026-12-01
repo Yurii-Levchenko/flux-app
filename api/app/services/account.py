@@ -2,12 +2,13 @@
 
 import logging
 
-from app.core.errors import NotFoundError
+from app.auth.principal import DEVICE_USER_PREFIX
+from app.core.errors import BadRequestError, NotFoundError
 from app.core.time import iso
 from app.repositories.portfolio import PortfolioRepository
 from app.repositories.scans import ScanLogRepository
 from app.repositories.users import UserRepository
-from app.schemas import AccountExport, ExportedPortfolioItem, ExportedScan, MeResponse
+from app.schemas import AccountExport, ClaimDeviceResponse, ExportedPortfolioItem, ExportedScan, MeResponse
 from app.services.activity import ActivityTracker, Event, NullTracker
 
 log = logging.getLogger("flux.account")
@@ -83,3 +84,12 @@ class AccountService:
         if not await self._users.delete(user_id):
             raise NotFoundError(USER_NOT_FOUND)
         log.info("account deleted")  # без ID: після видалення людину не можна ідентифікувати з логів
+
+    async def claim_device(self, user_id: str, device_user_id: str) -> ClaimDeviceResponse:
+        """Після входу в акаунт колекція, зібрана без реєстрації, переходить в акаунт. Профіль пристрою видаляється."""
+        if user_id.startswith(DEVICE_USER_PREFIX):
+            raise BadRequestError("Спочатку увійди в акаунт")
+        moved = await self._portfolio.move_all(device_user_id, user_id)
+        await self._users.delete(device_user_id)
+        log.info("device portfolio claimed: %d items", moved)
+        return ClaimDeviceResponse(moved_items=moved)

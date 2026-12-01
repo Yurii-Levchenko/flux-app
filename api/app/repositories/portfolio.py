@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,3 +31,11 @@ class PortfolioRepository:
         )
         await self._session.commit()
         return isinstance(result, CursorResult) and result.rowcount > 0
+
+    async def move_all(self, from_user_id: str, to_user_id: str) -> int:
+        """Переносить усі картки одного користувача іншому (колекція з пристрою → акаунт)."""
+        result = await self._session.execute(
+            update(PortfolioItem).where(PortfolioItem.user_id == from_user_id).values(user_id=to_user_id)
+        )
+        await self._session.commit()
+        return result.rowcount if isinstance(result, CursorResult) else 0

@@ -5,13 +5,14 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { cardLangLabel, isSpecialSet, listSets, seriesIndex, setIdOf, type Lang, type Serie, type SetBrief } from "../../src/catalog";
 import { useCollection } from "../../src/collection";
-import { lang as uiLang, t, tk, tn } from "../../src/i18n";
+import { lang as uiLang, t, tc, tk, tn } from "../../src/i18n";
 import { SetTile } from "../../src/sets";
 import { FilterButton } from "../../src/CardFilters";
 import { Sheet } from "../../src/Sheet";
+import { setKey, useSavedSets } from "../../src/savedSets";
 import { Button, Chip, EmptyState, ErrorBox, LargeHeader, Loading, SearchField, SectionLabel, Segmented, colors, fonts, styles } from "../../src/ui";
 
-type Tab = "progress" | "all" | "done";
+type Tab = "saved" | "progress" | "all" | "done";
 type Sort = "newest" | "oldest" | "az" | "collected" | "size";
 type Filters = { series: string[]; sort: Sort; hideSpecial: boolean };
 const PAGE = 40;
@@ -52,6 +53,7 @@ export default function Sets() {
   useEffect(load, [lang]);
 
   // Скільки карток кожного сету вже є в колекції (ID картки = ID сету + номер).
+  const savedSets = useSavedSets().items;
   const owned = useMemo(() => {
     const m = new Map<string, number>();
     if (lang !== "en") return m;
@@ -64,6 +66,7 @@ export default function Sets() {
     const q = query.trim().toLowerCase();
     if (q) list = list.filter((s) => s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q));
     const done = (s: SetBrief) => (owned.get(s.id) ?? 0) >= (s.cardCount.official || s.cardCount.total);
+    if (tab === "saved") list = list.filter((s) => savedSets.has(setKey(lang, s.id)));
     if (tab === "progress") list = list.filter((s) => (owned.get(s.id) ?? 0) > 0 && !done(s));
     if (tab === "done") list = list.filter(done);
     if (filters.series.length && series) list = list.filter((s) => filters.series.includes(series.setSerie.get(s.id) ?? ""));
@@ -79,7 +82,7 @@ export default function Sets() {
     const cmp = by[filters.sort];
     if (cmp) list = [...list].sort(cmp);
     return list;
-  }, [sets, query, tab, owned, filters, series]);
+  }, [sets, query, tab, owned, filters, series, savedSets, lang]);
   const nFilters = activeCount(filters);
   const serieName = (id: string) => series?.series.find((s) => s.id === id)?.name ?? id;
 
@@ -130,6 +133,7 @@ export default function Sets() {
           value={tab}
           onChange={setTab}
           options={[
+            { value: "saved", label: tc("sets", "Saved") },
             { value: "progress", label: t("In progress") },
             { value: "all", label: t("All") },
             { value: "done", label: t("Done") },
@@ -141,6 +145,11 @@ export default function Sets() {
         {sets && filtered.length === 0 && tab === "progress" && (
           <EmptyState art="set" title={t("No set started")} text={t("Add a card from any set and track how close you are to completing it.")}>
             <Button title={t("Track a set")} icon="flag-outline" onPress={() => router.push("/scan")} variant="gold" />
+            <Button title={t("Browse all sets")} icon="grid-outline" variant="secondary" onPress={() => setTab("all")} />
+          </EmptyState>
+        )}
+        {sets && filtered.length === 0 && tab === "saved" && (
+          <EmptyState art="set" title={t("No saved sets yet")} text={t("Open a set and tap the bookmark to keep it here.")}>
             <Button title={t("Browse all sets")} icon="grid-outline" variant="secondary" onPress={() => setTab("all")} />
           </EmptyState>
         )}

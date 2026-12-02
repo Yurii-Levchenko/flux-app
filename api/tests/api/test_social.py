@@ -161,6 +161,48 @@ def test_claim_device_moves_marks(client: TestClient, fake_prices: FakePrices) -
     assert marks["sv1-1"]["tags"] == ["trading", "looking"]
 
 
+LOGO = "https://assets.tcgdex.net/en/sv/sv10.5b/logo"
+
+
+def test_saved_sets_save_list_and_remove(client: TestClient) -> None:
+    r = client.put("/saved-sets/en/sv10.5b", json={"name": "Black Bolt", "logo": LOGO}, headers=PHONE)  # без акаунта
+    assert r.status_code == 200, r.text
+    assert r.json()["set_id"] == "sv10.5b"
+    assert r.json()["lang"] == "en"
+    client.put("/saved-sets/ja/SV11B", json={"name": "Black Bolt"}, headers=PHONE)
+    # Повторне збереження — не дубль, а оновлення назви.
+    client.put("/saved-sets/en/sv10.5b", json={"name": "Black Bolt (EN)", "logo": LOGO}, headers=PHONE)
+
+    items = client.get("/saved-sets", headers=PHONE).json()["items"]
+    assert sorted((i["lang"], i["set_id"]) for i in items) == [("en", "sv10.5b"), ("ja", "SV11B")]
+    assert next(i for i in items if i["lang"] == "en")["name"] == "Black Bolt (EN)"
+    assert client.get("/saved-sets", headers=ALICE).json()["items"] == []  # бачить лише власник
+
+    assert client.delete("/saved-sets/en/sv10.5b", headers=PHONE).status_code == 204
+    assert [i["set_id"] for i in client.get("/saved-sets", headers=PHONE).json()["items"]] == ["SV11B"]
+    client.delete("/saved-sets/ja/SV11B", headers=PHONE)  # база спільна для тестів файлу — прибираємо за собою
+
+
+def test_saved_sets_validate_input(client: TestClient) -> None:
+    assert client.put("/saved-sets/de/sv1", json={"name": "X"}, headers=ALICE).status_code == 422  # мова
+    assert client.put("/saved-sets/en/bad id", json={"name": "X"}, headers=ALICE).status_code == 422
+    assert client.put("/saved-sets/en/sv1", json={"name": ""}, headers=ALICE).status_code == 422
+    evil = {"name": "X", "logo": "https://evil.example/logo.png"}
+    assert client.put("/saved-sets/en/sv1", json=evil, headers=ALICE).status_code == 422
+
+
+def test_claim_device_moves_saved_sets(client: TestClient) -> None:
+    client.put("/saved-sets/en/sv1", json={"name": "Scarlet & Violet"}, headers=PHONE)
+    client.put("/saved-sets/en/sv2", json={"name": "Paldea Evolved"}, headers=PHONE)
+    client.put("/saved-sets/en/sv2", json={"name": "Paldea Evolved"}, headers=ALICE)
+
+    r = client.post("/me/claim-device", headers={**ALICE, **PHONE})
+    assert r.status_code == 200
+    assert r.json()["moved_sets"] == 2
+    ids = sorted(i["set_id"] for i in client.get("/saved-sets", headers=ALICE).json()["items"])
+    assert ids == ["sv1", "sv2"]  # без дубля sv2
+
+
 def test_account_deletion_removes_social_data(client: TestClient, fake_prices: FakePrices) -> None:
     set_profile(client, ALICE, "alice")
     set_profile(client, BOB, "bob")

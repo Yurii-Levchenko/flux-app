@@ -222,3 +222,40 @@ export function capacityState(e: { capacity: number | null; going_count: number 
   if (e.going_count >= e.capacity) return "full";
   return e.going_count / e.capacity >= 0.8 ? "near" : null;
 }
+
+/**
+ * «Picked for You»: до 4 івентів, які пасують саме цій людині. Сигнали (від сильніших):
+ * друзі йдуть; місто з профілю; те саме місто/часовий пояс, що й телефон; категорії івентів, куди людина вже йде.
+ * Свої івенти (іду / хост / цікаво) не беремо — вони вже у «Your Events». Немає жодного сигналу — найпопулярніші.
+ */
+export function pickForYou(
+  events: EventSummary[],
+  opts: { city?: string | null; myCategories?: EventCategory[] },
+): { picked: EventSummary[]; reason: string } {
+  const deviceTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const tzOf = (city: string) => CITY_PRESETS.find((p) => p.city === city)?.tz;
+  const cats = new Set(opts.myCategories ?? []);
+  const pool = events.filter((e) => !e.is_host && !e.my_status);
+  const scored = pool
+    .map((e) => {
+      const friends = e.friends_going.length > 0;
+      const myCity = !!opts.city && e.city === opts.city;
+      const nearby = tzOf(e.city) === deviceTz;
+      const score = (friends ? 4 : 0) + (myCity ? 3 : 0) + (nearby ? 2 : 0) + (cats.has(e.category) ? 1 : 0);
+      return { e, score, friends, myCity, nearby };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || a.e.starts_at.localeCompare(b.e.starts_at))
+    .slice(0, 4);
+
+  if (scored.length === 0) {
+    const popular = [...pool].sort((a, b) => b.going_count + b.interested_count - (a.going_count + a.interested_count)).slice(0, 3);
+    return { picked: popular.sort((a, b) => a.starts_at.localeCompare(b.starts_at)), reason: t("Popular right now") };
+  }
+  const reasons: string[] = [];
+  if (scored.some((x) => x.myCity) && opts.city) reasons.push(t("In {city}", { city: cityName(opts.city) }));
+  else if (scored.some((x) => x.nearby)) reasons.push(t("Near you"));
+  if (scored.some((x) => x.friends)) reasons.push(t("Friends going"));
+  if (!reasons.length) reasons.push(t("Like events you go to"));
+  return { picked: scored.map((x) => x.e).sort((a, b) => a.starts_at.localeCompare(b.starts_at)), reason: reasons.join(" · ") };
+}

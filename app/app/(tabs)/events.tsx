@@ -4,11 +4,11 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 
-import { ApiError, listCities, listEvents } from "../../src/api";
+import { ApiError, getMyProfile, listCities, listEvents } from "../../src/api";
 import { CategoryChips, CityCards, SectionHeader } from "../../src/Discover";
 import { EventList, EventRow, EventTimeline } from "../../src/EventCard";
 import { EventsMap } from "../../src/EventsMap";
-import { CATEGORIES, category, cityName } from "../../src/events";
+import { CATEGORIES, category, cityName, pickForYou } from "../../src/events";
 import { t, tn } from "../../src/i18n";
 import { FilterButton } from "../../src/CardFilters";
 import { Sheet } from "../../src/Sheet";
@@ -48,6 +48,7 @@ export default function Events() {
   const [events, setEvents] = useState<EventSummary[] | null>(null);
   const [mine, setMine] = useState<EventSummary[]>([]);
   const [cities, setCities] = useState<CityCount[]>([]);
+  const [myCity, setMyCity] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
@@ -78,8 +79,13 @@ export default function Events() {
   useFocusEffect(
     useCallback(() => {
       listCities().then(setCities, () => undefined);
-      if (signedIn) loadMine().then(setMine, () => undefined);
-      else setMine([]);
+      if (signedIn) {
+        loadMine().then(setMine, () => undefined);
+        getMyProfile().then((p) => setMyCity(p.city), () => undefined);
+      } else {
+        setMine([]);
+        setMyCity(null);
+      }
       if (events !== null) load();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [load, signedIn]),
@@ -96,6 +102,15 @@ export default function Events() {
     [events],
   );
   const picked = events?.find((e) => e.id === selected);
+  // «Picked for You» — окрема секція над «Around the World»; решта івентів іде в «Around the World».
+  const forYou = useMemo(
+    () => pickForYou(events ?? [], { city: myCity, myCategories: mine.map((e) => e.category) }),
+    [events, myCity, mine],
+  );
+  const rest = useMemo(() => {
+    const ids = new Set(forYou.picked.map((e) => e.id));
+    return (events ?? []).filter((e) => !ids.has(e.id));
+  }, [events, forYou]);
   const n = nActive(filters);
   const browsing = !q && n === 0;
 
@@ -242,7 +257,13 @@ export default function Events() {
                   <CityCards cities={cities} />
                 </>
               )}
-              <SectionHeader title={t("Picked for You")} subtitle={t("Around the World")} />
+              {forYou.picked.length > 0 && (
+                <>
+                  <SectionHeader title={t("Picked for You")} subtitle={forYou.reason} />
+                  <EventList events={forYou.picked} variant="mine" />
+                </>
+              )}
+              {rest.length > 0 && <SectionHeader title={t("Around the World")} />}
             </>
           )}
 
@@ -255,7 +276,7 @@ export default function Events() {
           )}
           {events === null && !error && <Loading label={t("Loading events…")} />}
           {events && events.length === 0 && !error && empty}
-          {events && events.length > 0 && <EventTimeline events={events} />}
+          {events && events.length > 0 && <EventTimeline events={browsing ? rest : events} />}
         </ScrollView>
       )}
 

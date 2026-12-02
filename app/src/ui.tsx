@@ -205,6 +205,11 @@ export function IconButton({
 
 // ---------- Заголовки екранів ----------
 /** Великий заголовок для вкладок (Home, Collection, Sets, Search). */
+/** Кнопка в правій частині системної шапки екрана: на iOS відступ дає сама шапка, у вебі й Android — додаємо. */
+export function HeaderAction({ children }: { children: ReactNode }) {
+  return <View style={{ marginRight: Platform.OS === "ios" ? 0 : 12 }}>{children}</View>;
+}
+
 export function LargeHeader({ title, left, right }: { title: string; left?: ReactNode; right?: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (

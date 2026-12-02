@@ -22,7 +22,7 @@ from app.observability.context import user_ref, user_ref_var
 from app.repositories.events import EventRepository
 from app.repositories.portfolio import PortfolioRepository
 from app.repositories.scans import ScanLogRepository
-from app.repositories.social import CardMarkRepository, FriendshipRepository, ProfileRepository
+from app.repositories.social import CardMarkRepository, FriendshipRepository, ProfileRepository, SavedSetRepository
 from app.repositories.users import UserRepository
 from app.services.account import AccountService
 from app.services.activity import DbActivityTracker, Event
@@ -222,6 +222,7 @@ def get_account_service(session: SessionDep) -> AccountService:
         DbActivityTracker(session),
         marks=CardMarkRepository(session),
         profiles=ProfileRepository(session),
+        saved_sets=SavedSetRepository(session),
     )
 
 
@@ -240,6 +241,7 @@ def get_social_service(
         CardMarkRepository(session),
         events,
         DbActivityTracker(session),
+        saved_sets=SavedSetRepository(session),
     )
 
 

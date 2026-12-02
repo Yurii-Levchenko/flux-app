@@ -41,9 +41,11 @@ class AccountExport(BaseModel):
     portfolio: list[ExportedPortfolioItem]
     scans: list[ExportedScan]
     card_marks: list[dict[str, object]] = Field(default=[], description="Вішліст і теги карток")
+    saved_sets: list[dict[str, object]] = Field(default=[], description="Збережені сети")
     public_profile: dict[str, str | None] | None = Field(default=None, description="Профіль для друзів та івентів")
 
 
 class ClaimDeviceResponse(BaseModel):
     moved_items: int = Field(description="Скільки карток перенесено з пристрою в акаунт")
     moved_marks: int = Field(default=0, description="Скільки карток з вішліста й тегів перенесено")
+    moved_sets: int = Field(default=0, description="Скільки збережених сетів перенесено")

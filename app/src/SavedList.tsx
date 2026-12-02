@@ -1,4 +1,4 @@
-// Збережені картки (вішліст) і картки з тегами — у Collection → Saved і на окремому екрані.
+// Збережені картки (вішліст), картки з тегами і збережені сети — у Collection → Saved і на окремому екрані.
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { Text, View } from "react-native";
@@ -7,10 +7,12 @@ import { CardGrid } from "./cards";
 import { cardImage } from "./catalog";
 import { t, tn } from "./i18n";
 import { TAGS, tagLabel, useMarks } from "./marks";
+import { useSavedSets } from "./savedSets";
+import { SavedSetTile } from "./sets";
 import type { CardMark, CardTag } from "./types";
 import { Button, Chip, EmptyState, ErrorBox, Loading, styles } from "./ui";
 
-type Filter = "saved" | CardTag;
+type Filter = "saved" | "sets" | CardTag;
 
 /** Бекенд зберігає повний URL (…/high.webp), каталог — базовий; приводимо до мініатюри. */
 export function markImage(m: { image: string | null }): string | undefined {
@@ -20,6 +22,8 @@ export function markImage(m: { image: string | null }): string | undefined {
 
 export function SavedList() {
   const { items, loaded, error } = useMarks();
+  const sets = useSavedSets();
+  const setList = useMemo(() => [...sets.items.values()], [sets.items]);
   const [filter, setFilter] = useState<Filter>("saved");
   const all = useMemo(() => [...items.values()], [items]);
   const counts = useMemo(() => {
@@ -27,7 +31,7 @@ export function SavedList() {
     TAGS.forEach((tag) => c.set(tag.value, all.filter((m) => m.tags.includes(tag.value)).length));
     return c;
   }, [all]);
-  const shown = all.filter((m: CardMark) => (filter === "saved" ? m.saved : m.tags.includes(filter)));
+  const shown = all.filter((m: CardMark) => (filter === "saved" ? m.saved : filter !== "sets" && m.tags.includes(filter)));
 
   if (!loaded) return <Loading label={t("Loading saved cards…")} />;
   return (
@@ -35,11 +39,27 @@ export function SavedList() {
       {error && <ErrorBox message={error} />}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         <Chip label={t("Saved · {n}", { n: counts.get("saved") ?? 0 })} active={filter === "saved"} onPress={() => setFilter("saved")} />
+        <Chip label={t("Sets · {n}", { n: setList.length })} active={filter === "sets"} onPress={() => setFilter("sets")} />
         {TAGS.map((tag) => (
           <Chip key={tag.value} label={`${t(tag.label)} · ${counts.get(tag.value) ?? 0}`} active={filter === tag.value} onPress={() => setFilter(tag.value)} />
         ))}
       </View>
-      {shown.length === 0 ? (
+      {filter === "sets" ? (
+        setList.length === 0 ? (
+          <EmptyState art="set" title={t("No saved sets yet")} text={t("Open a set and tap the bookmark to keep it here.")}>
+            <Button title={t("Browse sets")} icon="layers-outline" variant="secondary" onPress={() => router.navigate("/sets")} />
+          </EmptyState>
+        ) : (
+          <>
+            <Text style={styles.muted}>{tn(setList.length, "{n} set", "{n} sets")}</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, justifyContent: "space-between" }}>
+              {setList.map((s) => (
+                <SavedSetTile key={`${s.lang}:${s.set_id}`} set={s} />
+              ))}
+            </View>
+          </>
+        )
+      ) : shown.length === 0 ? (
         <EmptyState
           art={filter === "saved" ? "cards" : "search"}
           title={filter === "saved" ? t("No saved cards yet") : t("Nothing tagged “{tag}”", { tag: tagLabel(filter) })}

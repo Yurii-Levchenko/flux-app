@@ -7,7 +7,7 @@ from app.core.errors import BadRequestError, NotFoundError
 from app.core.time import iso
 from app.repositories.portfolio import PortfolioRepository
 from app.repositories.scans import ScanLogRepository
-from app.repositories.social import CardMarkRepository, ProfileRepository
+from app.repositories.social import CardMarkRepository, ProfileRepository, SavedSetRepository
 from app.repositories.users import UserRepository
 from app.schemas import AccountExport, ClaimDeviceResponse, ExportedPortfolioItem, ExportedScan, MeResponse
 from app.services.activity import ActivityTracker, Event, NullTracker
@@ -26,7 +26,9 @@ class AccountService:
         *,
         marks: CardMarkRepository | None = None,
         profiles: ProfileRepository | None = None,
+        saved_sets: SavedSetRepository | None = None,
     ) -> None:
+        self._saved_sets = saved_sets
         self._activity = activity or NullTracker()
         self._marks = marks
         self._profiles = profiles
@@ -52,6 +54,7 @@ class AccountService:
         items = await self._portfolio.list_for_user(user_id)
         scans = await self._scans.list_for_user(user_id)
         marks = await self._marks.list_for_user(user_id) if self._marks else []
+        sets = await self._saved_sets.list_for_user(user_id) if self._saved_sets else []
         public = await self._profiles.get(user_id) if self._profiles else None
         self._activity.track(Event.DATA_EXPORTED, user_id)
         await self._activity.commit()
@@ -87,6 +90,9 @@ class AccountService:
             card_marks=[
                 {"card_id": m.card_id, "name": m.name, "saved": m.saved, "tags": list(m.tags or [])} for m in marks
             ],
+            saved_sets=[
+                {"set_id": s.set_id, "lang": s.lang, "name": s.name, "saved_at": iso(s.created_at)} for s in sets
+            ],
             public_profile=(
                 {"handle": public.handle, "display_name": public.display_name, "city": public.city, "bio": public.bio}
                 if public
@@ -107,6 +113,7 @@ class AccountService:
             raise BadRequestError("Спочатку увійди в акаунт")
         moved = await self._portfolio.move_all(device_user_id, user_id)
         marks = await self._marks.move_all(device_user_id, user_id) if self._marks else 0
+        sets = await self._saved_sets.move_all(device_user_id, user_id) if self._saved_sets else 0
         await self._users.delete(device_user_id)
-        log.info("device portfolio claimed: %d items, %d marks", moved, marks)
-        return ClaimDeviceResponse(moved_items=moved, moved_marks=marks)
+        log.info("device portfolio claimed: %d items, %d marks, %d sets", moved, marks, sets)
+        return ClaimDeviceResponse(moved_items=moved, moved_marks=marks, moved_sets=sets)

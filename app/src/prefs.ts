@@ -1,11 +1,14 @@
-// Налаштування користувача на пристрої: тема, валюта цін, перемикачі сповіщень, чи пройдено онбординг.
+// Налаштування користувача на пристрої: тема, мова, валюта цін, перемикачі сповіщень, чи пройдено онбординг.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
+
+import type { LangPref } from "./i18n";
 
 export type ThemePref = "system" | "light" | "dark";
 
 export type Prefs = {
   theme: ThemePref;
+  language: LangPref;
   onboarded: boolean;
   currency: "USD" | "EUR"; // USD — TCGplayer, EUR — Cardmarket
   dailySummary: boolean;
@@ -15,7 +18,7 @@ export type Prefs = {
 };
 
 const KEY = "mintbinder.prefs";
-const DEFAULTS: Prefs = { theme: "system", onboarded: false, currency: "USD", dailySummary: false, targetReached: true, priceAlerts: true, sounds: true };
+const DEFAULTS: Prefs = { theme: "system", language: "system", onboarded: false, currency: "USD", dailySummary: false, targetReached: true, priceAlerts: true, sounds: true };
 
 let current: Prefs = DEFAULTS;
 let loading: Promise<Prefs> | null = null;

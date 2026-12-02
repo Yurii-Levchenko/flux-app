@@ -5,6 +5,7 @@ import { View } from "react-native";
 
 import { ApiError, getEvent, listCities, updateEvent } from "../../../src/api";
 import { EventForm } from "../../../src/EventForm";
+import { t } from "../../../src/i18n";
 import { toast } from "../../../src/toast";
 import type { CityCount, EventDetail } from "../../../src/types";
 import { ErrorBox, Loading, styles } from "../../../src/ui";
@@ -17,8 +18,8 @@ export default function EditEvent() {
 
   useEffect(() => {
     getEvent(id).then(
-      (e) => (e.is_host ? setEvent(e) : setError("Only the host can edit this event.")),
-      () => setError("Couldn't load the event."),
+      (e) => (e.is_host ? setEvent(e) : setError(t("Only the host can edit this event."))),
+      () => setError(t("Couldn't load the event.")),
     );
     listCities().then(setCities, () => undefined);
   }, [id]);
@@ -35,14 +36,14 @@ export default function EditEvent() {
     <EventForm
       initial={event}
       knownCities={cities}
-      submitTitle="Save changes"
+      submitTitle={t("Save changes")}
       onSubmit={async (data) => {
         try {
           await updateEvent(id, data);
-          toast("Saved");
+          toast(t("Saved"));
           router.back();
         } catch (e) {
-          throw new Error(e instanceof ApiError ? e.message : "Couldn't save the event.");
+          throw new Error(e instanceof ApiError ? e.message : t("Couldn't save the event."));
         }
       }}
     />

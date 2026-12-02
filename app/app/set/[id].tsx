@@ -7,6 +7,7 @@ import { ScrollView, Text, View } from "react-native";
 import { CardGrid } from "../../src/cards";
 import { cardImage, getSet, setLogo, type Lang, type SetDetail } from "../../src/catalog";
 import { ownedIds, useCollection } from "../../src/collection";
+import { t, tn } from "../../src/i18n";
 import { useMarks } from "../../src/marks";
 import { Card, Chip, EmptyState, ErrorBox, Loading, SearchField, Segmented, colors, shortDate, styles } from "../../src/ui";
 
@@ -25,7 +26,7 @@ export default function SetScreen() {
 
   const load = () => {
     setError(null);
-    getSet(lang, id).then(setSet, () => setError("Couldn't load this set."));
+    getSet(lang, id).then(setSet, () => setError(t("Couldn't load this set.")));
   };
   useEffect(load, [id, lang]);
 
@@ -48,19 +49,20 @@ export default function SetScreen() {
   const total = set ? set.cardCount.official || set.cardCount.total : 0;
   const have = set ? set.cards.filter((c) => owned.has(c.id)).length : 0;
   const logo = set ? setLogo(set) : undefined;
+  const setSize = set?.cards.length ?? 0;
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: set?.name ?? "Set" }} />
+      <Stack.Screen options={{ title: set?.name ?? t("Set") }} />
       {error && <ErrorBox message={error} onRetry={load} />}
-      {!set && !error && <Loading label="Loading cards…" />}
+      {!set && !error && <Loading label={t("Loading cards…")} />}
       {set && (
         <>
           <Card style={{ alignItems: "center", gap: 10, paddingVertical: 20 }}>
             {logo && <Image source={{ uri: logo }} style={{ width: "70%", height: 70 }} contentFit="contain" />}
             <Text style={[styles.h2, { textAlign: "center" }]}>{set.name}</Text>
             <Text style={styles.muted}>
-              {[set.serie?.name, set.releaseDate ? shortDate(set.releaseDate) : null, `${total} cards`].filter(Boolean).join(" · ")}
+              {[set.serie?.name, set.releaseDate ? shortDate(set.releaseDate) : null, tn(total, "{n} card", "{n} cards")].filter(Boolean).join(" · ")}
             </Text>
             {lang === "en" && (
               <View style={{ width: "100%", gap: 6, marginTop: 4 }}>
@@ -68,7 +70,7 @@ export default function SetScreen() {
                   <View style={{ width: `${Math.min(100, (have / total) * 100)}%`, height: "100%", backgroundColor: have >= total ? colors.up : colors.gold }} />
                 </View>
                 <Text style={[styles.muted, { textAlign: "center" }]}>
-                  {have}/{total} in your collection
+                  {t("{have}/{total} in your collection", { have, total })}
                 </Text>
               </View>
             )}
@@ -78,19 +80,23 @@ export default function SetScreen() {
               value={filter}
               onChange={setFilter}
               options={[
-                { value: "all", label: "All", count: set.cards.length },
-                { value: "owned", label: "Owned", count: have },
-                { value: "missing", label: "Missing", count: set.cards.length - have },
+                { value: "all", label: t("All"), count: set.cards.length },
+                { value: "owned", label: t("Owned"), count: have },
+                { value: "missing", label: t("Missing"), count: set.cards.length - have },
               ]}
             />
           )}
-          <SearchField value={query} onChangeText={setQuery} placeholder={`Search ${set.cards.length} cards by name or #`} />
+          <SearchField
+            value={query}
+            onChangeText={setQuery}
+            placeholder={tn(setSize, "Search {n} card by name or #", "Search {n} cards by name or #")}
+          />
           {marked > 0 && (
             <View style={{ flexDirection: "row", gap: 8 }}>
-              <Chip label={`Saved & tagged · ${marked}`} active={savedOnly} onPress={() => setSavedOnly((v) => !v)} />
+              <Chip label={t("Saved & tagged · {n}", { n: marked })} active={savedOnly} onPress={() => setSavedOnly((v) => !v)} />
             </View>
           )}
-          {cards.length === 0 && <EmptyState art="search" title="No cards match" text="Try a different name or card number." />}
+          {cards.length === 0 && <EmptyState art="search" title={t("No cards match")} text={t("Try a different name or card number.")} />}
           <CardGrid
             layout="3"
             cards={cards.map((c) => ({

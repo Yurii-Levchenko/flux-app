@@ -9,6 +9,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View } from "
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError, scanCard, warmUp, type PhotoAsset } from "../src/api";
+import { t, tk } from "../src/i18n";
 import { comingSoon, toast } from "../src/toast";
 import type { ScanResponse } from "../src/types";
 import { Button, ErrorBox, Pill, colors, fonts, styles } from "../src/ui";
@@ -42,7 +43,7 @@ export default function ScanScreen() {
     try {
       setResult(await scanCard(asset));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Could not scan the card. Please try again.");
+      setError(e instanceof ApiError ? e.message : t("Could not scan the card. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -83,10 +84,10 @@ export default function ScanScreen() {
 
       {/* Верхня панель */}
       <View style={{ position: "absolute", top: insets.top + 10, left: 16, right: 16, flexDirection: "row", gap: 10 }}>
-        <RoundButton icon="close" label="Close scanner" onPress={() => router.back()} />
-        <RoundButton icon="help" label="Scanning tips" onPress={() => toast(TIPS)} />
+        <RoundButton icon="close" label={t("Close scanner")} onPress={() => router.back()} />
+        <RoundButton icon="help" label={t("Scanning tips")} onPress={() => toast(t(TIPS))} />
         <View style={{ flex: 1 }} />
-        {Platform.OS !== "web" && <RoundButton icon={torch ? "flash" : "flash-outline"} label="Toggle flash" onPress={() => setTorch((t) => !t)} />}
+        {Platform.OS !== "web" && <RoundButton icon={torch ? "flash" : "flash-outline"} label={t("Toggle flash")} onPress={() => setTorch((on) => !on)} />}
       </View>
 
       {/* Рамка під картку */}
@@ -99,7 +100,7 @@ export default function ScanScreen() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "rgba(0,0,0,0.55)", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
               <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: !granted ? colors.faint : ready ? colors.up : colors.gold }} />
               <Text style={{ color: "#FFFFFF", fontFamily: fonts.bold, fontSize: 12 }}>
-                {granted ? (ready ? "Ready" : "Starting camera…") : "Camera is off"}
+                {granted ? (ready ? t("Ready") : t("Starting camera…")) : t("Camera is off")}
               </Text>
             </View>
           </View>
@@ -110,11 +111,11 @@ export default function ScanScreen() {
       {permission && !granted && !photo && (
         <View style={{ position: "absolute", top: "30%", left: 24, right: 24, alignItems: "center", gap: 12 }}>
           <Ionicons name="camera-outline" size={42} color={colors.cream} />
-          <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 18, textAlign: "center" }}>Let Mintbinder see your card</Text>
+          <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 18, textAlign: "center" }}>{t("Let Mintbinder see your card")}</Text>
           <Text style={{ color: colors.steel, fontFamily: fonts.semibold, textAlign: "center" }}>
-            We only use the camera while you scan. Photos are never stored.
+            {t("We only use the camera while you scan. Photos are never stored.")}
           </Text>
-          <Button title="Allow camera" variant="gold" onPress={requestPermission} />
+          <Button title={t("Allow camera")} variant="gold" onPress={requestPermission} />
         </View>
       )}
 
@@ -125,20 +126,20 @@ export default function ScanScreen() {
             {(["scan", "bulk"] as Mode[]).map((m) => (
               <Pressable
                 key={m}
-                onPress={() => (m === "bulk" ? comingSoon("Bulk scan") : setMode(m))}
+                onPress={() => (m === "bulk" ? comingSoon(t("Bulk scan")) : setMode(m))}
                 style={{ paddingHorizontal: 16, paddingVertical: 6, borderRadius: 999, backgroundColor: mode === m ? "#FFFFFF" : "transparent" }}
               >
                 <Text style={{ fontFamily: fonts.extrabold, fontSize: 13, color: mode === m ? "#122F5F" : "#FFFFFF" }}>
-                  {m === "scan" ? "Scan" : "Bulk"}
+                  {m === "scan" ? t("Scan") : t("Bulk")}
                 </Text>
               </Pressable>
             ))}
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", width: "80%", maxWidth: 360 }}>
-            <RoundButton icon="images-outline" label="Choose from photos" onPress={pickPhoto} big />
+            <RoundButton icon="images-outline" label={t("Choose from photos")} onPress={pickPhoto} big />
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Take photo"
+              accessibilityLabel={t("Take photo")}
               onPress={granted ? shoot : pickPhoto}
               style={({ pressed }) => [
                 { width: 78, height: 78, borderRadius: 39, borderWidth: 5, borderColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
@@ -148,7 +149,7 @@ export default function ScanScreen() {
               <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: colors.gold }} />
             </Pressable>
             <View style={{ width: 48, alignItems: "center" }}>
-              <Pill label="Free" tone="gold" />
+              <Pill label={t("Free")} tone="gold" />
             </View>
           </View>
         </View>
@@ -161,16 +162,16 @@ export default function ScanScreen() {
             {busy && (
               <View style={{ alignItems: "center", gap: 10, paddingVertical: 24 }}>
                 <ActivityIndicator size="large" color={colors.navy} />
-                <Text style={styles.h3}>Reading your card…</Text>
-                <Text style={[styles.muted, { textAlign: "center" }]}>The first scan after a break can take up to a minute.</Text>
+                <Text style={styles.h3}>{t("Reading your card…")}</Text>
+                <Text style={[styles.muted, { textAlign: "center" }]}>{t("The first scan after a break can take up to a minute.")}</Text>
               </View>
             )}
             {error && <ErrorBox message={error} />}
             {result && <ScanResult result={result} />}
             {!busy && (
               <View style={{ flexDirection: "row", gap: 10 }}>
-                <Button title="Scan again" icon="scan" variant="gold" onPress={reset} style={{ flex: 1 }} />
-                <Button title="Photos" icon="images-outline" variant="secondary" onPress={pickPhoto} style={{ flex: 1 }} />
+                <Button title={t("Scan again")} icon="scan" variant="gold" onPress={reset} style={{ flex: 1 }} />
+                <Button title={t("Photos")} icon="images-outline" variant="secondary" onPress={pickPhoto} style={{ flex: 1 }} />
               </View>
             )}
           </ScrollView>
@@ -180,8 +181,9 @@ export default function ScanScreen() {
   );
 }
 
-const TIPS =
-  "Tips: lay the card on a plain dark surface, fill the frame, avoid glare on holo cards. Take the card out of a thick top-loader if it's blurry.";
+const TIPS = tk(
+  "Tips: lay the card on a plain dark surface, fill the frame, avoid glare on holo cards. Take the card out of a thick top-loader if it's blurry.",
+);
 
 function ScanResult({ result }: { result: ScanResponse }) {
   const r = result.reading;
@@ -189,18 +191,18 @@ function ScanResult({ result }: { result: ScanResponse }) {
   return (
     <>
       <View style={styles.card}>
-        <Text style={styles.muted}>We read</Text>
+        <Text style={styles.muted}>{t("We read")}</Text>
         <Text style={styles.h2}>
-          {r.name ?? "Unknown card"}
+          {r.name ?? t("Unknown card")}
           {r.number ? ` · ${r.number}` : ""}
         </Text>
         <Text style={styles.muted}>
           {[r.set_name, r.year, r.is_graded ? `${r.grade_company} ${r.grade}` : null].filter(Boolean).join(" · ")}
         </Text>
-        {low && <Text style={[styles.body, { color: colors.warn }]}>Not sure about this one — pick the right card below or retake the photo.</Text>}
-        {result.mock && <Text style={[styles.body, { color: colors.warn }]}>Demo mode: the server returns a sample card.</Text>}
+        {low && <Text style={[styles.body, { color: colors.warn }]}>{t("Not sure about this one — pick the right card below or retake the photo.")}</Text>}
+        {result.mock && <Text style={[styles.body, { color: colors.warn }]}>{t("Demo mode: the server returns a sample card.")}</Text>}
       </View>
-      <Text style={styles.h3}>{result.candidates.length ? "Which card is it?" : "No matches in the catalog"}</Text>
+      <Text style={styles.h3}>{result.candidates.length ? t("Which card is it?") : t("No matches in the catalog")}</Text>
       {result.candidates.map((c) => (
         <Pressable
           key={c.id}

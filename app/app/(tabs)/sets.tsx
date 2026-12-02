@@ -3,8 +3,9 @@ import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
-import { isSpecialSet, listSets, seriesIndex, setIdOf, type Lang, type Serie, type SetBrief } from "../../src/catalog";
+import { cardLangLabel, isSpecialSet, listSets, seriesIndex, setIdOf, type Lang, type Serie, type SetBrief } from "../../src/catalog";
 import { useCollection } from "../../src/collection";
+import { lang as uiLang, t, tk, tn } from "../../src/i18n";
 import { SetTile } from "../../src/sets";
 import { Sheet } from "../../src/Sheet";
 import { Button, Chip, EmptyState, ErrorBox, LargeHeader, Loading, SearchField, SectionLabel, Segmented, colors, fonts, styles } from "../../src/ui";
@@ -15,11 +16,11 @@ type Filters = { series: string[]; sort: Sort; hideSpecial: boolean };
 const PAGE = 40;
 const DEFAULT: Filters = { series: [], sort: "newest", hideSpecial: false };
 const SORTS: { value: Sort; label: string }[] = [
-  { value: "newest", label: "Newest" },
-  { value: "oldest", label: "Oldest" },
-  { value: "az", label: "A–Z" },
-  { value: "collected", label: "Most collected" },
-  { value: "size", label: "Biggest" },
+  { value: "newest", label: tk("Newest") },
+  { value: "oldest", label: tk("Oldest") },
+  { value: "az", label: tk("A–Z") },
+  { value: "collected", label: tk("Most collected") },
+  { value: "size", label: tk("Biggest") },
 ];
 const activeCount = (f: Filters) => f.series.length + (f.sort !== "newest" ? 1 : 0) + (f.hideSpecial ? 1 : 0);
 
@@ -45,7 +46,7 @@ export default function Sets() {
   const load = () => {
     setSets(null);
     setError(null);
-    listSets(lang).then(setSets, () => setError("Couldn't load sets. Check your connection."));
+    listSets(lang).then(setSets, () => setError(t("Couldn't load sets. Check your connection.")));
   };
   useEffect(load, [lang]);
 
@@ -84,15 +85,15 @@ export default function Sets() {
   return (
     <View style={styles.screen}>
       <LargeHeader
-        title="Sets"
+        title={t("Sets")}
         right={
           <Segmented<Lang>
             value={lang}
             onChange={setLang}
-            style={{ width: 170 }}
+            style={{ width: uiLang === "uk" ? 220 : 170 }}
             options={[
-              { value: "en", label: "English" },
-              { value: "ja", label: "Japanese" },
+              { value: "en", label: cardLangLabel("en") },
+              { value: "ja", label: cardLangLabel("ja") },
             ]}
           />
         }
@@ -101,7 +102,7 @@ export default function Sets() {
         <SearchField
           value={query}
           onChangeText={setQuery}
-          placeholder="Search sets"
+          placeholder={t("Search sets")}
           right={
             <Pressable
               onPress={() => {
@@ -109,9 +110,9 @@ export default function Sets() {
                 setSheet(true);
               }}
               hitSlop={8}
-              accessibilityLabel="Filters"
+              accessibilityLabel={t("Filters")}
             >
-              <Text style={{ fontFamily: fonts.extrabold, color: colors.navy, fontSize: 14 }}>{nFilters ? `Filters · ${nFilters}` : "Filters"}</Text>
+              <Text style={{ fontFamily: fonts.extrabold, color: colors.navy, fontSize: 14 }}>{nFilters ? t("Filters · {n}", { n: nFilters }) : t("Filters")}</Text>
             </Pressable>
           }
         />
@@ -121,41 +122,41 @@ export default function Sets() {
               <Chip key={id} label={`${serieName(id)} ✕`} active onPress={() => setFilters({ ...filters, series: filters.series.filter((s) => s !== id) })} />
             ))}
             {filters.sort !== "newest" && (
-              <Chip label={`${SORTS.find((s) => s.value === filters.sort)?.label} ✕`} active onPress={() => setFilters({ ...filters, sort: "newest" })} />
+              <Chip label={`${t(SORTS.find((s) => s.value === filters.sort)?.label ?? "")} ✕`} active onPress={() => setFilters({ ...filters, sort: "newest" })} />
             )}
-            {filters.hideSpecial && <Chip label="Main sets only ✕" active onPress={() => setFilters({ ...filters, hideSpecial: false })} />}
-            <Chip label="Clear all" onPress={() => setFilters(DEFAULT)} />
+            {filters.hideSpecial && <Chip label={`${t("Main sets only")} ✕`} active onPress={() => setFilters({ ...filters, hideSpecial: false })} />}
+            <Chip label={t("Clear all")} onPress={() => setFilters(DEFAULT)} />
           </ScrollView>
         )}
         <Segmented<Tab>
           value={tab}
           onChange={setTab}
           options={[
-            { value: "progress", label: "In progress" },
-            { value: "all", label: "All" },
-            { value: "done", label: "Done" },
+            { value: "progress", label: t("In progress") },
+            { value: "all", label: t("All") },
+            { value: "done", label: t("Done") },
           ]}
         />
         {error && <ErrorBox message={error} onRetry={load} />}
-        {!sets && !error && <Loading label="Loading sets…" />}
+        {!sets && !error && <Loading label={t("Loading sets…")} />}
 
         {sets && filtered.length === 0 && tab === "progress" && (
-          <EmptyState art="set" title="No set started" text="Add a card from any set and track how close you are to completing it.">
-            <Button title="Track a set" icon="flag-outline" onPress={() => router.push("/scan")} variant="gold" />
-            <Button title="Browse all sets" icon="grid-outline" variant="secondary" onPress={() => setTab("all")} />
+          <EmptyState art="set" title={t("No set started")} text={t("Add a card from any set and track how close you are to completing it.")}>
+            <Button title={t("Track a set")} icon="flag-outline" onPress={() => router.push("/scan")} variant="gold" />
+            <Button title={t("Browse all sets")} icon="grid-outline" variant="secondary" onPress={() => setTab("all")} />
           </EmptyState>
         )}
         {sets && filtered.length === 0 && tab === "done" && (
-          <EmptyState art="set" title="No set finished yet" text="Complete every card of a set and it shows up here." />
+          <EmptyState art="set" title={t("No set finished yet")} text={t("Complete every card of a set and it shows up here.")} />
         )}
         {sets && filtered.length === 0 && tab === "all" && (
-          <EmptyState art="search" title="No sets match" text={nFilters ? "Try removing a filter." : "Try another name."}>
-            {nFilters > 0 && <Button title="Clear filters" variant="secondary" onPress={() => setFilters(DEFAULT)} />}
+          <EmptyState art="search" title={t("No sets match")} text={nFilters ? t("Try removing a filter.") : t("Try another name.")}>
+            {nFilters > 0 && <Button title={t("Clear filters")} variant="secondary" onPress={() => setFilters(DEFAULT)} />}
           </EmptyState>
         )}
         {sets && filtered.length > 0 && (
           <Text style={styles.muted}>
-            {filtered.length} {filtered.length === 1 ? "set" : "sets"}
+            {tn(filtered.length, "{n} set", "{n} sets")}
           </Text>
         )}
 
@@ -164,12 +165,12 @@ export default function Sets() {
             <SetTile key={s.id} set={s} owned={owned.get(s.id) ?? 0} lang={lang} />
           ))}
         </View>
-        {filtered.length > limit && <Button title="Show more sets" variant="secondary" onPress={() => setLimit((l) => l + PAGE)} />}
+        {filtered.length > limit && <Button title={t("Show more sets")} variant="secondary" onPress={() => setLimit((l) => l + PAGE)} />}
       </ScrollView>
 
       <Sheet
         visible={sheet}
-        title="Filter sets"
+        title={t("Filter sets")}
         onClose={() => setSheet(false)}
         onReset={() => setDraft(DEFAULT)}
         canReset={activeCount(draft) > 0}
@@ -178,13 +179,13 @@ export default function Sets() {
           setLimit(PAGE);
         }}
       >
-        <SectionLabel>Sort by</SectionLabel>
+        <SectionLabel>{t("Sort by")}</SectionLabel>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {SORTS.filter((s) => s.value !== "collected" || lang === "en").map((s) => (
-            <Chip key={s.value} label={s.label} active={draft.sort === s.value} onPress={() => setDraft({ ...draft, sort: s.value })} />
+            <Chip key={s.value} label={t(s.label)} active={draft.sort === s.value} onPress={() => setDraft({ ...draft, sort: s.value })} />
           ))}
         </View>
-        <SectionLabel>Series</SectionLabel>
+        <SectionLabel>{t("Series")}</SectionLabel>
         {!series ? (
           <Loading />
         ) : (
@@ -201,12 +202,12 @@ export default function Sets() {
             ))}
           </View>
         )}
-        <SectionLabel>Show</SectionLabel>
+        <SectionLabel>{t("Show")}</SectionLabel>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          <Chip label="All sets" active={!draft.hideSpecial} onPress={() => setDraft({ ...draft, hideSpecial: false })} />
-          <Chip label="Main sets only" active={draft.hideSpecial} onPress={() => setDraft({ ...draft, hideSpecial: true })} />
+          <Chip label={t("All sets")} active={!draft.hideSpecial} onPress={() => setDraft({ ...draft, hideSpecial: false })} />
+          <Chip label={t("Main sets only")} active={draft.hideSpecial} onPress={() => setDraft({ ...draft, hideSpecial: true })} />
         </View>
-        <Text style={[styles.muted, { fontSize: 12 }]}>Main sets hide promos, starter decks, trainer kits and energies.</Text>
+        <Text style={[styles.muted, { fontSize: 12 }]}>{t("Main sets hide promos, starter decks, trainer kits and energies.")}</Text>
       </Sheet>
     </View>
   );

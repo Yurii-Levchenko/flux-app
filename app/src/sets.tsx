@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 
 import { setLogo, type Lang, type SetBrief } from "./catalog";
+import { t, tn } from "./i18n";
 import { colors, fonts, styles } from "./ui";
 
 export function SetTile({ set, owned, lang }: { set: SetBrief; owned: number; lang: Lang }) {
@@ -31,11 +32,11 @@ export function SetTile({ set, owned, lang }: { set: SetBrief; owned: number; la
             <View style={{ width: `${pct * 100}%`, height: "100%", backgroundColor: pct >= 1 ? colors.up : colors.gold }} />
           </View>
           <Text style={[styles.muted, { textAlign: "center", fontSize: 12 }]}>
-            {owned}/{total} collected
+            {t("{owned}/{total} collected", { owned, total })}
           </Text>
         </View>
       ) : (
-        <Text style={[styles.muted, { fontSize: 12 }]}>{total} cards</Text>
+        <Text style={[styles.muted, { fontSize: 12 }]}>{tn(total, "{n} card", "{n} cards")}</Text>
       )}
     </Pressable>
   );

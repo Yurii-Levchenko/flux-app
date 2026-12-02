@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { t } from "./i18n";
 import { colors, fonts, isDark } from "./ui";
 
 type Listener = (text: string) => void;
@@ -13,9 +14,9 @@ export function toast(text: string): void {
   listener?.(text);
 }
 
-/** Для функцій, яких ще немає: чесно кажемо, що вони в роботі. */
+/** Для функцій, яких ще немає: чесно кажемо, що вони в роботі. `what` — уже перекладена назва: comingSoon(t("Price alerts")). */
 export function comingSoon(what: string): void {
-  toast(`${what} is coming soon — we're building it.`);
+  toast(t("{what} is coming soon — we're building it.", { what }));
 }
 
 export function ToastHost() {

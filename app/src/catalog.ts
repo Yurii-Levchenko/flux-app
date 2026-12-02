@@ -1,5 +1,20 @@
 // Каталог карток і сетів напряму з TCGdex (безкоштовний, без ключа, CORS дозволено). Ціни — через наш бекенд.
+import { lang as uiLang, t } from "./i18n";
+
 export type Lang = "en" | "ja";
+
+/**
+ * Підпис мови карток для вкладок («English» / «Japanese»). Ключ «English» у спільному словнику — назва мови
+ * в перемикачі (лишається «English»), а тут потрібні «Англійські», тому для української — окремий ключ.
+ */
+export const cardLangLabel = (l: Lang): string => (l === "ja" ? t("Japanese") : uiLang === "uk" ? t("English cards") : "English");
+
+/**
+ * Короткі слова, які інші розділи перекладають інакше («Name» → «Ім'я» людини, «Saved» → «Збережено»).
+ * Англійською показуємо як є, українською — окремий ключ зі словника карток.
+ */
+export const sortByNameLabel = (): string => (uiLang === "uk" ? t("Name (card sort)") : "Name");
+export const savedTabLabel = (): string => (uiLang === "uk" ? t("Saved (collection tab)") : "Saved");
 
 export type SetBrief = {
   id: string;

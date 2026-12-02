@@ -4,7 +4,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Platform, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { COVERS, capacityState, category, groupByDay, timeLabel, tzAbbr, whenShort } from "./events";
+import { COVERS, capacityState, category, cityName, groupByDay, timeLabel, tzAbbr, whenShort } from "./events";
+import { t, tk } from "./i18n";
 import { Avatar, AvatarStack, friendsLabel } from "./people";
 import type { AttendeeStatus, Cover, EventCategory, EventSummary } from "./types";
 import { colors, fonts, isDark, styles } from "./ui";
@@ -38,10 +39,10 @@ export function EventCover({ cover, cat, size, style, big }: { cover: Cover; cat
 }
 
 const STATUS: Partial<Record<AttendeeStatus | "host", { label: string; color: string }>> = {
-  host: { label: "Hosting", color: "#1B4284" },
-  going: { label: "Going", color: "#2F9E6E" },
-  interested: { label: "Interested", color: "#C9952B" },
-  invited: { label: "Invited", color: "#6B4FD0" },
+  host: { label: tk("Hosting"), color: "#1B4284" },
+  going: { label: tk("Going"), color: "#2F9E6E" },
+  interested: { label: tk("Interested"), color: "#C9952B" },
+  invited: { label: tk("Invited"), color: "#6B4FD0" },
 };
 
 function statusOf(e: EventSummary) {
@@ -62,13 +63,16 @@ function Thumb({ event, size }: { event: EventSummary; size: number }) {
             alignSelf: "center",
             backgroundColor: s.color,
             borderRadius: 9,
-            paddingHorizontal: 8,
+            paddingHorizontal: 6,
             paddingVertical: 2,
+            maxWidth: size - 4,
             borderWidth: 1.5,
             borderColor: "rgba(255,255,255,0.85)",
           }}
         >
-          <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 11 }}>{s.label}</Text>
+          <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 10 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+            {t(s.label)}
+          </Text>
         </View>
       )}
     </View>
@@ -114,7 +118,7 @@ export function EventRow({ event, onPress, variant = "day", last }: { event: Eve
           </Text>
           {cap && (
             <View style={{ backgroundColor: cap === "full" ? colors.dangerSoft : colors.creamSoft, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 }}>
-              <Text style={{ color: cap === "full" ? colors.down : colors.goldDark, fontFamily: fonts.bold, fontSize: 11 }}>{cap === "full" ? "Full" : "Near capacity"}</Text>
+              <Text style={{ color: cap === "full" ? colors.down : colors.goldDark, fontFamily: fonts.bold, fontSize: 11 }}>{cap === "full" ? t("Full") : t("Near capacity")}</Text>
             </View>
           )}
         </View>
@@ -122,7 +126,7 @@ export function EventRow({ event, onPress, variant = "day", last }: { event: Eve
           {event.title}
         </Text>
         <Meta icon="time-outline" text={when} />
-        <Meta icon="location-outline" text={event.venue ? `${event.venue}, ${event.city}` : event.city} />
+        <Meta icon="location-outline" text={event.venue ? `${event.venue}, ${cityName(event.city)}` : cityName(event.city)} />
         {friends && <AvatarStack people={event.friends_going} size={18} label={friends} />}
       </View>
     </Pressable>
@@ -147,7 +151,7 @@ export function EventTimeline({ events }: { events: EventSummary[] }) {
       {groupByDay(events).map((g) => (
         <View key={g.key}>
           <Text style={[styles.h3, { fontSize: 17 }]}>
-            {g.label.startsWith("To") ? g.label : (g.label.split(", ")[1] ?? g.label)}
+            {g.title}
             <Text style={{ color: colors.faint, fontFamily: fonts.semibold }}> / {g.weekday}</Text>
           </Text>
           <EventList events={g.items} />

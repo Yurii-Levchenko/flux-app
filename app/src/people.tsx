@@ -4,6 +4,8 @@ import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 
+import { cityName } from "./events";
+import { t, tn } from "./i18n";
 import type { Profile } from "./types";
 import { colors, fonts, styles } from "./ui";
 
@@ -83,7 +85,7 @@ export function PersonRow({ person, right, onPress, last }: { person: Profile; r
         </Text>
         <Text style={[styles.muted, { fontSize: 13 }]} numberOfLines={1}>
           @{person.handle}
-          {person.city ? ` · ${person.city}` : ""}
+          {person.city ? ` · ${cityName(person.city)}` : ""}
         </Text>
       </View>
       {right ?? <Ionicons name="chevron-forward" size={16} color={colors.faint} />}
@@ -92,9 +94,10 @@ export function PersonRow({ person, right, onPress, last }: { person: Profile; r
 }
 
 /** «Anna and 3 friends are going». */
-export function friendsLabel(friends: Profile[], verb = "going"): string | undefined {
+export function friendsLabel(friends: Profile[]): string | undefined {
   if (!friends.length) return undefined;
   const first = friends[0].display_name.split(" ")[0];
-  if (friends.length === 1) return `${first} is ${verb}`;
-  return `${first} and ${friends.length - 1} ${friends.length === 2 ? "friend" : "friends"} are ${verb}`;
+  if (friends.length === 1) return t("{name} is going", { name: first });
+  const others = friends.length - 1;
+  return tn(others, "{name} and {n} friend are going", "{name} and {n} friends are going", { name: first });
 }

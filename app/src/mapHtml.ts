@@ -2,6 +2,7 @@
 import { useMemo } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 
+import { t } from "./i18n";
 import { isDark } from "./ui";
 
 // На телефоні вантажиться у WebView, у вебверсії — в iframe. Події (тап по мітці, вибір точки) йдуть через postMessage.
@@ -25,7 +26,17 @@ export function mapHtml(o: MapOptions): string {
   const tiles = o.dark ? "Dark" : "Light";
   const bg = o.dark ? "#0C1424" : "#F3EEE2";
   const pins = o.pins.map((p) => ({ ...p, title: esc(p.title), subtitle: p.subtitle ? esc(p.subtitle) : "" }));
-  const data = JSON.stringify({ pins, center: o.center ?? null, zoom: o.zoom ?? 12, pickMode: o.pick !== undefined, pick: o.pick ?? null, interactive: o.interactive !== false });
+  const data = JSON.stringify({
+    pins,
+    center: o.center ?? null,
+    zoom: o.zoom ?? 12,
+    pickMode: o.pick !== undefined,
+    pick: o.pick ?? null,
+    interactive: o.interactive !== false,
+    // Підказки кнопок масштабу (Leaflet показує їх англійською, якщо не передати свої).
+    zoomInTitle: t("Zoom in"),
+    zoomOutTitle: t("Zoom out"),
+  });
   return `<!doctype html><html><head>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -43,7 +54,7 @@ var map=L.map("map",{zoomControl:false,attributionControl:true,dragging:D.intera
 var ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${tiles}_Gray_";
 L.tileLayer(ESRI+"Base/MapServer/tile/{z}/{y}/{x}",{maxZoom:16,attribution:"Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors"}).addTo(map);
 L.tileLayer(ESRI+"Reference/MapServer/tile/{z}/{y}/{x}",{maxZoom:16}).addTo(map);
-if(D.interactive)L.control.zoom({position:"bottomright"}).addTo(map);
+if(D.interactive)L.control.zoom({position:"bottomright",zoomInTitle:D.zoomInTitle,zoomOutTitle:D.zoomOutTitle}).addTo(map);
 var markers={},selected=null;
 function icon(p,sel){return L.divIcon({className:"",html:'<div class="pin'+(sel?' sel':'')+'" style="background:'+p.color+'"></div>',iconSize:sel?[38,38]:[30,30],iconAnchor:sel?[19,38]:[15,30]});}
 D.pins.forEach(function(p){

@@ -2,6 +2,7 @@
 import { createElement, useEffect, useRef } from "react";
 import { View } from "react-native";
 
+import { t } from "./i18n";
 import { handleMapMessage, useMapHtml, type EventsMapProps } from "./mapHtml";
 import { colors } from "./ui";
 
@@ -28,7 +29,7 @@ export function EventsMap(p: EventsMapProps) {
       {createElement("iframe", {
         ref: frame,
         srcDoc: html,
-        title: "Events map",
+        title: t("Events map"),
         style: { border: 0, width: "100%", height: "100%", display: "block" },
       })}
     </View>

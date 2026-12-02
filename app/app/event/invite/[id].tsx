@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 
 import { ApiError, getEvent, getFriends, inviteToEvent } from "../../../src/api";
+import { t, tn } from "../../../src/i18n";
 import { PersonRow } from "../../../src/people";
 import { toast } from "../../../src/toast";
 import type { EventDetail, Profile } from "../../../src/types";
@@ -25,7 +26,7 @@ export default function Invite() {
         setEvent(e);
         setFriends(f.friends);
       },
-      (e) => setError(e instanceof ApiError ? e.message : "Couldn't load your friends."),
+      (e) => setError(e instanceof ApiError ? e.message : t("Couldn't load your friends.")),
     );
   }, [id]);
 
@@ -46,10 +47,10 @@ export default function Invite() {
     setSending(true);
     try {
       const res = await inviteToEvent(id, [...picked]);
-      toast(res.invited ? `Invited ${res.invited} ${res.invited === 1 ? "friend" : "friends"}` : "They're already on the list");
+      toast(res.invited ? tn(res.invited, "Invited {n} friend", "Invited {n} friends") : t("They're already on the list"));
       router.back();
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't send invites.");
+      toast(e instanceof ApiError ? e.message : t("Couldn't send invites."));
       setSending(false);
     }
   }
@@ -60,19 +61,19 @@ export default function Invite() {
         <ErrorBox message={error} />
       </View>
     );
-  if (!friends || !event) return <Loading label="Loading friends…" />;
+  if (!friends || !event) return <Loading label={t("Loading friends…")} />;
 
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 120 }]} keyboardShouldPersistTaps="handled">
-        <Text style={styles.muted}>Invite friends to «{event.title}». They'll see it under Events → Invited.</Text>
+        <Text style={styles.muted}>{t("Invite friends to «{title}». They'll see it under Events → Invited.", { title: event.title })}</Text>
         {friends.length === 0 ? (
-          <EmptyState art="search" title="No friends yet" text="Add collectors you trade with, then invite them to your events.">
-            <Button title="Find friends" icon="person-add-outline" onPress={() => router.push("/friends")} />
+          <EmptyState art="search" title={t("No friends yet")} text={t("Add collectors you trade with, then invite them to your events.")}>
+            <Button title={t("Find friends")} icon="person-add-outline" onPress={() => router.push("/friends")} />
           </EmptyState>
         ) : (
           <>
-            <SearchField value={query} onChangeText={setQuery} placeholder="Search friends" />
+            <SearchField value={query} onChangeText={setQuery} placeholder={t("Search friends")} />
             <ListGroup>
               {shown.map((f, i) => {
                 const going = already.has(f.handle);
@@ -85,7 +86,7 @@ export default function Invite() {
                     onPress={going ? () => undefined : () => toggle(f.handle)}
                     right={
                       going ? (
-                        <Text style={[styles.muted, { fontSize: 13 }]}>Going</Text>
+                        <Text style={[styles.muted, { fontSize: 13 }]}>{t("Already going")}</Text>
                       ) : (
                         <Ionicons name={on ? "checkmark-circle" : "ellipse-outline"} size={24} color={on ? colors.up : colors.faint} />
                       )
@@ -100,7 +101,7 @@ export default function Invite() {
       {friends.length > 0 && (
         <View style={{ position: "absolute", left: 16, right: 16, bottom: 30 }}>
           <Button
-            title={picked.size ? `Send ${picked.size} ${picked.size === 1 ? "invite" : "invites"}` : "Pick friends to invite"}
+            title={picked.size ? tn(picked.size, "Send {n} invite", "Send {n} invites") : t("Pick friends to invite")}
             icon="paper-plane-outline"
             disabled={!picked.size}
             loading={sending}

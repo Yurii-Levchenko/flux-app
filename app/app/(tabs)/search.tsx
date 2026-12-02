@@ -8,8 +8,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { getPrice } from "../../src/api";
 import { CardGrid, type Layout, type TileCard } from "../../src/cards";
-import { RARITIES, cardImage, listSets, searchCards, setIdOf, type CardBrief, type Lang, type SetBrief, type SortField } from "../../src/catalog";
+import { RARITIES, cardImage, cardLangLabel, listSets, sortByNameLabel, searchCards, setIdOf, type CardBrief, type Lang, type SetBrief, type SortField } from "../../src/catalog";
 import { ownedIds, useCollection } from "../../src/collection";
+import { t, tk } from "../../src/i18n";
 import { portfolioTile } from "../../src/portfolioTiles";
 import { SetTile } from "../../src/sets";
 import { comingSoon } from "../../src/toast";
@@ -24,12 +25,13 @@ const POPULAR = ["swsh7-215", "sv08.5-161", "base1-4", "sv03.5-199", "neo2-10", 
 type Filters = { sort: SortField; layout: Layout; rarity: string | null };
 const DEFAULT_FILTERS: Filters = { sort: "relevance", layout: "3", rarity: null };
 
+// Підписи мов карток (en / ja) беремо з cardLangLabel(); решту перекладаємо через t() там, де показуємо.
 const TABS: [Tab, string][] = [
-  ["top", "Top"],
+  ["top", tk("Top")],
   ["en", "English"],
   ["ja", "Japanese"],
-  ["sets", "Sets"],
-  ["sealed", "Sealed"],
+  ["sets", tk("Sets")],
+  ["sealed", tk("Sealed")],
 ];
 
 export default function Search() {
@@ -49,7 +51,7 @@ export default function Search() {
 
   const lang: Lang = tab === "ja" ? "ja" : "en";
   const cardTab = tab === "en" || tab === "ja" || (tab === "top" && debounced.length > 0);
-  const placeholder = tab === "sets" ? "Try Evolving Skies" : tab === "ja" ? "Try ピカチュウ" : "Try Charizard";
+  const placeholder = t("Try {example}", { example: tab === "sets" ? "Evolving Skies" : tab === "ja" ? "ピカチュウ" : "Charizard" });
 
   let body;
   if (mine && !debounced && tab !== "sets" && tab !== "sealed") body = <MineList />;
@@ -58,16 +60,16 @@ export default function Search() {
   else if (tab === "sets") body = <SetResults query={debounced} />;
   else
     body = (
-      <EmptyState art="sealed" title="Sealed search is on its way" text="Booster boxes, ETBs and blisters with live prices.">
-        <Button title="Notify me" icon="notifications-outline" variant="secondary" onPress={() => comingSoon("Sealed products")} />
+      <EmptyState art="sealed" title={t("Sealed search is on its way")} text={t("Booster boxes, ETBs and blisters with live prices.")}>
+        <Button title={t("Notify me")} icon="notifications-outline" variant="secondary" onPress={() => comingSoon(t("Sealed products"))} />
       </EmptyState>
     );
 
   return (
     <View style={styles.screen}>
       <LargeHeader
-        title="Search"
-        left={<IconButton icon="chevron-back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.navigate("/"))} />}
+        title={t("Search")}
+        left={<IconButton icon="chevron-back" label={t("Back")} onPress={() => (router.canGoBack() ? router.back() : router.navigate("/"))} />}
         right={
           <>
             <Pressable
@@ -81,11 +83,11 @@ export default function Search() {
               ]}
             >
               <Ionicons name={mine ? "checkmark-circle" : "ellipse-outline"} size={16} color={mine ? colors.gold : colors.muted} />
-              <Text style={[styles.chipText, mine && { color: "#FFFFFF" }]}>Mine</Text>
+              <Text style={[styles.chipText, mine && { color: "#FFFFFF" }]}>{t("Mine")}</Text>
             </Pressable>
             <IconButton
               icon="options-outline"
-              label="Filters and sort"
+              label={t("Filters and sort")}
               onPress={() => setShowFilters(true)}
               badge={filters.rarity !== null || filters.sort !== "relevance"}
             />
@@ -98,14 +100,14 @@ export default function Search() {
           onChangeText={setQuery}
           placeholder={placeholder}
           right={
-            <Pressable onPress={() => router.push("/scan")} hitSlop={8} accessibilityLabel="Scan a card">
+            <Pressable onPress={() => router.push("/scan")} hitSlop={8} accessibilityLabel={t("Scan a card")}>
               <Ionicons name="scan" size={20} color={colors.navy} />
             </Pressable>
           }
         />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
           {TABS.map(([v, label]) => (
-            <Chip key={v} label={label} active={tab === v} onPress={() => setTab(v)} />
+            <Chip key={v} label={v === "en" || v === "ja" ? cardLangLabel(v) : t(label)} active={tab === v} onPress={() => setTab(v)} />
           ))}
         </ScrollView>
         {body}
@@ -120,8 +122,8 @@ function MineList() {
   const items = data?.items ?? [];
   if (!items.length) {
     return (
-      <EmptyState art="search" title="No cards of yours yet" text="Turn off Mine to see every card.">
-        <Button title="Scan it" icon="scan" variant="gold" onPress={() => router.push("/scan")} />
+      <EmptyState art="search" title={t("No cards of yours yet")} text={t("Turn off Mine to see every card.")}>
+        <Button title={t("Scan it")} icon="scan" variant="gold" onPress={() => router.push("/scan")} />
       </EmptyState>
     );
   }
@@ -141,11 +143,11 @@ function Popular({ owned }: { owned: Set<string> }) {
   return (
     <View style={styles.card}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-        <Text style={styles.h2}>Popular picks</Text>
-        <Text style={[styles.muted, { fontSize: 11, letterSpacing: 1 }]}>TCGPLAYER · MARKET</Text>
+        <Text style={styles.h2}>{t("Popular picks")}</Text>
+        <Text style={[styles.muted, { fontSize: 11, letterSpacing: 1 }]}>{t("TCGPLAYER · MARKET")}</Text>
       </View>
       {ready.length === 0 ? (
-        <Loading label="Fetching live prices…" />
+        <Loading label={t("Fetching live prices…")} />
       ) : (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, rowGap: 14, marginTop: 6 }}>
           {ready.map((id, i) => {
@@ -232,7 +234,7 @@ function CardResults({ query, lang, filters, owned, mine }: { query: string; lan
         setCards(c);
         setMore(c.length >= PER_PAGE * 0.6);
       },
-      () => setError("Search is unavailable right now. Try again in a moment."),
+      () => setError(t("Search is unavailable right now. Try again in a moment.")),
     );
   }, [query, lang, filters, hasInput]);
 
@@ -252,15 +254,15 @@ function CardResults({ query, lang, filters, owned, mine }: { query: string; lan
   }
 
   if (error) return <ErrorBox message={error} />;
-  if (!cards) return <Loading label="Searching…" />;
+  if (!cards) return <Loading label={t("Searching…")} />;
   if (!hasInput) {
-    return <EmptyState art="search" title={lang === "ja" ? "Search Japanese cards" : "Search any card"} text="Type a Pokémon or card name." />;
+    return <EmptyState art="search" title={lang === "ja" ? t("Search Japanese cards") : t("Search any card")} text={t("Type a Pokémon or card name.")} />;
   }
   const shown = mine ? cards.filter((c) => owned.has(c.id)) : cards;
   if (!shown.length) {
     return (
-      <EmptyState art="search" title={mine ? "No cards of yours match" : "Nothing matches"} text="Check the spelling or try a shorter name.">
-        <Button title="Scan it instead" icon="scan" variant="secondary" onPress={() => router.push("/scan")} />
+      <EmptyState art="search" title={mine ? t("No cards of yours match") : t("Nothing matches")} text={t("Check the spelling or try a shorter name.")}>
+        <Button title={t("Scan it instead")} icon="scan" variant="secondary" onPress={() => router.push("/scan")} />
       </EmptyState>
     );
   }
@@ -276,7 +278,7 @@ function CardResults({ query, lang, filters, owned, mine }: { query: string; lan
   return (
     <>
       <CardGrid cards={tiles} layout={filters.layout} />
-      {more && !mine && <Button title="Load more" variant="secondary" onPress={loadMore} />}
+      {more && !mine && <Button title={t("Load more")} variant="secondary" onPress={loadMore} />}
     </>
   );
 }
@@ -292,7 +294,7 @@ function SetResults({ query }: { query: string }) {
   const list = sets.filter((s) => !q || s.name.toLowerCase().includes(q)).slice(0, 30);
   const counts = new Map<string, number>();
   new Set(data?.items.map((i) => i.card_id)).forEach((id) => counts.set(setIdOf(id), (counts.get(setIdOf(id)) ?? 0) + 1));
-  if (!list.length) return <EmptyState art="search" title="No sets match" />;
+  if (!list.length) return <EmptyState art="search" title={t("No sets match")} />;
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, justifyContent: "space-between" }}>
       {list.map((s) => (
@@ -339,40 +341,40 @@ function FiltersSheet({
             <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border }} />
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16 }}>
-            <Button title="Cancel" variant="secondary" small onPress={onClose} />
-            <Text style={styles.h3}>Filters & Sort</Text>
+            <Button title={t("Cancel")} variant="secondary" small onPress={onClose} />
+            <Text style={styles.h3}>{t("Filters & Sort")}</Text>
             <Text
               onPress={() => changed && setDraft(DEFAULT_FILTERS)}
               style={{ fontFamily: fonts.extrabold, color: changed ? colors.goldDark : colors.faint, fontSize: 15, width: 70, textAlign: "right" }}
             >
-              Reset
+              {t("Reset")}
             </Text>
           </View>
           <ScrollView contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingBottom: 12 }}>
             <View style={[styles.card, { gap: 10 }]}>
-              <Text style={styles.muted}>Sort by</Text>
+              <Text style={styles.muted}>{t("Sort by")}</Text>
               <Segmented<SortField>
                 value={draft.sort}
                 onChange={(sort) => setDraft({ ...draft, sort })}
                 options={[
-                  { value: "relevance", label: "Relevance" },
-                  { value: "name", label: "Name" },
-                  { value: "localId", label: "Number" },
+                  { value: "relevance", label: t("Relevance") },
+                  { value: "name", label: sortByNameLabel() },
+                  { value: "localId", label: t("Number") },
                 ]}
               />
-              <Text style={styles.muted}>Layout</Text>
+              <Text style={styles.muted}>{t("Layout")}</Text>
               <Segmented<Layout>
                 value={draft.layout}
                 onChange={(layout) => setDraft({ ...draft, layout })}
                 options={[
-                  { value: "2", label: "2 per row" },
-                  { value: "3", label: "3 per row" },
-                  { value: "list", label: "List" },
+                  { value: "2", label: t("2 per row") },
+                  { value: "3", label: t("3 per row") },
+                  { value: "list", label: t("List") },
                 ]}
               />
             </View>
             <View style={[styles.card, { gap: 10 }]}>
-              <Text style={styles.muted}>Rarity</Text>
+              <Text style={styles.muted}>{t("Rarity")}</Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 {RARITIES.map((r) => (
                   <Chip key={r} label={r} active={draft.rarity === r} onPress={() => setDraft({ ...draft, rarity: draft.rarity === r ? null : r })} />
@@ -382,7 +384,7 @@ function FiltersSheet({
           </ScrollView>
           <View style={{ paddingHorizontal: 16 }}>
             <Button
-              title="Show results"
+              title={t("Show results")}
               onPress={() => {
                 onApply(draft);
                 onClose();

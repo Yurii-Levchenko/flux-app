@@ -6,23 +6,24 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput,
 
 import { CoverGlow, EventCover } from "./EventCard";
 import { EventsMap } from "./EventsMap";
-import { CATEGORIES, CITY_PRESETS, COVERS, VISIBILITY, category, tzAbbr, utcToWall, wallToUtc } from "./events";
+import { CATEGORIES, CITY_PRESETS, COVERS, VISIBILITY, category, cityName, feeLabel, tzAbbr, utcToWall, wallToUtc } from "./events";
+import { locale, t, tk } from "./i18n";
 import type { Cover, EventCategory, EventDetail, EventInput, Visibility } from "./types";
 import { Button, Chip, ErrorBox, Segmented, colors, fonts, styles, type IconName } from "./ui";
 
 const DAYS_AHEAD = 120;
 const TIMES = Array.from({ length: 34 }, (_, i) => 7 * 60 + i * 30); // 07:00 … 23:30
 const DURATIONS: { value: number | null; label: string }[] = [
-  { value: 60, label: "1 h" },
-  { value: 120, label: "2 h" },
-  { value: 180, label: "3 h" },
-  { value: 240, label: "4 h" },
-  { value: 480, label: "All day" },
-  { value: null, label: "No end time" },
+  { value: 60, label: tk("1 h") },
+  { value: 120, label: tk("2 h") },
+  { value: 180, label: tk("3 h") },
+  { value: 240, label: tk("4 h") },
+  { value: 480, label: tk("All day") },
+  { value: null, label: tk("No end time") },
 ];
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-const hhmm = (m: number) => new Date(2000, 0, 1, Math.floor(m / 60), m % 60).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+const hhmm = (m: number) => new Date(2000, 0, 1, Math.floor(m / 60), m % 60).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 
 type Open = "date" | "time" | "end" | "location" | "description" | "category" | "price" | "visibility" | "capacity";
 
@@ -161,20 +162,20 @@ export function EventForm({
   async function submit() {
     setError(null);
     const start = wallToUtc(day.getFullYear(), day.getMonth(), day.getDate(), time, city);
-    if (title.trim().length < 3) return setError("Give the event a name (at least 3 characters).");
+    if (title.trim().length < 3) return setError(t("Give the event a name (at least 3 characters)."));
     if (city.trim().length < 2) {
       setOpen("location");
-      return setError("Pick a city.");
+      return setError(t("Pick a city."));
     }
     if (!point) {
       setOpen("location");
-      return setError("Tap the map to drop a pin where the event happens.");
+      return setError(t("Tap the map to drop a pin where the event happens."));
     }
-    if (!initial && start.getTime() < Date.now()) return setError("The start time is in the past.");
+    if (!initial && start.getTime() < Date.now()) return setError(t("The start time is in the past."));
     const cap = capacity.trim() ? Number(capacity) : null;
-    if (cap !== null && (!Number.isInteger(cap) || cap < 1)) return setError("Capacity must be a whole number, 1 or more.");
+    if (cap !== null && (!Number.isInteger(cap) || cap < 1)) return setError(t("Capacity must be a whole number, 1 or more."));
     const money = fee.trim() ? Number(fee.replace(",", ".")) : null;
-    if (money !== null && (!Number.isFinite(money) || money < 0)) return setError("Entry fee must be a number.");
+    if (money !== null && (!Number.isFinite(money) || money < 0)) return setError(t("Entry fee must be a number."));
     setSaving(true);
     try {
       await onSubmit({
@@ -194,7 +195,7 @@ export function EventForm({
         cover,
       });
     } catch (e) {
-      setError((e as Error).message || "Couldn't save the event.");
+      setError((e as Error).message || t("Couldn't save the event."));
     } finally {
       setSaving(false);
     }
@@ -203,8 +204,11 @@ export function EventForm({
   const startIso = wallToUtc(day.getFullYear(), day.getMonth(), day.getDate(), time, city).toISOString();
   const tz = tzAbbr(startIso, city);
   const endMin = duration !== null ? time + duration : null;
-  const endLabel = endMin === null ? "No end time" : `${hhmm(endMin % 1440)}${endMin >= 1440 ? " +1 day" : ""}`;
-  const durLabel = duration === null ? "" : (DURATIONS.find((d) => d.value === duration)?.label ?? `${Math.round(duration / 60)} h`);
+  const endLabel = endMin === null ? t("No end time") : endMin >= 1440 ? t("{time} +1 day", { time: hhmm(endMin % 1440) }) : hhmm(endMin);
+  const durPreset = DURATIONS.find((d) => d.value === duration);
+  const durLabel = duration === null ? "" : durPreset ? t(durPreset.label) : t("{n} h", { n: Math.round(duration / 60) });
+  const feeNum = Number(fee.replace(",", "."));
+  const feeValue = !fee.trim() ? t("Free") : Number.isFinite(feeNum) ? feeLabel(feeNum) : fee;
   const vis = VISIBILITY.find((v) => v.value === visibility);
   const cat0 = category(cat);
   const toggle = (k: Open) => setOpen((o) => (o === k ? null : k));
@@ -219,7 +223,7 @@ export function EventForm({
               <EventCover cover={cover} cat={cat} big style={{ width: 220, height: 220, borderRadius: 24 }} />
               <Pressable
                 onPress={() => setCover(nextCover(cover))}
-                accessibilityLabel="Change cover"
+                accessibilityLabel={t("Change cover")}
                 style={{ position: "absolute", right: 10, bottom: 10, width: 38, height: 38, borderRadius: 19, backgroundColor: "rgba(255,255,255,0.92)", alignItems: "center", justifyContent: "center" }}
               >
                 <Ionicons name="image-outline" size={18} color="#122F5F" />
@@ -230,7 +234,7 @@ export function EventForm({
                 <Pressable
                   key={c}
                   onPress={() => setCover(c)}
-                  accessibilityLabel={`Cover ${c}`}
+                  accessibilityLabel={t("Cover {name}", { name: c })}
                   accessibilityState={{ selected: cover === c }}
                   style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: cover === c ? colors.text : "transparent", padding: 2 }}
                 >
@@ -245,7 +249,7 @@ export function EventForm({
           <TextInput
             value={title}
             onChangeText={setTitle}
-            placeholder="Event Name"
+            placeholder={t("Event Name")}
             placeholderTextColor={colors.faint}
             maxLength={120}
             multiline={Platform.OS !== "web"}
@@ -262,12 +266,12 @@ export function EventForm({
               </View>
               <View style={{ flex: 1, gap: 10 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <Text style={[styles.body, { flex: 1, fontFamily: fonts.semibold }]}>Start</Text>
-                  <Pill label={day.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} active={open === "date"} onPress={() => toggle("date")} />
+                  <Text style={[styles.body, { flex: 1, fontFamily: fonts.semibold }]}>{t("Start")}</Text>
+                  <Pill label={day.toLocaleDateString(locale(), { weekday: "short", month: "short", day: "numeric" })} active={open === "date"} onPress={() => toggle("date")} />
                   <Pill label={hhmm(time)} active={open === "time"} onPress={() => toggle("time")} />
                 </View>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <Text style={[styles.body, { flex: 1, fontFamily: fonts.semibold }]}>End</Text>
+                  <Text style={[styles.body, { flex: 1, fontFamily: fonts.semibold }]}>{t("End")}</Text>
                   {durLabel ? <Text style={[styles.muted, { fontSize: 13 }]}>{durLabel}</Text> : null}
                   <Pill label={endLabel} active={open === "end"} onPress={() => toggle("end")} />
                 </View>
@@ -286,9 +290,9 @@ export function EventForm({
                       onLayout={active ? (e) => dayRow.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 24), animated: false }) : undefined}
                       style={[styles.chip, { alignItems: "center", minWidth: 58, paddingVertical: 8 }, active && { backgroundColor: colors.hero, borderColor: colors.hero }]}
                     >
-                      <Text style={{ color: fg, fontFamily: fonts.bold, fontSize: 12 }}>{d.toLocaleDateString("en-US", { weekday: "short" })}</Text>
+                      <Text style={{ color: fg, fontFamily: fonts.bold, fontSize: 12 }}>{d.toLocaleDateString(locale(), { weekday: "short" })}</Text>
                       <Text style={{ color: fg, fontFamily: fonts.extrabold, fontSize: 18 }}>{d.getDate()}</Text>
-                      <Text style={{ color: active ? "#FFFFFF" : colors.muted, fontFamily: fonts.semibold, fontSize: 11 }}>{d.toLocaleDateString("en-US", { month: "short" })}</Text>
+                      <Text style={{ color: active ? "#FFFFFF" : colors.muted, fontFamily: fonts.semibold, fontSize: 11 }}>{d.toLocaleDateString(locale(), { month: "short" })}</Text>
                     </Pressable>
                   );
                 })}
@@ -306,31 +310,39 @@ export function EventForm({
             {open === "end" && (
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 14, paddingBottom: 14 }}>
                 {DURATIONS.map((d) => (
-                  <Chip key={d.label} label={d.label} active={duration === d.value} onPress={() => setDuration(d.value)} />
+                  <Chip key={d.label} label={t(d.label)} active={duration === d.value} onPress={() => setDuration(d.value)} />
                 ))}
               </View>
             )}
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border }}>
               <Ionicons name="globe-outline" size={16} color={colors.muted} />
-              <Text style={[styles.muted, { fontSize: 13, flex: 1 }]}>{city && tz ? `${tz} · local time in ${city}` : "Times are local to the event's city"}</Text>
+              <Text style={[styles.muted, { fontSize: 13, flex: 1 }]}>{city && tz ? t("{tz} · local time in {city}", { tz, city: cityName(city) }) : t("Times are local to the event's city")}</Text>
             </View>
           </View>
 
           <View style={styles.listGroup}>
             <ExpandRow
               icon="location-outline"
-              label={venue.trim() || city || "Choose Location"}
-              sub={!city ? "City, pin on the map, venue" : !point ? "Tap the map to drop a pin" : venue.trim() ? [address.trim(), city].filter(Boolean).join(", ") : "Pin is set · add the venue name"}
+              label={venue.trim() || (city ? cityName(city) : t("Choose Location"))}
+              sub={
+                !city
+                  ? t("City, pin on the map, venue")
+                  : !point
+                    ? t("Tap the map to drop a pin")
+                    : venue.trim()
+                      ? [address.trim(), cityName(city)].filter(Boolean).join(", ")
+                      : t("Pin is set · add the venue name")
+              }
               placeholder={!city}
               open={open === "location"}
               onPress={() => toggle("location")}
             >
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 {cities.map((c) => (
-                  <Chip key={c.city} label={c.city} active={!customCity && city === c.city} onPress={() => pickCity(c)} />
+                  <Chip key={c.city} label={cityName(c.city)} active={!customCity && city === c.city} onPress={() => pickCity(c)} />
                 ))}
                 <Chip
-                  label="Other city…"
+                  label={t("Other city…")}
                   active={customCity}
                   onPress={() => {
                     setCustomCity(true);
@@ -338,15 +350,15 @@ export function EventForm({
                   }}
                 />
               </View>
-              {customCity && <Input value={city} onChangeText={setCity} placeholder="City name" maxLength={80} />}
+              {customCity && <Input value={city} onChangeText={setCity} placeholder={t("City name")} maxLength={80} />}
               <EventsMap pins={[]} pick={seed} center={seed ?? undefined} zoom={seed ? 13 : 4} onPick={(lat, lng) => setPoint({ lat, lng })} style={{ height: 220 }} />
-              <Text style={[styles.muted, { fontSize: 12 }]}>{point ? "Drag the pin or tap the map to move it." : "Pick a city, then tap the map to drop a pin."}</Text>
-              <Input value={venue} onChangeText={setVenue} placeholder="Venue: card shop, café, hall…" maxLength={120} />
-              <Input value={address} onChangeText={setAddress} placeholder="Street and number (optional)" maxLength={200} />
+              <Text style={[styles.muted, { fontSize: 12 }]}>{point ? t("Drag the pin or tap the map to move it.") : t("Pick a city, then tap the map to drop a pin.")}</Text>
+              <Input value={venue} onChangeText={setVenue} placeholder={t("Venue: card shop, café, hall…")} maxLength={120} />
+              <Input value={address} onChangeText={setAddress} placeholder={t("Street and number (optional)")} maxLength={200} />
             </ExpandRow>
             <ExpandRow
               icon="document-text-outline"
-              label={description.trim() ? description.trim().split("\n")[0] : "Add Description"}
+              label={description.trim() ? description.trim().split("\n")[0] : t("Add Description")}
               placeholder={!description.trim()}
               open={open === "description"}
               onPress={() => toggle("description")}
@@ -354,37 +366,37 @@ export function EventForm({
               <Input
                 value={description}
                 onChangeText={setDescription}
-                placeholder={`What should people bring? ${cat === "tournament" ? "Format, rules, prizes…" : "Binders, trade lists, snacks…"}`}
+                placeholder={t("What should people bring? {hint}", { hint: cat === "tournament" ? t("Format, rules, prizes…") : t("Binders, trade lists, snacks…") })}
                 multiline
                 maxLength={2000}
               />
             </ExpandRow>
-            <ExpandRow icon={cat0.icon} iconColor={cat0.color} label={cat0.label} sub="Event type" open={open === "category"} onPress={() => toggle("category")} last>
+            <ExpandRow icon={cat0.icon} iconColor={cat0.color} label={t(cat0.label)} sub={t("Event type")} open={open === "category"} onPress={() => toggle("category")} last>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                 {CATEGORIES.map((c) => (
-                  <Chip key={c.value} label={c.label} active={cat === c.value} onPress={() => setCat(c.value)} />
+                  <Chip key={c.value} label={t(c.label)} active={cat === c.value} onPress={() => setCat(c.value)} />
                 ))}
               </View>
             </ExpandRow>
           </View>
 
-          <Text style={[styles.muted, { fontFamily: fonts.semibold, marginBottom: -6 }]}>Ticketing</Text>
+          <Text style={[styles.muted, { fontFamily: fonts.semibold, marginBottom: -6 }]}>{t("Ticketing")}</Text>
           <View style={styles.listGroup}>
-            <ExpandRow icon="ticket-outline" label="Ticket Price" value={fee.trim() ? `$${fee}` : "Free"} open={open === "price"} onPress={() => toggle("price")} last>
-              <Input value={fee} onChangeText={(t) => setFee(t.replace(/[^\d.,]/g, ""))} placeholder="Free" keyboardType="decimal-pad" />
-              <Text style={[styles.muted, { fontSize: 12 }]}>Guests pay at the venue. Leave empty for a free event.</Text>
+            <ExpandRow icon="ticket-outline" label={t("Ticket Price")} value={feeValue} open={open === "price"} onPress={() => toggle("price")} last>
+              <Input value={fee} onChangeText={(v) => setFee(v.replace(/[^\d.,]/g, ""))} placeholder={t("Free")} keyboardType="decimal-pad" />
+              <Text style={[styles.muted, { fontSize: 12 }]}>{t("Guests pay at the venue. Leave empty for a free event.")}</Text>
             </ExpandRow>
           </View>
 
-          <Text style={[styles.muted, { fontFamily: fonts.semibold, marginBottom: -6 }]}>Options</Text>
+          <Text style={[styles.muted, { fontFamily: fonts.semibold, marginBottom: -6 }]}>{t("Options")}</Text>
           <View style={styles.listGroup}>
-            <ExpandRow icon={vis?.icon ?? "globe-outline"} label="Visibility" value={vis?.label} open={open === "visibility"} onPress={() => toggle("visibility")}>
-              <Segmented<Visibility> value={visibility} onChange={setVisibility} options={VISIBILITY.map((v) => ({ value: v.value, label: v.label, icon: v.icon }))} />
-              <Text style={[styles.muted, { fontSize: 12 }]}>{vis?.hint}</Text>
+            <ExpandRow icon={vis?.icon ?? "globe-outline"} label={t("Visibility")} value={vis ? t(vis.label) : undefined} open={open === "visibility"} onPress={() => toggle("visibility")}>
+              <Segmented<Visibility> value={visibility} onChange={setVisibility} options={VISIBILITY.map((v) => ({ value: v.value, label: t(v.label), icon: v.icon }))} />
+              <Text style={[styles.muted, { fontSize: 12 }]}>{vis ? t(vis.hint) : null}</Text>
             </ExpandRow>
-            <ExpandRow icon="people-outline" label="Capacity" value={capacity.trim() ? capacity : "Unlimited"} open={open === "capacity"} onPress={() => toggle("capacity")} last>
-              <Input value={capacity} onChangeText={(t) => setCapacity(t.replace(/\D/g, ""))} placeholder="No limit" keyboardType="number-pad" />
-              <Text style={[styles.muted, { fontSize: 12 }]}>When it fills up, registration closes.</Text>
+            <ExpandRow icon="people-outline" label={t("Capacity")} value={capacity.trim() ? capacity : t("Unlimited")} open={open === "capacity"} onPress={() => toggle("capacity")} last>
+              <Input value={capacity} onChangeText={(v) => setCapacity(v.replace(/\D/g, ""))} placeholder={t("No limit")} keyboardType="number-pad" />
+              <Text style={[styles.muted, { fontSize: 12 }]}>{t("When it fills up, registration closes.")}</Text>
             </ExpandRow>
           </View>
 

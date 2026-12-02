@@ -14,7 +14,10 @@ import {
   type TextStyle,
   type ViewStyle,
 } from "react-native";
+
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { locale, t } from "./i18n";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -106,13 +109,13 @@ export const fonts = {
 
 export function money(value: number | null | undefined, currency = "USD"): string {
   if (value === null || value === undefined) return "—";
-  return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
+  return new Intl.NumberFormat(locale(), { style: "currency", currency, currencyDisplay: "narrowSymbol", maximumFractionDigits: 2 }).format(value);
 }
 
 export function shortDate(iso: string | null | undefined): string {
   if (!iso) return "";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString(locale(), { month: "short", day: "numeric", year: "numeric" });
 }
 
 // ---------- Текст ----------
@@ -233,7 +236,7 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
         <Ionicons name="alert-circle" size={18} color={colors.danger} />
         <Text style={[styles.body, { color: colors.danger, flex: 1 }]}>{message}</Text>
       </View>
-      {onRetry && <Button title="Try again" variant="secondary" small onPress={onRetry} style={{ marginTop: 10 }} />}
+      {onRetry && <Button title={t("Try again")} variant="secondary" small onPress={onRetry} style={{ marginTop: 10 }} />}
     </View>
   );
 }
@@ -329,7 +332,7 @@ export function SearchField({
         autoFocus={autoFocus}
       />
       {value.length > 0 && (
-        <Pressable onPress={() => onChangeText("")} hitSlop={8} accessibilityLabel="Clear search">
+        <Pressable onPress={() => onChangeText("")} hitSlop={8} accessibilityLabel={t("Clear search")}>
           <Ionicons name="close-circle" size={18} color={colors.faint} />
         </Pressable>
       )}

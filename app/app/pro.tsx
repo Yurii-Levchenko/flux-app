@@ -7,16 +7,17 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Logo, SLOGAN } from "../src/brand";
+import { t, tk } from "../src/i18n";
 import { comingSoon, toast } from "../src/toast";
 import { Button, Pill, colors, fonts, styles, type IconName } from "../src/ui";
 
 type Plan = "year" | "month";
 
 const PERKS: { icon: IconName; title: string; text: string }[] = [
-  { icon: "scan", title: "Unlimited scans", text: "Scan your whole binder, no daily cap" },
-  { icon: "ribbon", title: "PSA 9 & 10 prices", text: "Know what a slab really sells for" },
-  { icon: "trending-up", title: "Price history & alerts", text: "We ping you on real moves, never fake timers" },
-  { icon: "book", title: "Unlimited binders", text: "Organize cards the way you do at home" },
+  { icon: "scan", title: tk("Unlimited scans"), text: tk("Scan your whole binder, no daily cap") },
+  { icon: "ribbon", title: tk("PSA 9 & 10 prices"), text: tk("Know what a slab really sells for") },
+  { icon: "trending-up", title: tk("Price history & alerts"), text: tk("We ping you on real moves, never fake timers") },
+  { icon: "book", title: tk("Unlimited binders"), text: tk("Organize cards the way you do at home") },
 ];
 
 export default function Pro() {
@@ -26,7 +27,7 @@ export default function Pro() {
   return (
     <View style={[styles.screen, { backgroundColor: "#122F5F" }]}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
-        <Pressable accessibilityLabel="Close" onPress={() => router.back()} style={{ alignSelf: "flex-end", padding: 6 }}>
+        <Pressable accessibilityLabel={t("Close")} onPress={() => router.back()} style={{ alignSelf: "flex-end", padding: 6 }}>
           <Ionicons name="close" size={26} color={colors.cream} />
         </Pressable>
 
@@ -35,7 +36,7 @@ export default function Pro() {
             <Logo size={30} />
           </View>
           <Pill label="PRO" tone="gold" />
-          <Text style={[styles.h1, { color: "#FFFFFF", textAlign: "center", fontSize: 32 }]}>{SLOGAN}</Text>
+          <Text style={[styles.h1, { color: "#FFFFFF", textAlign: "center", fontSize: 32 }]}>{t(SLOGAN)}</Text>
         </View>
 
         <View style={{ gap: 14, marginVertical: 10 }}>
@@ -45,8 +46,8 @@ export default function Pro() {
                 <Ionicons name={p.icon} size={20} color={colors.gold} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 16 }}>{p.title}</Text>
-                <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 13 }}>{p.text}</Text>
+                <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 16 }}>{t(p.title)}</Text>
+                <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 13 }}>{t(p.text)}</Text>
               </View>
             </View>
           ))}
@@ -55,32 +56,34 @@ export default function Pro() {
         <PlanOption
           active={plan === "year"}
           onPress={() => setPlan("year")}
-          title="Yearly"
-          price="$59.99 / year"
-          note="Just $5.00 / month · 7 days free"
-          badge="SAVE 37%"
+          title={t("Yearly")}
+          price={t("$59.99 / year")}
+          note={t("Just $5.00 / month · 7 days free")}
+          badge={t("SAVE 37%")}
         />
-        <PlanOption active={plan === "month"} onPress={() => setPlan("month")} title="Monthly" price="$7.99 / month" note="Cancel anytime" />
+        <PlanOption active={plan === "month"} onPress={() => setPlan("month")} title={t("Monthly")} price={t("$7.99 / month")} note={t("Cancel anytime")} />
 
         <Button
-          title={plan === "year" ? "Start 7-day free trial" : "Subscribe"}
+          title={plan === "year" ? t("Start 7-day free trial") : t("Subscribe")}
           variant="gold"
           icon="diamond"
-          onPress={() => toast("Demo: payments aren't live yet, so nothing is charged.")}
+          onPress={() => toast(t("Demo: payments aren't live yet, so nothing is charged."))}
           style={{ marginTop: 6 }}
         />
         <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 12, textAlign: "center" }}>
-          {plan === "year" ? "Free for 7 days, then $59.99 per year. " : ""}Cancel anytime in your App Store settings.
+          {plan === "year"
+            ? t("Free for 7 days, then $59.99 per year. Cancel anytime in your App Store settings.")
+            : t("Cancel anytime in your App Store settings.")}
         </Text>
         <View style={{ flexDirection: "row", justifyContent: "center", gap: 18 }}>
-          <Text style={link} onPress={() => comingSoon("Purchases")}>
-            Restore
+          <Text style={link} onPress={() => comingSoon(t("Purchases"))}>
+            {t("Restore")}
           </Text>
           <Text style={link} onPress={() => router.push("/terms")}>
-            Terms
+            {t("Terms")}
           </Text>
           <Text style={link} onPress={() => router.push("/privacy")}>
-            Privacy
+            {t("Privacy")}
           </Text>
         </View>
       </ScrollView>

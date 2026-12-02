@@ -9,7 +9,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiError, deleteEvent, getEvent, getMyProfile, rsvpEvent } from "../../src/api";
 import { CoverGlow, EventCover } from "../../src/EventCard";
 import { EventsMap } from "../../src/EventsMap";
-import { VISIBILITY, capacityState, category, dayLabel, directionsUrl, feeLabel, monthDay, timeRange, tzAbbr } from "../../src/events";
+import { VISIBILITY, capacityState, category, cityName, dayLabel, directionsUrl, feeLabel, monthDay, relativeDay, timeRange, tzAbbr } from "../../src/events";
+import { t, tn, tc } from "../../src/i18n";
 import { Avatar, AvatarStack, PersonRow } from "../../src/people";
 import { useSession } from "../../src/supabase";
 import { toast } from "../../src/toast";
@@ -22,7 +23,7 @@ function confirm(title: string, text: string, action: string): Promise<boolean> 
   if (Platform.OS === "web") return Promise.resolve(window.confirm(`${title}\n\n${text}`));
   return new Promise((resolve) =>
     Alert.alert(title, text, [
-      { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+      { text: t("Cancel"), style: "cancel", onPress: () => resolve(false) },
       { text: action, style: "destructive", onPress: () => resolve(true) },
     ]),
   );
@@ -30,8 +31,8 @@ function confirm(title: string, text: string, action: string): Promise<boolean> 
 
 /** «Tomorrow, Dec 3 · 6:00 – 9:00 PM CET». */
 function whenLine(e: EventDetail): string {
-  const day = dayLabel(e.starts_at, e.city);
-  const date = day.startsWith("To") ? `${day}, ${monthDay(e.starts_at, e.city)}` : day;
+  const rel = relativeDay(e.starts_at, e.city);
+  const date = rel ? `${rel}, ${monthDay(e.starts_at, e.city)}` : dayLabel(e.starts_at, e.city);
   const tz = tzAbbr(e.starts_at, e.city);
   return `${date} · ${timeRange(e)}${tz ? ` ${tz}` : ""}`;
 }
@@ -40,8 +41,8 @@ function whenLine(e: EventDetail): string {
 function namesLine(people: Profile[], total: number): string {
   const names = people.slice(0, 3).map((p) => p.display_name);
   const more = total - names.length;
-  if (more <= 0) return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : (names[0] ?? "");
-  return `${names.join(", ")} and ${more} more`;
+  if (more <= 0) return names.length > 1 ? t("{names} and {last}", { names: names.slice(0, -1).join(", "), last: names[names.length - 1] }) : (names[0] ?? "");
+  return tn(more, "{names} and {n} more", "{names} and {n} more", { names: names.join(", ") });
 }
 
 function Tile({ icon, label, onPress, primary, active, loading }: { icon: IconName; label: string; onPress: () => void; primary?: boolean; active?: boolean; loading?: boolean }) {
@@ -58,7 +59,7 @@ function Tile({ icon, label, onPress, primary, active, loading }: { icon: IconNa
       ]}
     >
       <Ionicons name={icon} size={20} color={fg} />
-      <Text style={{ color: fg, fontFamily: fonts.bold, fontSize: 13 }} numberOfLines={1}>
+      <Text style={{ color: fg, fontFamily: fonts.bold, fontSize: 13 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
         {label}
       </Text>
     </Pressable>
@@ -91,7 +92,7 @@ export default function EventScreen() {
 
   const load = useCallback(() => {
     setError(null);
-    getEvent(id).then(setEvent, (e) => setError(e instanceof ApiError && e.status === 404 ? "This event doesn't exist or is private." : "Couldn't load the event."));
+    getEvent(id).then(setEvent, (e) => setError(e instanceof ApiError && e.status === 404 ? t("This event doesn't exist or is private.") : t("Couldn't load the event.")));
     if (session) getMyProfile().then(setMe, () => undefined);
   }, [id, session]);
   useFocusEffect(load);
@@ -109,7 +110,7 @@ export default function EventScreen() {
       setEvent(await rsvpEvent(id, status));
       if (done) toast(done);
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't save your RSVP.");
+      toast(e instanceof ApiError ? e.message : t("Couldn't save your RSVP."));
     } finally {
       setBusy(null);
     }
@@ -117,14 +118,19 @@ export default function EventScreen() {
 
   async function share() {
     if (!event) return;
-    const text = `${event.title} · ${whenLine(event)} · ${event.venue ? `${event.venue}, ` : ""}${event.city}. Join me on Mintbinder!`;
+    const city = cityName(event.city);
+    const text = t("{title} · {when} · {place}. Join me on Mintbinder!", {
+      title: event.title,
+      when: whenLine(event),
+      place: event.venue ? `${event.venue}, ${city}` : city,
+    });
     try {
       if (Platform.OS === "web") {
         const nav = navigator as Navigator & { share?: (d: { title: string; text: string }) => Promise<void> };
         if (nav.share) await nav.share({ title: event.title, text });
         else {
           await navigator.clipboard.writeText(text);
-          toast("Event details copied");
+          toast(t("Event details copied"));
         }
       } else await Share.share({ message: text, title: event.title });
     } catch {
@@ -134,14 +140,14 @@ export default function EventScreen() {
 
   async function remove() {
     setMore(false);
-    if (!(await confirm("Delete event?", "Guests won't see it anymore. This can't be undone.", "Delete"))) return;
+    if (!(await confirm(t("Delete event?"), t("Guests won't see it anymore. This can't be undone."), t("Delete")))) return;
     setBusy("delete");
     try {
       await deleteEvent(id);
-      toast("Event deleted");
+      toast(t("Event deleted"));
       router.back();
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't delete the event.");
+      toast(e instanceof ApiError ? e.message : t("Couldn't delete the event."));
       setBusy(null);
     }
   }
@@ -153,7 +159,7 @@ export default function EventScreen() {
       </View>
     );
   }
-  if (!event) return <Loading label="Loading event…" />;
+  if (!event) return <Loading label={t("Loading event…")} />;
 
   const cat = category(event.category);
   const vis = VISIBILITY.find((v) => v.value === event.visibility);
@@ -162,6 +168,8 @@ export default function EventScreen() {
   const guests = event.going.filter((p) => p.handle !== event.host.handle);
   const spotsLeft = event.capacity ? Math.max(0, event.capacity - event.going_count) : null;
   const showBar = !event.is_host;
+  // «{name} invited you»: ім'я жирним, тож ділимо перекладене речення навколо {name}.
+  const invitedYou = t("{name} invited you").split("{name}");
 
   return (
     <View style={styles.screen}>
@@ -173,8 +181,8 @@ export default function EventScreen() {
           <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6, paddingVertical: 9, backgroundColor: "rgba(0,0,0,0.28)", position: "absolute", left: 0, right: 0, bottom: 0 }}>
             <Ionicons name={cat.icon} size={14} color="#FFFFFF" />
             <Text style={{ color: "#FFFFFF", fontFamily: fonts.bold, fontSize: 13 }}>
-              {cat.label} in {event.city}
-              {vis && vis.value !== "public" ? ` · ${vis.label}` : ""}
+              {t("{category} in {city}", { category: t(cat.label), city: cityName(event.city) })}
+              {vis && vis.value !== "public" ? ` · ${t(vis.label)}` : ""}
             </Text>
           </View>
         </View>
@@ -187,79 +195,81 @@ export default function EventScreen() {
             <Ionicons name="chevron-forward" size={15} color={colors.faint} />
           </Pressable>
           <Text style={[styles.muted, { fontSize: 16 }]}>{whenLine(event)}</Text>
-          {cap && <Text style={{ color: cap === "full" ? colors.down : colors.goldDark, fontFamily: fonts.bold }}>{cap === "full" ? "This event is full" : `Near capacity · ${spotsLeft} spots left`}</Text>}
+          {cap && <Text style={{ color: cap === "full" ? colors.down : colors.goldDark, fontFamily: fonts.bold }}>{cap === "full" ? t("This event is full") : tn(spotsLeft ?? 0, "Near capacity · {n} spot left", "Near capacity · {n} spots left")}</Text>}
         </View>
 
         {event.invited_by && event.my_status === "invited" && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 16, backgroundColor: colors.blueSoft }}>
             <Avatar person={event.invited_by} size={30} />
             <Text style={[styles.body, { flex: 1 }]}>
-              <Text style={{ fontFamily: fonts.extrabold }}>{event.invited_by.display_name}</Text> invited you
+              {invitedYou[0]}
+              <Text style={{ fontFamily: fonts.extrabold }}>{event.invited_by.display_name}</Text>
+              {invitedYou[1]}
             </Text>
           </View>
         )}
 
         {event.is_host ? (
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <Tile icon="create-outline" label="Edit" primary onPress={() => router.push(`/event/edit/${event.id}`)} />
-            <Tile icon="person-add-outline" label="Invite" onPress={() => router.push(`/event/invite/${event.id}`)} />
-            <Tile icon="share-outline" label="Share" onPress={share} />
-            <Tile icon="trash-outline" label="Delete" loading={busy === "delete"} onPress={remove} />
+            <Tile icon="create-outline" label={tc("tile", "Edit")} primary onPress={() => router.push(`/event/edit/${event.id}`)} />
+            <Tile icon="person-add-outline" label={t("Invite")} onPress={() => router.push(`/event/invite/${event.id}`)} />
+            <Tile icon="share-outline" label={t("Share")} onPress={share} />
+            <Tile icon="trash-outline" label={t("Delete")} loading={busy === "delete"} onPress={remove} />
           </View>
         ) : (
           <View style={{ flexDirection: "row", gap: 8 }}>
             <Tile
               icon={going ? "checkmark-circle" : "ticket"}
-              label={going ? "Going" : "Register"}
+              label={going ? t("Going") : tc("tile", "Register")}
               primary
               loading={busy === "going"}
               onPress={() => (needAccount() ? undefined : setRegister(true))}
             />
             <Tile
               icon={event.my_status === "interested" ? "star" : "star-outline"}
-              label="Interested"
+              label={t("Interested")}
               active={event.my_status === "interested"}
               loading={busy === "interested"}
-              onPress={() => rsvp(event.my_status === "interested" ? "none" : "interested", event.my_status === "interested" ? undefined : "Saved to Interested")}
+              onPress={() => rsvp(event.my_status === "interested" ? "none" : "interested", event.my_status === "interested" ? undefined : t("Saved to Interested"))}
             />
-            <Tile icon="share-outline" label="Share" onPress={share} />
-            <Tile icon="ellipsis-horizontal" label="More" onPress={() => setMore(true)} />
+            <Tile icon="share-outline" label={t("Share")} onPress={share} />
+            <Tile icon="ellipsis-horizontal" label={t("More")} onPress={() => setMore(true)} />
           </View>
         )}
 
-        <Section title="Location">
+        <Section title={t("Location")}>
           <View style={{ gap: 2 }}>
-            <Text style={[styles.body, { fontFamily: fonts.bold, fontSize: 17 }]}>{event.venue ?? event.city}</Text>
-            <Text style={styles.muted}>{[event.address, event.city].filter(Boolean).join(", ")}</Text>
+            <Text style={[styles.body, { fontFamily: fonts.bold, fontSize: 17 }]}>{event.venue ?? cityName(event.city)}</Text>
+            <Text style={styles.muted}>{[event.address, cityName(event.city)].filter(Boolean).join(", ")}</Text>
           </View>
           <EventsMap pins={[{ id: event.id, lat: event.lat, lng: event.lng, color: cat.color, title: event.title }]} zoom={15} style={{ height: 170 }} />
           <Pressable onPress={() => Linking.openURL(directionsUrl(event))} style={{ flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" }}>
             <Ionicons name="navigate-outline" size={16} color={colors.navy} />
-            <Text style={{ color: colors.navy, fontFamily: fonts.bold }}>Get directions</Text>
+            <Text style={{ color: colors.navy, fontFamily: fonts.bold }}>{t("Get directions")}</Text>
           </Pressable>
         </Section>
 
-        <Section title="Host">
+        <Section title={t("Host")}>
           <PersonRow person={event.host} last />
         </Section>
 
         <Section
-          title={`${event.going_count} Going`}
+          title={tn(event.going_count, "{n} Going", "{n} Going")}
           right={
             event.can_invite && !event.is_host ? (
               <Text onPress={() => router.push(`/event/invite/${event.id}`)} style={{ color: colors.navy, fontFamily: fonts.bold }}>
-                Invite friends
+                {t("Invite friends")}
               </Text>
             ) : undefined
           }
         >
           {event.going.length === 0 ? (
-            <Text style={styles.muted}>No one yet. Be the first!</Text>
+            <Text style={styles.muted}>{t("No one yet. Be the first!")}</Text>
           ) : (
             <Pressable onPress={() => setAllGuests((v) => !v)} style={{ gap: 8 }}>
               <AvatarStack people={event.going} total={event.going_count} size={34} />
               <Text style={styles.body}>{namesLine(event.going, event.going_count)}</Text>
-              {guests.length > 0 && <Text style={{ color: colors.navy, fontFamily: fonts.bold }}>{allGuests ? "Hide guest list" : "See guest list"}</Text>}
+              {guests.length > 0 && <Text style={{ color: colors.navy, fontFamily: fonts.bold }}>{allGuests ? t("Hide guest list") : t("See guest list")}</Text>}
             </Pressable>
           )}
           {allGuests && (
@@ -272,26 +282,25 @@ export default function EventScreen() {
         </Section>
 
         {event.description ? (
-          <Section title="About Event">
+          <Section title={t("About Event")}>
             <Text style={[styles.body, { fontSize: 16, lineHeight: 24 }]}>{event.description}</Text>
           </Section>
         ) : null}
 
-        <Section title="Details">
+        <Section title={t("Details")}>
           <View style={{ gap: 8 }}>
             <Text style={styles.body}>
-              <Text style={{ fontFamily: fonts.bold }}>Entry: </Text>
-              {feeLabel(event.entry_fee)}
-              {event.entry_fee ? " · pay at the venue" : ""}
+              <Text style={{ fontFamily: fonts.bold }}>{t("Entry")}: </Text>
+              {event.entry_fee ? t("{fee} · pay at the venue", { fee: feeLabel(event.entry_fee) }) : feeLabel(event.entry_fee)}
             </Text>
             <Text style={styles.body}>
-              <Text style={{ fontFamily: fonts.bold }}>Spots: </Text>
-              {event.capacity ? `${spotsLeft} of ${event.capacity} left` : "Unlimited"}
+              <Text style={{ fontFamily: fonts.bold }}>{t("Spots")}: </Text>
+              {event.capacity ? t("{left} of {total} left", { left: spotsLeft ?? 0, total: event.capacity }) : t("Unlimited")}
             </Text>
             {vis && (
               <Text style={styles.body}>
-                <Text style={{ fontFamily: fonts.bold }}>Visibility: </Text>
-                {vis.label} — {vis.hint}
+                <Text style={{ fontFamily: fonts.bold }}>{t("Visibility")}: </Text>
+                {t(vis.label)} — {t(vis.hint)}
               </Text>
             )}
           </View>
@@ -301,10 +310,10 @@ export default function EventScreen() {
       {showBar && (
         <View style={{ position: "absolute", left: 16, right: 16, bottom: insets.bottom + 16 }}>
           {going ? (
-            <Button title="You're going · Manage" icon="checkmark-circle" variant="secondary" onPress={() => setRegister(true)} />
+            <Button title={t("You're going · Manage")} icon="checkmark-circle" variant="secondary" onPress={() => setRegister(true)} />
           ) : (
             <Button
-              title={cap === "full" ? "Event is full" : "Register"}
+              title={cap === "full" ? t("Event is full") : t("Register")}
               icon="ticket-outline"
               disabled={cap === "full"}
               onPress={() => (needAccount() ? undefined : setRegister(true))}
@@ -320,11 +329,11 @@ export default function EventScreen() {
         busy={busy}
         onClose={() => setRegister(false)}
         onRegister={async () => {
-          await rsvp("going", "You're going! 🎉");
+          await rsvp("going", t("You're going! 🎉"));
           setRegister(false);
         }}
         onCancel={async () => {
-          await rsvp("declined", "We let the host know you can't make it");
+          await rsvp("declined", t("We let the host know you can't make it"));
           setRegister(false);
         }}
       />
@@ -333,10 +342,10 @@ export default function EventScreen() {
         <Pressable onPress={() => setMore(false)} style={{ flex: 1, backgroundColor: colors.overlay, justifyContent: "flex-end", padding: 16, paddingBottom: insets.bottom + 16 }}>
           <View style={[styles.listGroup, { width: "100%", maxWidth: 640, alignSelf: "center" }]}>
             {[
-              { icon: "navigate-outline" as IconName, label: "Get directions", onPress: () => Linking.openURL(directionsUrl(event)) },
-              { icon: "person-outline" as IconName, label: `View ${event.host.display_name}'s profile`, onPress: () => router.push(`/user/${event.host.handle}`) },
-              ...(event.can_invite ? [{ icon: "person-add-outline" as IconName, label: "Invite friends", onPress: () => router.push(`/event/invite/${event.id}`) }] : []),
-              ...(event.my_status && event.my_status !== "declined" ? [{ icon: "close-circle-outline" as IconName, label: "Can't go", onPress: () => rsvp("declined", "Got it, you can't make it") }] : []),
+              { icon: "navigate-outline" as IconName, label: t("Get directions"), onPress: () => Linking.openURL(directionsUrl(event)) },
+              { icon: "person-outline" as IconName, label: t("View {name}'s profile", { name: event.host.display_name }), onPress: () => router.push(`/user/${event.host.handle}`) },
+              ...(event.can_invite ? [{ icon: "person-add-outline" as IconName, label: t("Invite friends"), onPress: () => router.push(`/event/invite/${event.id}`) }] : []),
+              ...(event.my_status && event.my_status !== "declined" ? [{ icon: "close-circle-outline" as IconName, label: t("Can't go"), onPress: () => rsvp("declined", t("Got it, you can't make it")) }] : []),
             ].map((a, i, arr) => (
               <Pressable
                 key={a.label}
@@ -383,10 +392,10 @@ function RegisterSheet({
   const going = event.my_status === "going";
   const spotsLeft = event.capacity ? Math.max(0, event.capacity - event.going_count) : null;
   const rows: [IconName, string, string][] = [
-    ["calendar-outline", "When", whenLine(event)],
-    ["location-outline", "Where", event.venue ? `${event.venue}, ${event.city}` : event.city],
-    ["ticket-outline", "Entry", event.entry_fee ? `${feeLabel(event.entry_fee)} · pay at the venue` : "Free"],
-    ["people-outline", "Spots", spotsLeft !== null ? `${spotsLeft} left of ${event.capacity}` : "Unlimited"],
+    ["calendar-outline", t("When"), whenLine(event)],
+    ["location-outline", t("Where"), event.venue ? `${event.venue}, ${cityName(event.city)}` : cityName(event.city)],
+    ["ticket-outline", t("Entry"), event.entry_fee ? t("{fee} · pay at the venue", { fee: feeLabel(event.entry_fee) }) : t("Free")],
+    ["people-outline", t("Spots"), spotsLeft !== null ? t("{left} left of {total}", { left: spotsLeft, total: event.capacity ?? 0 }) : t("Unlimited")],
   ];
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -396,9 +405,9 @@ function RegisterSheet({
             <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border }} />
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", padding: 14 }}>
-            <Text style={styles.h3}>{going ? "Your registration" : "Registration"}</Text>
+            <Text style={styles.h3}>{going ? t("Your registration") : t("Registration")}</Text>
             <View style={{ position: "absolute", right: 14 }}>
-              <IconButton icon="close" label="Close" onPress={onClose} />
+              <IconButton icon="close" label={t("Close")} onPress={onClose} />
             </View>
           </View>
           <View style={{ paddingHorizontal: 16, gap: 16 }}>
@@ -408,18 +417,18 @@ function RegisterSheet({
                 <Text style={styles.h3} numberOfLines={2}>
                   {event.title}
                 </Text>
-                <Text style={styles.muted}>Hosted by {event.host.display_name}</Text>
+                <Text style={styles.muted}>{t("Hosted by {name}", { name: event.host.display_name })}</Text>
               </View>
             </View>
 
             {me && (
               <View style={{ gap: 8 }}>
-                <Text style={{ color: colors.muted, fontFamily: fonts.semibold }}>Registering as</Text>
+                <Text style={{ color: colors.muted, fontFamily: fonts.semibold }}>{t("Registering as")}</Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
                   <Avatar person={me} size={36} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.body, { fontFamily: fonts.bold }]}>{me.display_name}</Text>
-                    <Text style={[styles.muted, { fontSize: 13 }]}>@{me.handle} · the host and guests see your profile</Text>
+                    <Text style={[styles.muted, { fontSize: 13 }]}>{t("@{handle} · the host and guests see your profile", { handle: me.handle })}</Text>
                   </View>
                 </View>
               </View>
@@ -441,12 +450,12 @@ function RegisterSheet({
               <>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderRadius: 14, backgroundColor: colors.upSoft }}>
                   <Ionicons name="checkmark-circle" size={20} color={colors.up} />
-                  <Text style={[styles.body, { color: colors.up, fontFamily: fonts.bold, flex: 1 }]}>You're registered. See you there!</Text>
+                  <Text style={[styles.body, { color: colors.up, fontFamily: fonts.bold, flex: 1 }]}>{t("You're registered. See you there!")}</Text>
                 </View>
-                <Button title="Can't go anymore" variant="danger" loading={busy === "declined"} onPress={onCancel} />
+                <Button title={t("Can't go anymore")} variant="danger" loading={busy === "declined"} onPress={onCancel} />
               </>
             ) : (
-              <Button title="Register" icon="ticket-outline" loading={busy === "going"} disabled={spotsLeft === 0} onPress={onRegister} />
+              <Button title={t("Register")} icon="ticket-outline" loading={busy === "going"} disabled={spotsLeft === 0} onPress={onRegister} />
             )}
           </View>
         </View>

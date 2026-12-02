@@ -6,6 +6,7 @@ import { ScrollView, Text, View } from "react-native";
 import { ApiError, acceptFriend, dropFriendRequest, getUser, removeFriend, requestFriend } from "../../src/api";
 import { CardGrid } from "../../src/cards";
 import { EventRow } from "../../src/EventCard";
+import { t, tn } from "../../src/i18n";
 import { TAGS } from "../../src/marks";
 import { Avatar } from "../../src/people";
 import { markImage } from "../../src/SavedList";
@@ -24,7 +25,7 @@ export default function UserScreen() {
 
   const load = useCallback(() => {
     setError(null);
-    getUser(handle).then(setUser, (e) => setError(e instanceof ApiError && e.status === 404 ? "No collector with this handle." : "Couldn't load the profile."));
+    getUser(handle).then(setUser, (e) => setError(e instanceof ApiError && e.status === 404 ? t("No collector with this handle.") : t("Couldn't load the profile.")));
   }, [handle]);
   useFocusEffect(load);
 
@@ -39,7 +40,7 @@ export default function UserScreen() {
       toast(done);
       load();
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Something went wrong.");
+      toast(e instanceof ApiError ? e.message : t("Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -53,21 +54,21 @@ export default function UserScreen() {
     );
   if (!user) return <Loading />;
 
-  const tags = TAGS.filter((t) => user.tagged_cards.some((c) => c.tags.includes(t.value)));
+  const tags = TAGS.filter((tg) => user.tagged_cards.some((c) => c.tags.includes(tg.value)));
   const cards = tag ? user.tagged_cards.filter((c) => c.tags.includes(tag)) : user.tagged_cards;
 
   const action = {
-    self: <Button title="Edit profile" icon="create-outline" variant="secondary" onPress={() => router.push("/friends")} />,
+    self: <Button title={t("Edit profile")} icon="create-outline" variant="secondary" onPress={() => router.push("/friends")} />,
     friend: (
-      <Button title="Friends ✓" variant="secondary" loading={busy} onPress={() => act(() => removeFriend(user.handle), "Removed from friends")} />
+      <Button title={t("Friends ✓")} variant="secondary" loading={busy} onPress={() => act(() => removeFriend(user.handle), t("Removed from friends"))} />
     ),
     incoming: (
-      <Button title="Accept friend request" icon="checkmark" loading={busy} onPress={() => act(() => acceptFriend(user.request_id!), "You're friends now")} />
+      <Button title={t("Accept friend request")} icon="checkmark" loading={busy} onPress={() => act(() => acceptFriend(user.request_id!), t("You're friends now"))} />
     ),
     outgoing: (
-      <Button title="Request sent · Cancel" variant="secondary" loading={busy} onPress={() => act(() => dropFriendRequest(user.request_id!), "Request cancelled")} />
+      <Button title={t("Request sent · Cancel")} variant="secondary" loading={busy} onPress={() => act(() => dropFriendRequest(user.request_id!), t("Request cancelled"))} />
     ),
-    none: <Button title="Add friend" icon="person-add-outline" loading={busy} onPress={() => act(() => requestFriend(user.handle), "Friend request sent")} />,
+    none: <Button title={t("Add friend")} icon="person-add-outline" loading={busy} onPress={() => act(() => requestFriend(user.handle), t("Friend request sent"))} />,
   }[user.relation];
 
   return (
@@ -82,20 +83,20 @@ export default function UserScreen() {
         </Text>
         {user.bio ? <Text style={[styles.body, { textAlign: "center" }]}>{user.bio}</Text> : null}
         <View style={{ flexDirection: "row", gap: 24, marginTop: 6 }}>
-          <Stat value={user.friends_count} label="friends" />
-          <Stat value={user.tagged_cards.length} label="tagged cards" />
-          <Stat value={user.hosting.length} label="events" />
+          <Stat value={user.friends_count} label={tn(user.friends_count, "friend", "friends")} />
+          <Stat value={user.tagged_cards.length} label={tn(user.tagged_cards.length, "tagged card", "tagged cards")} />
+          <Stat value={user.hosting.length} label={tn(user.hosting.length, "event", "events")} />
         </View>
         <View style={{ alignSelf: "stretch", marginTop: 8 }}>{action}</View>
       </Card>
 
       {user.tagged_cards.length > 0 && (
         <View style={{ gap: 10 }}>
-          <SectionLabel>Cards</SectionLabel>
+          <SectionLabel>{t("Cards")}</SectionLabel>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            <Chip label={`All · ${user.tagged_cards.length}`} active={!tag} onPress={() => setTag(null)} />
-            {tags.map((t) => (
-              <Chip key={t.value} label={t.label} active={tag === t.value} onPress={() => setTag(t.value)} />
+            <Chip label={t("All · {n}", { n: user.tagged_cards.length })} active={!tag} onPress={() => setTag(null)} />
+            {tags.map((tg) => (
+              <Chip key={tg.value} label={t(tg.label)} active={tag === tg.value} onPress={() => setTag(tg.value)} />
             ))}
           </View>
           <CardGrid
@@ -105,7 +106,7 @@ export default function UserScreen() {
               cardId: m.card_id,
               name: m.name,
               image: markImage(m),
-              subtitle: m.tags.map((x) => TAGS.find((t) => t.value === x)?.label).join(" · "),
+              subtitle: m.tags.map((x) => { const l = TAGS.find((tg) => tg.value === x)?.label; return l ? t(l) : ""; }).join(" · "),
               lang: m.image?.includes("/ja/") ? "ja" : "en",
             }))}
           />
@@ -114,7 +115,7 @@ export default function UserScreen() {
 
       {user.hosting.length > 0 && (
         <View style={{ gap: 10 }}>
-          <SectionLabel>Hosting</SectionLabel>
+          <SectionLabel>{t("Hosting events")}</SectionLabel>
           {user.hosting.map((e) => (
             <EventRow key={e.id} event={e} />
           ))}
@@ -122,7 +123,7 @@ export default function UserScreen() {
       )}
 
       {user.tagged_cards.length === 0 && user.hosting.length === 0 && (
-        <Text style={[styles.muted, { textAlign: "center", marginTop: 12 }]}>No tagged cards or upcoming events yet.</Text>
+        <Text style={[styles.muted, { textAlign: "center", marginTop: 12 }]}>{t("No tagged cards or upcoming events yet.")}</Text>
       )}
     </ScrollView>
   );

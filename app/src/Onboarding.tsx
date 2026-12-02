@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Image, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { t, tk } from "./i18n";
 import { Button, colors, fonts, styles, type IconName } from "./ui";
 
 type Slide = { icon: IconName; kicker: string; title: string; text: string; points?: { icon: IconName; text: string }[] };
@@ -12,26 +13,26 @@ type Slide = { icon: IconName; kicker: string; title: string; text: string; poin
 const SLIDES: Slide[] = [
   {
     icon: "sparkles",
-    kicker: "Welcome to Mintbinder",
-    title: "Your Pokémon cards, priced and organized",
-    text: "Scan a card, see what it's worth today, and keep your whole collection in one binder that updates its value every day.",
+    kicker: tk("Welcome to Mintbinder"),
+    title: tk("Your Pokémon cards, priced and organized"),
+    text: tk("Scan a card, see what it's worth today, and keep your whole collection in one binder that updates its value every day."),
   },
   {
     icon: "people",
-    kicker: "Who we are",
-    title: "Made by collectors, for collectors",
-    text: "We're team Flux, a small group of card collectors and builders. We made Mintbinder because checking prices and deciding what to grade took us hours.",
+    kicker: tk("Who we are"),
+    title: tk("Made by collectors, for collectors"),
+    text: tk("We're team Flux, a small group of card collectors and builders. We made Mintbinder because checking prices and deciding what to grade took us hours."),
   },
   {
     icon: "scan",
-    kicker: "How to use it",
-    title: "Four things you'll do most",
+    kicker: tk("How to use it"),
+    title: tk("Four things you'll do most"),
     text: "",
     points: [
-      { icon: "scan", text: "Tap the gold button to scan a card. Mintbinder recognizes it and shows the price." },
-      { icon: "copy", text: "Add it to your Collection, raw or graded, and watch the total value." },
-      { icon: "pricetag", text: "Tag cards: looking for, for sale, for trade. Save the ones you want to your wishlist." },
-      { icon: "calendar", text: "Find trade nights and tournaments near you in Events, and go with friends." },
+      { icon: "scan", text: tk("Tap the gold button to scan a card. Mintbinder recognizes it and shows the price.") },
+      { icon: "copy", text: tk("Add it to your Collection, raw or graded, and watch the total value.") },
+      { icon: "pricetag", text: tk("Tag cards: looking for, for sale, for trade. Save the ones you want to your wishlist.") },
+      { icon: "calendar", text: tk("Find trade nights and tournaments near you in Events, and go with friends.") },
     ],
   },
 ];
@@ -55,7 +56,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         </View>
         {!last && (
           <Pressable onPress={onDone} hitSlop={10} accessibilityRole="button">
-            <Text style={{ fontFamily: fonts.extrabold, color: colors.muted, fontSize: 15 }}>Skip</Text>
+            <Text style={{ fontFamily: fonts.extrabold, color: colors.muted, fontSize: 15 }}>{t("Skip")}</Text>
           </Pressable>
         )}
       </View>
@@ -71,10 +72,10 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           </View>
         </View>
         <Text style={{ fontFamily: fonts.extrabold, color: colors.goldDark, fontSize: 13, letterSpacing: 1.2, textAlign: "center" }}>
-          {slide.kicker.toUpperCase()}
+          {t(slide.kicker).toUpperCase()}
         </Text>
-        <Text style={[styles.h1, { textAlign: "center", fontSize: 28 }]}>{slide.title}</Text>
-        {slide.text ? <Text style={[styles.body, { textAlign: "center", color: colors.muted, lineHeight: 22 }]}>{slide.text}</Text> : null}
+        <Text style={[styles.h1, { textAlign: "center", fontSize: 28 }]}>{t(slide.title)}</Text>
+        {slide.text ? <Text style={[styles.body, { textAlign: "center", color: colors.muted, lineHeight: 22 }]}>{t(slide.text)}</Text> : null}
         {slide.points && (
           <View style={{ gap: 10, marginTop: 6 }}>
             {slide.points.map((p) => (
@@ -82,7 +83,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                 <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: colors.blueSoft, alignItems: "center", justifyContent: "center" }}>
                   <Ionicons name={p.icon} size={18} color={colors.navy} />
                 </View>
-                <Text style={[styles.body, { flex: 1, lineHeight: 20 }]}>{p.text}</Text>
+                <Text style={[styles.body, { flex: 1, lineHeight: 20 }]}>{t(p.text)}</Text>
               </View>
             ))}
           </View>
@@ -90,8 +91,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       </ScrollView>
 
       <View style={{ paddingHorizontal: 20, gap: 10, maxWidth: 560, width: "100%", alignSelf: "center" }}>
-        <Button title={last ? "Start collecting" : "Next"} variant={last ? "gold" : "primary"} icon={last ? "arrow-forward" : undefined} onPress={() => (last ? onDone() : setIndex(index + 1))} />
-        {index > 0 && <Button title="Back" variant="ghost" onPress={() => setIndex(index - 1)} />}
+        <Button title={last ? t("Start collecting") : t("Next")} variant={last ? "gold" : "primary"} icon={last ? "arrow-forward" : undefined} onPress={() => (last ? onDone() : setIndex(index + 1))} />
+        {index > 0 && <Button title={t("Back")} variant="ghost" onPress={() => setIndex(index - 1)} />}
       </View>
     </View>
   );

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Modal, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { t } from "./i18n";
 import { Button, colors, fonts, styles } from "./ui";
 
 export function Sheet({
@@ -11,7 +12,7 @@ export function Sheet({
   onClose,
   onReset,
   canReset,
-  applyTitle = "Show results",
+  applyTitle,
   onApply,
   children,
 }: {
@@ -44,19 +45,19 @@ export function Sheet({
             <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border }} />
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16 }}>
-            <Button title="Cancel" variant="secondary" small onPress={onClose} />
-            <Text style={styles.h3}>{title}</Text>
+            <Button title={t("Cancel")} variant="secondary" small onPress={onClose} />
+            <Text style={[styles.h3, { flexShrink: 1, textAlign: "center" }]} numberOfLines={1}>{title}</Text>
             <Text
               onPress={() => canReset && onReset?.()}
               style={{ fontFamily: fonts.extrabold, color: canReset ? colors.goldDark : colors.faint, fontSize: 15, width: 70, textAlign: "right" }}
             >
-              {onReset ? "Reset" : ""}
+              {onReset ? t("Reset") : ""}
             </Text>
           </View>
           <ScrollView contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingBottom: 12 }}>{children}</ScrollView>
           <View style={{ paddingHorizontal: 16 }}>
             <Button
-              title={applyTitle}
+              title={applyTitle ?? t("Show results")}
               onPress={() => {
                 onApply();
                 onClose();

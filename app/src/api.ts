@@ -2,6 +2,7 @@
 import { Platform } from "react-native";
 
 import { getDeviceId } from "./deviceId";
+import { t } from "./i18n";
 import { accessToken } from "./supabase";
 import type {
   CardMark,
@@ -54,7 +55,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (res.status === 204) return undefined as T;
     const body = await res.json().catch(() => null);
     if (!res.ok) {
-      const detail = typeof body?.detail === "string" ? body.detail : "Something went wrong. Please try again.";
+      const detail = typeof body?.detail === "string" ? body.detail : t("Something went wrong. Please try again.");
       const retry = Number(res.headers.get("Retry-After"));
       throw new ApiError(res.status, body?.code ?? "unknown", detail, Number.isFinite(retry) && retry > 0 ? retry : null);
     }
@@ -62,9 +63,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   } catch (e) {
     if (e instanceof ApiError) throw e;
     if ((e as Error)?.name === "AbortError") {
-      throw new ApiError(0, "timeout", "The server is taking too long. Please try again in a moment.");
+      throw new ApiError(0, "timeout", t("The server is taking too long. Please try again in a moment."));
     }
-    throw new ApiError(0, "network", "No connection to the server. Check your internet and try again.");
+    throw new ApiError(0, "network", t("No connection to the server. Check your internet and try again."));
   } finally {
     clearTimeout(timer);
   }

@@ -5,6 +5,7 @@ import { ScrollView, Text, TextInput, View } from "react-native";
 
 import { ApiError, acceptFriend, dropFriendRequest, getFriends, getMyProfile, requestFriend, searchUsers, updateMyProfile } from "../src/api";
 import { Avatar, PersonRow } from "../src/people";
+import { t } from "../src/i18n";
 import { useSession } from "../src/supabase";
 import { toast } from "../src/toast";
 import type { FriendsResponse, Profile, UserOut } from "../src/types";
@@ -27,7 +28,7 @@ export default function Friends() {
         setMe(p);
         setData(f);
       },
-      (e) => setError(e instanceof ApiError ? e.message : "Couldn't load friends."),
+      (e) => setError(e instanceof ApiError ? e.message : t("Couldn't load friends.")),
     );
   }, [session]);
   useFocusEffect(load);
@@ -38,8 +39,8 @@ export default function Friends() {
       setResults(null);
       return;
     }
-    const t = setTimeout(() => searchUsers(q).then(setResults, () => setResults([])), 300);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => searchUsers(q).then(setResults, () => setResults([])), 300);
+    return () => clearTimeout(timer);
   }, [query, session]);
 
   async function act(fn: () => Promise<unknown>, done: string) {
@@ -49,7 +50,7 @@ export default function Friends() {
       load();
       if (query.trim().length >= 2) searchUsers(query.trim().replace(/^@/, "")).then(setResults, () => undefined);
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Something went wrong.");
+      toast(e instanceof ApiError ? e.message : t("Something went wrong."));
     }
   }
 
@@ -57,9 +58,9 @@ export default function Friends() {
   if (!session) {
     return (
       <View style={[styles.screen, styles.content]}>
-        <EmptyState art="search" title="Sign in to add friends" text="Friends see what you're hunting for and trading, and you can invite each other to events.">
-          <Button title="Sign in" icon="log-in-outline" onPress={() => router.push("/login")} />
-          <Button title="Create account" variant="secondary" onPress={() => router.push("/signup")} />
+        <EmptyState art="search" title={t("Sign in to add friends")} text={t("Friends see what you're hunting for and trading, and you can invite each other to events.")}>
+          <Button title={t("Sign in")} icon="log-in-outline" onPress={() => router.push("/login")} />
+          <Button title={t("Create account")} variant="secondary" onPress={() => router.push("/signup")} />
         </EmptyState>
       </View>
     );
@@ -74,11 +75,11 @@ export default function Friends() {
 
   const relationButton = (u: UserOut) =>
     ({
-      self: <Text style={styles.muted}>You</Text>,
-      friend: <Text style={[styles.muted, { color: colors.up }]}>Friends</Text>,
-      incoming: <Button title="Accept" small onPress={() => act(() => acceptFriend(u.request_id!), "You're friends now")} />,
-      outgoing: <Button title="Sent" small variant="secondary" onPress={() => act(() => dropFriendRequest(u.request_id!), "Request cancelled")} />,
-      none: <Button title="Add" icon="person-add-outline" small onPress={() => act(() => requestFriend(u.handle), "Friend request sent")} />,
+      self: <Text style={styles.muted}>{t("You")}</Text>,
+      friend: <Text style={[styles.muted, { color: colors.up }]}>{t("Friends")}</Text>,
+      incoming: <Button title={t("Accept")} small onPress={() => act(() => acceptFriend(u.request_id!), t("You're friends now"))} />,
+      outgoing: <Button title={t("Sent")} small variant="secondary" onPress={() => act(() => dropFriendRequest(u.request_id!), t("Request cancelled"))} />,
+      none: <Button title={t("Add")} icon="person-add-outline" small onPress={() => act(() => requestFriend(u.handle), t("Friend request sent"))} />,
     })[u.relation];
 
   return (
@@ -101,15 +102,15 @@ export default function Friends() {
               {me.city ? ` · ${me.city}` : ""}
             </Text>
           </View>
-          <Button title="Edit" small variant="secondary" onPress={() => setEditing(true)} />
+          <Button title={t("Edit")} small variant="secondary" onPress={() => setEditing(true)} />
         </Card>
       )}
 
-      <SearchField value={query} onChangeText={setQuery} placeholder="Find collectors by @handle or name" />
+      <SearchField value={query} onChangeText={setQuery} placeholder={t("Find collectors by @handle or name")} />
       {results && (
         <ListGroup>
           {results.length === 0 ? (
-            <Text style={[styles.muted, { padding: 14 }]}>No one found. Ask your friend for their @handle.</Text>
+            <Text style={[styles.muted, { padding: 14 }]}>{t("No one found. Ask your friend for their @handle.")}</Text>
           ) : (
             results.map((u, i) => <PersonRow key={u.handle} person={u} right={relationButton(u)} last={i === results.length - 1} />)
           )}
@@ -118,7 +119,7 @@ export default function Friends() {
 
       {data.incoming.length > 0 && (
         <View style={{ gap: 8 }}>
-          <SectionLabel>{`Requests · ${data.incoming.length}`}</SectionLabel>
+          <SectionLabel>{t("Requests · {n}", { n: data.incoming.length })}</SectionLabel>
           <ListGroup>
             {data.incoming.map((r, i) => (
               <PersonRow
@@ -127,8 +128,8 @@ export default function Friends() {
                 last={i === data.incoming.length - 1}
                 right={
                   <View style={{ flexDirection: "row", gap: 6 }}>
-                    <Button title="Accept" small onPress={() => act(() => acceptFriend(r.id), "You're friends now")} />
-                    <Button title="✕" small variant="secondary" onPress={() => act(() => dropFriendRequest(r.id), "Request declined")} />
+                    <Button title={t("Accept")} small onPress={() => act(() => acceptFriend(r.id), t("You're friends now"))} />
+                    <Button title="✕" small variant="secondary" onPress={() => act(() => dropFriendRequest(r.id), t("Request declined"))} />
                   </View>
                 }
               />
@@ -138,9 +139,9 @@ export default function Friends() {
       )}
 
       <View style={{ gap: 8 }}>
-        <SectionLabel>{`Friends · ${data.friends.length}`}</SectionLabel>
+        <SectionLabel>{t("Friends · {n}", { n: data.friends.length })}</SectionLabel>
         {data.friends.length === 0 ? (
-          <Text style={styles.muted}>No friends yet. Search for collectors above, or share your handle @{me.handle}.</Text>
+          <Text style={styles.muted}>{t("No friends yet. Search for collectors above, or share your handle @{handle}.", { handle: me.handle })}</Text>
         ) : (
           <ListGroup>
             {data.friends.map((f, i) => (
@@ -152,14 +153,14 @@ export default function Friends() {
 
       {data.outgoing.length > 0 && (
         <View style={{ gap: 8 }}>
-          <SectionLabel>{`Sent · ${data.outgoing.length}`}</SectionLabel>
+          <SectionLabel>{t("Sent · {n}", { n: data.outgoing.length })}</SectionLabel>
           <ListGroup>
             {data.outgoing.map((r, i) => (
               <PersonRow
                 key={r.id}
                 person={r.user}
                 last={i === data.outgoing.length - 1}
-                right={<Button title="Cancel" small variant="secondary" onPress={() => act(() => dropFriendRequest(r.id), "Request cancelled")} />}
+                right={<Button title={t("Cancel")} small variant="secondary" onPress={() => act(() => dropFriendRequest(r.id), t("Request cancelled"))} />}
               />
             ))}
           </ListGroup>
@@ -182,35 +183,35 @@ function ProfileEditor({ me, onDone }: { me: Profile; onDone: (p: Profile | null
     setSaving(true);
     try {
       const p = await updateMyProfile({ handle: handle.trim().replace(/^@/, "").toLowerCase(), display_name: name.trim(), city: city.trim() || null, bio: bio.trim() || null });
-      toast("Profile saved");
+      toast(t("Profile saved"));
       onDone(p);
     } catch (e) {
-      setError(e instanceof ApiError ? (e.code === "handle_taken" ? "This handle is taken. Try another one." : e.message) : "Couldn't save.");
+      setError(e instanceof ApiError ? (e.code === "handle_taken" ? t("This handle is taken. Try another one.") : e.message) : t("Couldn't save."));
     } finally {
       setSaving(false);
     }
   }
 
-  const input = (value: string, onChange: (t: string) => void, placeholder: string, extra: object = {}) => (
+  const input = (value: string, onChange: (text: string) => void, placeholder: string, extra: object = {}) => (
     <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.faint} style={styles.input} autoCorrect={false} {...extra} />
   );
 
   return (
     <Card style={{ gap: 10 }}>
-      <Text style={styles.h3}>Your public profile</Text>
-      <SectionLabel>Handle</SectionLabel>
+      <Text style={styles.h3}>{t("Your public profile")}</Text>
+      <SectionLabel>{t("Handle")}</SectionLabel>
       {input(handle, setHandle, "ash.ketchum", { autoCapitalize: "none", maxLength: 30 })}
-      <Text style={[styles.muted, { fontSize: 12 }]}>3–30 characters: letters, numbers, dots and underscores. Friends find you by it.</Text>
-      <SectionLabel>Name</SectionLabel>
-      {input(name, setName, "Your name", { maxLength: 60 })}
-      <SectionLabel>City</SectionLabel>
-      {input(city, setCity, "Warsaw", { maxLength: 80 })}
-      <SectionLabel>About</SectionLabel>
-      {input(bio, setBio, "Collecting vintage holos, trading SV chase cards", { maxLength: 200, multiline: true })}
+      <Text style={[styles.muted, { fontSize: 12 }]}>{t("3–30 characters: letters, numbers, dots and underscores. Friends find you by it.")}</Text>
+      <SectionLabel>{t("Name")}</SectionLabel>
+      {input(name, setName, t("Your name"), { maxLength: 60 })}
+      <SectionLabel>{t("City")}</SectionLabel>
+      {input(city, setCity, t("Warsaw"), { maxLength: 80 })}
+      <SectionLabel>{t("About")}</SectionLabel>
+      {input(bio, setBio, t("Collecting vintage holos, trading SV chase cards"), { maxLength: 200, multiline: true })}
       {error && <ErrorBox message={error} />}
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <Button title="Cancel" variant="secondary" style={{ flex: 1 }} onPress={() => onDone(null)} />
-        <Button title="Save" style={{ flex: 1 }} loading={saving} onPress={save} />
+        <Button title={t("Cancel")} variant="secondary" style={{ flex: 1 }} onPress={() => onDone(null)} />
+        <Button title={t("Save")} style={{ flex: 1 }} loading={saving} onPress={save} />
       </View>
     </Card>
   );

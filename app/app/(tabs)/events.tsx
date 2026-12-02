@@ -8,7 +8,8 @@ import { ApiError, listCities, listEvents } from "../../src/api";
 import { CategoryChips, CityCards, SectionHeader } from "../../src/Discover";
 import { EventList, EventRow, EventTimeline } from "../../src/EventCard";
 import { EventsMap } from "../../src/EventsMap";
-import { CATEGORIES, category } from "../../src/events";
+import { CATEGORIES, category, cityName } from "../../src/events";
+import { t, tn } from "../../src/i18n";
 import { Sheet } from "../../src/Sheet";
 import { useSession } from "../../src/supabase";
 import type { CityCount, EventCategory, EventScope, EventSummary } from "../../src/types";
@@ -52,8 +53,8 @@ export default function Events() {
 
   // Пошук — з невеликою паузою, щоб не смикати сервер на кожну літеру.
   useEffect(() => {
-    const t = setTimeout(() => setQ(query), 300);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setQ(query), 300);
+    return () => clearTimeout(timer);
   }, [query]);
 
   const load = useCallback(async () => {
@@ -62,7 +63,7 @@ export default function Events() {
       const res = await listEvents({ q, city: filters.city ?? undefined, categories: filters.categories, limit: 100 });
       setEvents(res.items);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Couldn't load events.");
+      setError(e instanceof ApiError ? e.message : t("Couldn't load events."));
     }
   }, [q, filters]);
 
@@ -112,7 +113,7 @@ export default function Events() {
         <SearchField
           value={query}
           onChangeText={setQuery}
-          placeholder="Search events, venues, hosts"
+          placeholder={t("Search events, venues, hosts")}
           autoFocus
           right={
             <Pressable
@@ -121,29 +122,29 @@ export default function Events() {
                 setSheet(true);
               }}
               hitSlop={8}
-              accessibilityLabel="Filters"
+              accessibilityLabel={t("Filters")}
             >
-              <Text style={{ fontFamily: fonts.extrabold, color: colors.navy, fontSize: 14 }}>{n ? `Filters · ${n}` : "Filters"}</Text>
+              <Text style={{ fontFamily: fonts.extrabold, color: colors.navy, fontSize: 14 }}>{n ? t("Filters · {n}", { n }) : t("Filters")}</Text>
             </Pressable>
           }
         />
       )}
       {n > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {filters.city && <Chip label={`${filters.city} ✕`} active onPress={() => setFilters({ ...filters, city: null })} />}
+          {filters.city && <Chip label={`${cityName(filters.city)} ✕`} active onPress={() => setFilters({ ...filters, city: null })} />}
           {filters.categories.map((c) => (
-            <Chip key={c} label={`${category(c).label} ✕`} active onPress={() => toggleCategory(c)} />
+            <Chip key={c} label={`${t(category(c).label)} ✕`} active onPress={() => toggleCategory(c)} />
           ))}
           {!searchOpen && (
             <Chip
-              label="More filters"
+              label={t("More filters")}
               onPress={() => {
                 setDraft(filters);
                 setSheet(true);
               }}
             />
           )}
-          <Chip label="Clear all" onPress={clearAll} />
+          <Chip label={t("Clear all")} onPress={clearAll} />
         </ScrollView>
       )}
     </View>
@@ -152,13 +153,13 @@ export default function Events() {
   const empty = (
     <EmptyState
       art="search"
-      title={browsing ? "No events yet" : "No events match"}
-      text={browsing ? "Host the first one: a trade night at your local shop is a great start." : "Try another search or remove a filter."}
+      title={browsing ? t("No events yet") : t("No events match")}
+      text={browsing ? t("Host the first one: a trade night at your local shop is a great start.") : t("Try another search or remove a filter.")}
     >
       {browsing ? (
-        <Button title="Create an event" icon="add" variant="gold" onPress={() => newEvent(signedIn)} />
+        <Button title={t("Create an event")} icon="add" variant="gold" onPress={() => newEvent(signedIn)} />
       ) : (
-        <Button title="Clear search and filters" variant="secondary" onPress={clearAll} />
+        <Button title={t("Clear search and filters")} variant="secondary" onPress={clearAll} />
       )}
     </EmptyState>
   );
@@ -166,19 +167,19 @@ export default function Events() {
   return (
     <View style={styles.screen}>
       <LargeHeader
-        title="Events"
+        title={t("Events")}
         right={
           <>
-            <IconButton icon={mode === "list" ? "map-outline" : "list"} label={mode === "list" ? "Show map" : "Show list"} onPress={() => setMode(mode === "list" ? "map" : "list")} />
+            <IconButton icon={mode === "list" ? "map-outline" : "list"} label={mode === "list" ? t("Show map") : t("Show list")} onPress={() => setMode(mode === "list" ? "map" : "list")} />
             <IconButton
               icon={searchOpen ? "close" : "search"}
-              label={searchOpen ? "Close search" : "Search events"}
+              label={searchOpen ? t("Close search") : t("Search events")}
               onPress={() => {
                 if (searchOpen) setQuery("");
                 setSearchOpen(!searchOpen);
               }}
             />
-            <IconButton icon="add" dark label="Create event" onPress={() => newEvent(signedIn)} />
+            <IconButton icon="add" dark label={t("Create event")} onPress={() => newEvent(signedIn)} />
           </>
         }
       />
@@ -203,7 +204,7 @@ export default function Events() {
             )}
             {events && events.length === 0 && (
               <View style={[styles.card, { position: "absolute", left: 12, right: 12, bottom: 12 }]}>
-                <Text style={styles.muted}>No events on the map for these filters.</Text>
+                <Text style={styles.muted}>{t("No events on the map for these filters.")}</Text>
               </View>
             )}
             {picked && (
@@ -214,7 +215,7 @@ export default function Events() {
           </View>
           {events && events.length > 0 && !picked && (
             <Text style={[styles.muted, { textAlign: "center", fontSize: 13 }]}>
-              {events.length} {events.length === 1 ? "event" : "events"} · tap a pin for details
+              {tn(events.length, "{n} event · tap a pin for details", "{n} events · tap a pin for details")}
             </Text>
           )}
         </View>
@@ -231,29 +232,30 @@ export default function Events() {
             <>
               {mine.length > 0 && (
                 <>
-                  <SectionHeader title="Your Events" onViewAll={() => router.push("/my-events")} />
+                  <SectionHeader title={t("Your Events")} onViewAll={() => router.push("/my-events")} />
                   <EventList events={mine.slice(0, 3)} variant="mine" />
                 </>
               )}
-              <SectionHeader title="Browse by Category" />
+              <SectionHeader title={t("Browse by Category")} />
               <CategoryChips active={filters.categories} onToggle={toggleCategory} />
               {cities.length > 0 && (
                 <>
-                  <SectionHeader title="Cities" onViewAll={() => router.push("/cities")} />
+                  <SectionHeader title={t("Cities")} onViewAll={() => router.push("/cities")} />
                   <CityCards cities={cities} />
                 </>
               )}
-              <SectionHeader title="Picked for You" subtitle="Around the World" />
+              <SectionHeader title={t("Picked for You")} subtitle={t("Around the World")} />
             </>
           )}
 
           {!browsing && events && events.length > 0 && (
             <Text style={styles.muted}>
-              {events.length} {events.length === 1 ? "event" : "events"}
-              {filters.city ? ` in ${filters.city}` : ""}
+              {filters.city
+                ? tn(events.length, "{n} event in {city}", "{n} events in {city}", { city: cityName(filters.city) })
+                : tn(events.length, "{n} event", "{n} events")}
             </Text>
           )}
-          {events === null && !error && <Loading label="Loading events…" />}
+          {events === null && !error && <Loading label={t("Loading events…")} />}
           {events && events.length === 0 && !error && empty}
           {events && events.length > 0 && <EventTimeline events={events} />}
         </ScrollView>
@@ -261,18 +263,18 @@ export default function Events() {
 
       <Sheet
         visible={sheet}
-        title="Filter events"
+        title={t("Filter events")}
         onClose={() => setSheet(false)}
         onReset={() => setDraft(NONE)}
         canReset={nActive(draft) > 0}
         onApply={() => setFilters(draft)}
       >
-        <SectionLabel>Category</SectionLabel>
+        <SectionLabel>{t("Category")}</SectionLabel>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {CATEGORIES.map((c) => (
             <Chip
               key={c.value}
-              label={c.label}
+              label={t(c.label)}
               active={draft.categories.includes(c.value)}
               onPress={() =>
                 setDraft({
@@ -283,14 +285,14 @@ export default function Events() {
             />
           ))}
         </View>
-        <SectionLabel>City</SectionLabel>
+        <SectionLabel>{t("City")}</SectionLabel>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          <Chip label="Anywhere" active={!draft.city} onPress={() => setDraft({ ...draft, city: null })} />
+          <Chip label={t("Anywhere")} active={!draft.city} onPress={() => setDraft({ ...draft, city: null })} />
           {cities.map((c) => (
-            <Chip key={c.city} label={`${c.city} · ${c.count}`} active={draft.city === c.city} onPress={() => setDraft({ ...draft, city: c.city })} />
+            <Chip key={c.city} label={`${cityName(c.city)} · ${c.count}`} active={draft.city === c.city} onPress={() => setDraft({ ...draft, city: c.city })} />
           ))}
         </View>
-        <Text style={[styles.muted, { fontSize: 12 }]}>Filters apply to both the list and the map.</Text>
+        <Text style={[styles.muted, { fontSize: 12 }]}>{t("Filters apply to both the list and the map.")}</Text>
       </Sheet>
     </View>
   );

@@ -5,6 +5,7 @@ import { Text, View } from "react-native";
 
 import { CardGrid } from "./cards";
 import { cardImage } from "./catalog";
+import { t, tn } from "./i18n";
 import { TAGS, tagLabel, useMarks } from "./marks";
 import type { CardMark, CardTag } from "./types";
 import { Button, Chip, EmptyState, ErrorBox, Loading, styles } from "./ui";
@@ -23,37 +24,37 @@ export function SavedList() {
   const all = useMemo(() => [...items.values()], [items]);
   const counts = useMemo(() => {
     const c = new Map<Filter, number>([["saved", all.filter((m) => m.saved).length]]);
-    TAGS.forEach((t) => c.set(t.value, all.filter((m) => m.tags.includes(t.value)).length));
+    TAGS.forEach((tag) => c.set(tag.value, all.filter((m) => m.tags.includes(tag.value)).length));
     return c;
   }, [all]);
   const shown = all.filter((m: CardMark) => (filter === "saved" ? m.saved : m.tags.includes(filter)));
 
-  if (!loaded) return <Loading label="Loading saved cards…" />;
+  if (!loaded) return <Loading label={t("Loading saved cards…")} />;
   return (
     <View style={{ gap: 12 }}>
       {error && <ErrorBox message={error} />}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        <Chip label={`Saved · ${counts.get("saved") ?? 0}`} active={filter === "saved"} onPress={() => setFilter("saved")} />
-        {TAGS.map((t) => (
-          <Chip key={t.value} label={`${t.label} · ${counts.get(t.value) ?? 0}`} active={filter === t.value} onPress={() => setFilter(t.value)} />
+        <Chip label={t("Saved · {n}", { n: counts.get("saved") ?? 0 })} active={filter === "saved"} onPress={() => setFilter("saved")} />
+        {TAGS.map((tag) => (
+          <Chip key={tag.value} label={`${t(tag.label)} · ${counts.get(tag.value) ?? 0}`} active={filter === tag.value} onPress={() => setFilter(tag.value)} />
         ))}
       </View>
       {shown.length === 0 ? (
         <EmptyState
           art={filter === "saved" ? "cards" : "search"}
-          title={filter === "saved" ? "No saved cards yet" : `Nothing tagged “${tagLabel(filter)}”`}
+          title={filter === "saved" ? t("No saved cards yet") : t("Nothing tagged “{tag}”", { tag: tagLabel(filter) })}
           text={
             filter === "saved"
-              ? "Tap the bookmark on any card to keep it here: your wishlist of cards to buy or pull."
-              : "Open a card and add a tag. Friends see your tags on your profile, so they know what to trade."
+              ? t("Tap the bookmark on any card to keep it here: your wishlist of cards to buy or pull.")
+              : t("Open a card and add a tag. Friends see your tags on your profile, so they know what to trade.")
           }
         >
-          <Button title="Find cards" icon="search" variant="secondary" onPress={() => router.push("/search")} />
+          <Button title={t("Find cards")} icon="search" variant="secondary" onPress={() => router.push("/search")} />
         </EmptyState>
       ) : (
         <>
           <Text style={styles.muted}>
-            {shown.length} {shown.length === 1 ? "card" : "cards"}
+            {tn(shown.length, "{n} card", "{n} cards")}
           </Text>
           <CardGrid
             layout="3"

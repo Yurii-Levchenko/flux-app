@@ -3,7 +3,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
-import { CATEGORIES, cityTint } from "./events";
+import { CATEGORIES, cityName, cityTint } from "./events";
+import { t, tn } from "./i18n";
 import type { CityCount, EventCategory } from "./types";
 import { colors, fonts, styles } from "./ui";
 
@@ -16,7 +17,7 @@ export function SectionHeader({ title, subtitle, onViewAll }: { title: string; s
       </View>
       {onViewAll && (
         <Pressable onPress={onViewAll} hitSlop={8} style={{ flexDirection: "row", alignItems: "center", gap: 2, paddingBottom: 3 }}>
-          <Text style={{ color: colors.muted, fontFamily: fonts.semibold, fontSize: 15 }}>View All</Text>
+          <Text style={{ color: colors.muted, fontFamily: fonts.semibold, fontSize: 15 }}>{t("View All")}</Text>
           <Ionicons name="chevron-forward" size={16} color={colors.muted} />
         </Pressable>
       )}
@@ -54,7 +55,7 @@ export function CategoryChips({ active, onToggle }: { active: EventCategory[]; o
                 ]}
               >
                 <Ionicons name={c.icon} size={18} color={on ? "#FFFFFF" : c.color} />
-                <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: on ? "#FFFFFF" : colors.text }}>{c.label}</Text>
+                <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: on ? "#FFFFFF" : colors.text }}>{t(c.label)}</Text>
               </Pressable>
             );
           })}
@@ -79,10 +80,10 @@ export function CityCard({ city, width = 160 }: { city: CityCount; width?: numbe
       </View>
       <View>
         <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 20 }} numberOfLines={1}>
-          {city.city}
+          {cityName(city.city)}
         </Text>
         <Text style={{ color: "rgba(255,255,255,0.85)", fontFamily: fonts.semibold, fontSize: 12 }}>
-          {city.count} {city.count === 1 ? "event" : "events"}
+          {tn(city.count, "{n} event", "{n} events")}
         </Text>
       </View>
     </Pressable>

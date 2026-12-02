@@ -120,6 +120,35 @@ class CardMarksResponse(BaseModel):
     items: list[CardMarkOut]
 
 
+# ---------- Збережені сети ----------
+SetLang = Literal["en", "ja"]
+SET_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+
+
+class SavedSetUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=200, description="Назва сету з каталогу застосунку")
+    logo: str | None = Field(default=None, max_length=500, description="Лого або символ сету з assets.tcgdex.net")
+
+    @field_validator("logo")
+    @classmethod
+    def _logo(cls, v: str | None) -> str | None:
+        if v is not None and not v.startswith(IMAGE_PREFIX):
+            raise ValueError("Лого — лише з каталогу карток")
+        return v
+
+
+class SavedSetOut(BaseModel):
+    set_id: str
+    lang: SetLang
+    name: str
+    logo: str | None = None
+    saved_at: str
+
+
+class SavedSetsResponse(BaseModel):
+    items: list[SavedSetOut]
+
+
 # ---------- Івенти ----------
 EventCategory = Literal["tournament", "trade_night", "meetup", "card_show", "release", "other"]
 Visibility = Literal["public", "friends", "private"]

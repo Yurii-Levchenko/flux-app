@@ -22,6 +22,7 @@ import type {
   PriceResponse,
   Profile,
   PublicProfile,
+  SavedSet,
   ScanResponse,
   UserOut,
 } from "./types";
@@ -141,6 +142,13 @@ export type MarkInput = { saved?: boolean; tags?: CardTag[]; name?: string; set_
 /** null — картку прибрано і з вішліста, і з тегів. */
 export const putMark = (cardId: string, data: MarkInput) =>
   request<CardMark | null>(`/marks/${encodeURIComponent(cardId)}`, { method: "PUT", ...json(data) });
+
+// ---------- Збережені сети ----------
+export const getSavedSets = () => request<{ items: SavedSet[] }>("/saved-sets");
+export const putSavedSet = (lang: string, setId: string, data: { name: string; logo: string | null }) =>
+  request<SavedSet>(`/saved-sets/${lang}/${encodeURIComponent(setId)}`, { method: "PUT", ...json(data) });
+export const deleteSavedSet = (lang: string, setId: string) =>
+  request<void>(`/saved-sets/${lang}/${encodeURIComponent(setId)}`, { method: "DELETE" });
 
 // ---------- Профіль і друзі ----------
 export const getMyProfile = () => request<Profile>("/me/profile");

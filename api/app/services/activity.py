@@ -23,6 +23,7 @@ class Event(StrEnum):
     DATA_EXPORTED = "data_exported"
     ACCOUNT_DELETED = "account_deleted"
     CARD_MARKED = "card_marked"
+    SET_SAVED = "set_saved"
     FRIEND_REQUESTED = "friend_requested"
     FRIEND_ACCEPTED = "friend_accepted"
     EVENT_CREATED = "event_created"

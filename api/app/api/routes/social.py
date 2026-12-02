@@ -7,6 +7,7 @@ from fastapi import APIRouter, Path, Query, Response, status
 from app.api.deps import AccountDep, PricesDep, SocialServiceDep, UserDep, ViewerDep, write_rate_limit
 from app.schemas.portfolio import CARD_ID_PATTERN
 from app.schemas.social import (
+    SET_ID_PATTERN,
     CardMarkOut,
     CardMarksResponse,
     CardMarkUpdate,
@@ -15,11 +16,16 @@ from app.schemas.social import (
     ProfileOut,
     ProfileUpdate,
     PublicProfile,
+    SavedSetOut,
+    SavedSetsResponse,
+    SavedSetUpdate,
+    SetLang,
     UserOut,
 )
 
 router = APIRouter(tags=["social"])
 CardId = Annotated[str, Path(pattern=CARD_ID_PATTERN, max_length=64)]
+SetId = Annotated[str, Path(pattern=SET_ID_PATTERN, max_length=64)]
 
 
 # ---------- Профіль ----------
@@ -119,4 +125,33 @@ async def update_mark(
 )
 async def remove_mark(card_id: CardId, service: SocialServiceDep, user_id: UserDep) -> Response:
     await service.remove_mark(user_id, card_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------- Збережені сети (працює і без акаунта) ----------
+@router.get("/saved-sets", response_model=SavedSetsResponse, summary="Збережені сети")
+async def saved_sets(service: SocialServiceDep, user_id: UserDep) -> SavedSetsResponse:
+    return await service.saved_sets(user_id)
+
+
+@router.put(
+    "/saved-sets/{lang}/{set_id}",
+    response_model=SavedSetOut,
+    dependencies=[write_rate_limit],
+    summary="Зберегти сет",
+)
+async def save_set(
+    lang: SetLang, set_id: SetId, data: SavedSetUpdate, service: SocialServiceDep, user_id: UserDep
+) -> SavedSetOut:
+    return await service.save_set(user_id, lang, set_id, data)
+
+
+@router.delete(
+    "/saved-sets/{lang}/{set_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[write_rate_limit],
+    summary="Прибрати сет зі збережених",
+)
+async def remove_set(lang: SetLang, set_id: SetId, service: SocialServiceDep, user_id: UserDep) -> Response:
+    await service.remove_set(user_id, lang, set_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

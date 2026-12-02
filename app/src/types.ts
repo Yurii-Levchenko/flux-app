@@ -123,6 +123,9 @@ export type CardMark = {
   updated_at: string;
 };
 
+/** Збережений сет (GET /saved-sets). */
+export type SavedSet = { set_id: string; lang: "en" | "ja"; name: string; logo: string | null; saved_at: string };
+
 export type EventCategory = "tournament" | "trade_night" | "meetup" | "card_show" | "release" | "other";
 export type Visibility = "public" | "friends" | "private";
 export type Cover = "navy" | "gold" | "sky" | "sunset" | "forest" | "berry";

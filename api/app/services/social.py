@@ -1,11 +1,11 @@
-"""Профіль, друзі, пошук людей, вішліст і теги карток."""
+"""Профіль, друзі, пошук людей, вішліст і теги карток, збережені сети."""
 
 from sqlalchemy.exc import IntegrityError
 
 from app.core.errors import BadRequestError, ConflictError, NotFoundError
 from app.core.time import iso
-from app.db.models import CardMark, Friendship, Profile
-from app.repositories.social import CardMarkRepository, FriendshipRepository, ProfileRepository
+from app.db.models import CardMark, Friendship, Profile, SavedSet
+from app.repositories.social import CardMarkRepository, FriendshipRepository, ProfileRepository, SavedSetRepository
 from app.schemas.social import (
     CardMarkOut,
     CardMarksResponse,
@@ -16,6 +16,9 @@ from app.schemas.social import (
     ProfileUpdate,
     PublicProfile,
     Relation,
+    SavedSetOut,
+    SavedSetsResponse,
+    SavedSetUpdate,
     UserOut,
 )
 from app.services.activity import ActivityTracker, Event, NullTracker
@@ -30,6 +33,10 @@ MIN_QUERY = 2
 
 def profile_out(p: Profile) -> ProfileOut:
     return ProfileOut(handle=p.handle, display_name=p.display_name, city=p.city, bio=p.bio)
+
+
+def saved_set_out(r: SavedSet) -> SavedSetOut:
+    return SavedSetOut(set_id=r.set_id, lang=r.lang, name=r.name, logo=r.logo, saved_at=iso(r.created_at))  # type: ignore[arg-type]
 
 
 def mark_out(m: CardMark) -> CardMarkOut:
@@ -52,7 +59,10 @@ class SocialService:
         marks: CardMarkRepository,
         events: EventService,
         activity: ActivityTracker | None = None,
+        *,
+        saved_sets: SavedSetRepository | None = None,
     ) -> None:
+        self._saved_sets = saved_sets
         self._profiles = profiles
         self._friendships = friendships
         self._marks = marks
@@ -223,6 +233,28 @@ class SocialService:
 
     async def remove_mark(self, user_id: str, card_id: str) -> None:
         await self._marks.remove(user_id, card_id)
+
+    # ---------- Збережені сети ----------
+    def _sets(self) -> SavedSetRepository:
+        if self._saved_sets is None:
+            raise RuntimeError("SavedSetRepository не підключено")
+        return self._saved_sets
+
+    async def saved_sets(self, user_id: str) -> SavedSetsResponse:
+        return SavedSetsResponse(items=[saved_set_out(r) for r in await self._sets().list_for_user(user_id)])
+
+    async def save_set(self, user_id: str, lang: str, set_id: str, data: SavedSetUpdate) -> SavedSetOut:
+        """Зберегти сет (повторне збереження оновлює назву й лого, дату не чіпає)."""
+        row = await self._sets().get(user_id, lang, set_id)
+        if row is None:
+            row = SavedSet(user_id=user_id, lang=lang, set_id=set_id, name=data.name, logo=data.logo)
+            self._activity.track(Event.SET_SAVED, user_id, {"lang": lang})
+        else:
+            row.name, row.logo = data.name, data.logo
+        return saved_set_out(await self._sets().save(row))
+
+    async def remove_set(self, user_id: str, lang: str, set_id: str) -> None:
+        await self._sets().remove(user_id, lang, set_id)
 
     @staticmethod
     async def _card_info(card_id: str, data: CardMarkUpdate, prices: PriceProvider) -> dict[str, str | None]:

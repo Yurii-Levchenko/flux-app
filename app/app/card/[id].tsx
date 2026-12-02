@@ -14,7 +14,7 @@ import { TAGS, toggleSaved, toggleTag, useMarks, type CardInfo } from "../../src
 import { usePrefs } from "../../src/prefs";
 import { comingSoon, toast } from "../../src/toast";
 import type { GradeAdvice, PricePoint, PriceResponse } from "../../src/types";
-import { Button, Card, Chip, ErrorBox, IconButton, Loading, Pill, colors, fonts, money, shortDate, styles } from "../../src/ui";
+import { Button, Card, Chip, ErrorBox, HeaderAction, IconButton, Loading, Pill, colors, fonts, money, shortDate, styles } from "../../src/ui";
 
 // Поки ціни PSA 9/10 не підключені на бекенді, беремо їх від користувача (див. CONTRACT.md).
 // Імовірності й вартість грейдингу — типові значення [гіпотеза], користувач може змінити ціни.
@@ -137,7 +137,7 @@ function CardDetail({ id }: { id: string }) {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: price?.name ?? t("Card"), headerRight: () => (info ? <SaveButton card={info} /> : null) }} />
+      <Stack.Screen options={{ title: price?.name ?? t("Card"), headerRight: () => (info ? <HeaderAction><SaveButton card={info} /></HeaderAction> : null) }} />
       {error && <ErrorBox message={error} onRetry={price ? undefined : load} />}
 
       {price && (
@@ -297,7 +297,7 @@ function JapaneseCard({ id }: { id: string }) {
   const info: CardInfo = { cardId: id, name: card.name, setName: card.set?.name ?? null, image: card.image ? `${card.image}/high.webp` : null };
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: card.name, headerRight: () => <SaveButton card={info} /> }} />
+      <Stack.Screen options={{ title: card.name, headerRight: () => <HeaderAction><SaveButton card={info} /></HeaderAction> }} />
       <View style={{ alignItems: "center", paddingVertical: 8 }}>
         {card.image && (
           <Image source={{ uri: `${card.image}/high.webp` }} style={[{ width: 230, height: 321, borderRadius: 14 }, styles.shadow]} contentFit="cover" />

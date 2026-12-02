@@ -17,6 +17,7 @@ import { applyLang, resolveLang, t } from "../src/i18n";
 import { Onboarding } from "../src/Onboarding";
 import { loadPrefs, prefsLoaded, setPref, usePrefs } from "../src/prefs";
 import { takePendingRoute } from "../src/themeRoute";
+import { StackBottomNavGate } from "../src/BottomNav";
 import { SwipeNav } from "../src/SwipeNav";
 import { ToastHost } from "../src/toast";
 import { applyTheme, colors, fonts, type ThemeName } from "../src/ui";
@@ -91,6 +92,7 @@ export default function RootLayout() {
         <Stack.Screen name="terms" options={{ title: t("Terms of Use") }} />
       </Stack>
       </SwipeNav>
+      <StackBottomNavGate />
       <ToastHost />
       {!prefs.onboarded && (
         <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>

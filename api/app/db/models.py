@@ -138,6 +138,22 @@ class CardMark(Base):
     )
 
 
+class SavedSet(Base):
+    """Збережений сет («Збережені» → Сети): щоб швидко повертатися до сетів, які людина збирає.
+    Видно лише власнику. Назву й лого зберігаємо, щоб список показувався без запиту до каталогу."""
+
+    __tablename__ = "saved_sets"
+    __table_args__ = (UniqueConstraint("user_id", "lang", "set_id", name="uq_saved_sets_user_lang_set"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    lang: Mapped[str] = mapped_column(String(2))
+    set_id: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(String(200))
+    logo: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
+
+
 class Profile(Base):
     """Публічний профіль для друзів та івентів. Створюється, лише коли людина користується соцфункціями.
     Нік та ім'я людина обирає сама: це не дані з Supabase Auth."""

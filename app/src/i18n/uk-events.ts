@@ -216,4 +216,9 @@ export const ukEvents: Record<string, string> = {
   "Events map": "Карта подій",
   "Zoom in": "Наблизити",
   "Zoom out": "Віддалити",
+  "Popular right now": "Популярне зараз",
+  "In {city}": "У місті {city}",
+  "Near you": "Поруч із тобою",
+  "Friends going": "Йдуть друзі",
+  "Like events you go to": "Схожі на твої івенти",
 };

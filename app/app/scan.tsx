@@ -128,7 +128,7 @@ export default function ScanScreen() {
                 onPress={() => (m === "bulk" ? comingSoon("Bulk scan") : setMode(m))}
                 style={{ paddingHorizontal: 16, paddingVertical: 6, borderRadius: 999, backgroundColor: mode === m ? "#FFFFFF" : "transparent" }}
               >
-                <Text style={{ fontFamily: fonts.extrabold, fontSize: 13, color: mode === m ? colors.navyDark : "#FFFFFF" }}>
+                <Text style={{ fontFamily: fonts.extrabold, fontSize: 13, color: mode === m ? "#122F5F" : "#FFFFFF" }}>
                   {m === "scan" ? "Scan" : "Bulk"}
                 </Text>
               </Pressable>

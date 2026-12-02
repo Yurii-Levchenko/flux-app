@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { colors, fonts } from "./ui";
+import { colors, fonts, isDark } from "./ui";
 
 type Listener = (text: string) => void;
 let listener: Listener | null = null;
@@ -46,7 +46,7 @@ export function ToastHost() {
     >
       <View
         style={{
-          backgroundColor: colors.navyDark,
+          backgroundColor: isDark ? "#26375A" : colors.navyDark,
           borderRadius: 16,
           paddingHorizontal: 16,
           paddingVertical: 12,

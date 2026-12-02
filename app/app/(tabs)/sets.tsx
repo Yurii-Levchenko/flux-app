@@ -1,15 +1,27 @@
-// Sets: усі сети Pokémon TCG (англійські або японські) і прогрес збору кожного.
+// Sets: усі сети Pokémon TCG (англійські або японські), прогрес збору, фільтри за серією, сортування, приховування промо.
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 
-import { listSets, setIdOf, type Lang, type SetBrief } from "../../src/catalog";
+import { isSpecialSet, listSets, seriesIndex, setIdOf, type Lang, type Serie, type SetBrief } from "../../src/catalog";
 import { useCollection } from "../../src/collection";
 import { SetTile } from "../../src/sets";
-import { Button, EmptyState, ErrorBox, LargeHeader, Loading, SearchField, Segmented, styles } from "../../src/ui";
+import { Sheet } from "../../src/Sheet";
+import { Button, Chip, EmptyState, ErrorBox, LargeHeader, Loading, SearchField, SectionLabel, Segmented, colors, fonts, styles } from "../../src/ui";
 
 type Tab = "progress" | "all" | "done";
+type Sort = "newest" | "oldest" | "az" | "collected" | "size";
+type Filters = { series: string[]; sort: Sort; hideSpecial: boolean };
 const PAGE = 40;
+const DEFAULT: Filters = { series: [], sort: "newest", hideSpecial: false };
+const SORTS: { value: Sort; label: string }[] = [
+  { value: "newest", label: "Newest" },
+  { value: "oldest", label: "Oldest" },
+  { value: "az", label: "A–Z" },
+  { value: "collected", label: "Most collected" },
+  { value: "size", label: "Biggest" },
+];
+const activeCount = (f: Filters) => f.series.length + (f.sort !== "newest" ? 1 : 0) + (f.hideSpecial ? 1 : 0);
 
 export default function Sets() {
   const { data } = useCollection();
@@ -19,6 +31,16 @@ export default function Sets() {
   const [sets, setSets] = useState<SetBrief[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [limit, setLimit] = useState(PAGE);
+  const [filters, setFilters] = useState<Filters>(DEFAULT);
+  const [draft, setDraft] = useState<Filters>(DEFAULT);
+  const [sheet, setSheet] = useState(false);
+  const [series, setSeries] = useState<{ series: Serie[]; setSerie: Map<string, string> } | null>(null);
+
+  useEffect(() => {
+    setSeries(null);
+    setFilters(DEFAULT);
+    seriesIndex(lang).then(setSeries, () => setSeries({ series: [], setSerie: new Map() }));
+  }, [lang]);
 
   const load = () => {
     setSets(null);
@@ -42,8 +64,22 @@ export default function Sets() {
     const done = (s: SetBrief) => (owned.get(s.id) ?? 0) >= (s.cardCount.official || s.cardCount.total);
     if (tab === "progress") list = list.filter((s) => (owned.get(s.id) ?? 0) > 0 && !done(s));
     if (tab === "done") list = list.filter(done);
+    if (filters.series.length && series) list = list.filter((s) => filters.series.includes(series.setSerie.get(s.id) ?? ""));
+    if (filters.hideSpecial) list = list.filter((s) => !isSpecialSet(s));
+    const by: Record<Sort, ((a: SetBrief, b: SetBrief) => number) | null> = {
+      newest: null,
+      oldest: null,
+      az: (a, b) => a.name.localeCompare(b.name),
+      collected: (a, b) => (owned.get(b.id) ?? 0) - (owned.get(a.id) ?? 0),
+      size: (a, b) => b.cardCount.total - a.cardCount.total,
+    };
+    if (filters.sort === "oldest") list = [...list].reverse();
+    const cmp = by[filters.sort];
+    if (cmp) list = [...list].sort(cmp);
     return list;
-  }, [sets, query, tab, owned]);
+  }, [sets, query, tab, owned, filters, series]);
+  const nFilters = activeCount(filters);
+  const serieName = (id: string) => series?.series.find((s) => s.id === id)?.name ?? id;
 
   return (
     <View style={styles.screen}>
@@ -62,7 +98,35 @@ export default function Sets() {
         }
       />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <SearchField value={query} onChangeText={setQuery} placeholder="Search sets" />
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search sets"
+          right={
+            <Pressable
+              onPress={() => {
+                setDraft(filters);
+                setSheet(true);
+              }}
+              hitSlop={8}
+              accessibilityLabel="Filters"
+            >
+              <Text style={{ fontFamily: fonts.extrabold, color: colors.navy, fontSize: 14 }}>{nFilters ? `Filters · ${nFilters}` : "Filters"}</Text>
+            </Pressable>
+          }
+        />
+        {nFilters > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {filters.series.map((id) => (
+              <Chip key={id} label={`${serieName(id)} ✕`} active onPress={() => setFilters({ ...filters, series: filters.series.filter((s) => s !== id) })} />
+            ))}
+            {filters.sort !== "newest" && (
+              <Chip label={`${SORTS.find((s) => s.value === filters.sort)?.label} ✕`} active onPress={() => setFilters({ ...filters, sort: "newest" })} />
+            )}
+            {filters.hideSpecial && <Chip label="Main sets only ✕" active onPress={() => setFilters({ ...filters, hideSpecial: false })} />}
+            <Chip label="Clear all" onPress={() => setFilters(DEFAULT)} />
+          </ScrollView>
+        )}
         <Segmented<Tab>
           value={tab}
           onChange={setTab}
@@ -84,7 +148,16 @@ export default function Sets() {
         {sets && filtered.length === 0 && tab === "done" && (
           <EmptyState art="set" title="No set finished yet" text="Complete every card of a set and it shows up here." />
         )}
-        {sets && filtered.length === 0 && tab === "all" && <EmptyState art="search" title="No sets match" text="Try another name." />}
+        {sets && filtered.length === 0 && tab === "all" && (
+          <EmptyState art="search" title="No sets match" text={nFilters ? "Try removing a filter." : "Try another name."}>
+            {nFilters > 0 && <Button title="Clear filters" variant="secondary" onPress={() => setFilters(DEFAULT)} />}
+          </EmptyState>
+        )}
+        {sets && filtered.length > 0 && (
+          <Text style={styles.muted}>
+            {filtered.length} {filtered.length === 1 ? "set" : "sets"}
+          </Text>
+        )}
 
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, justifyContent: "space-between" }}>
           {filtered.slice(0, limit).map((s) => (
@@ -93,6 +166,48 @@ export default function Sets() {
         </View>
         {filtered.length > limit && <Button title="Show more sets" variant="secondary" onPress={() => setLimit((l) => l + PAGE)} />}
       </ScrollView>
+
+      <Sheet
+        visible={sheet}
+        title="Filter sets"
+        onClose={() => setSheet(false)}
+        onReset={() => setDraft(DEFAULT)}
+        canReset={activeCount(draft) > 0}
+        onApply={() => {
+          setFilters(draft);
+          setLimit(PAGE);
+        }}
+      >
+        <SectionLabel>Sort by</SectionLabel>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {SORTS.filter((s) => s.value !== "collected" || lang === "en").map((s) => (
+            <Chip key={s.value} label={s.label} active={draft.sort === s.value} onPress={() => setDraft({ ...draft, sort: s.value })} />
+          ))}
+        </View>
+        <SectionLabel>Series</SectionLabel>
+        {!series ? (
+          <Loading />
+        ) : (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {series.series.map((s) => (
+              <Chip
+                key={s.id}
+                label={s.name}
+                active={draft.series.includes(s.id)}
+                onPress={() =>
+                  setDraft({ ...draft, series: draft.series.includes(s.id) ? draft.series.filter((x) => x !== s.id) : [...draft.series, s.id] })
+                }
+              />
+            ))}
+          </View>
+        )}
+        <SectionLabel>Show</SectionLabel>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          <Chip label="All sets" active={!draft.hideSpecial} onPress={() => setDraft({ ...draft, hideSpecial: false })} />
+          <Chip label="Main sets only" active={draft.hideSpecial} onPress={() => setDraft({ ...draft, hideSpecial: true })} />
+        </View>
+        <Text style={[styles.muted, { fontSize: 12 }]}>Main sets hide promos, starter decks, trainer kits and energies.</Text>
+      </Sheet>
     </View>
   );
 }

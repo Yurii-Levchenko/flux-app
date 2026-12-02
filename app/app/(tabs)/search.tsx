@@ -67,6 +67,7 @@ export default function Search() {
     <View style={styles.screen}>
       <LargeHeader
         title="Search"
+        left={<IconButton icon="chevron-back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.navigate("/"))} />}
         right={
           <>
             <Pressable
@@ -76,7 +77,7 @@ export default function Search() {
               style={[
                 styles.chip,
                 { flexDirection: "row", gap: 6, alignItems: "center", paddingVertical: 9 },
-                mine && { backgroundColor: colors.navy, borderColor: colors.navy },
+                mine && { backgroundColor: colors.hero, borderColor: colors.hero },
               ]}
             >
               <Ionicons name={mine ? "checkmark-circle" : "ellipse-outline"} size={16} color={mine ? colors.gold : colors.muted} />
@@ -193,7 +194,7 @@ const rankBadge = {
   width: 22,
   height: 22,
   borderRadius: 11,
-  backgroundColor: colors.navy,
+  backgroundColor: colors.hero,
   alignItems: "center" as const,
   justifyContent: "center" as const,
 };
@@ -321,7 +322,7 @@ function FiltersSheet({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: "rgba(18,47,95,0.35)", justifyContent: "flex-end" }}>
+      <View style={{ flex: 1, backgroundColor: colors.overlay, justifyContent: "flex-end" }}>
         <View
           style={{
             backgroundColor: colors.bg,

@@ -1,14 +1,15 @@
-// Налаштування: Pro, акаунт, ціни (валюта), сповіщення, загальне, підтримка, юридичне.
+// Налаштування: Pro, акаунт, вигляд (тема), ціни (валюта), сповіщення, загальне, підтримка, юридичне.
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import { Pressable, ScrollView, Share, Text, View } from "react-native";
 
 import { Logo } from "../src/brand";
-import { setPref, usePrefs } from "../src/prefs";
+import { setPref, usePrefs, type ThemePref } from "../src/prefs";
+import { rememberRoute } from "../src/themeRoute";
 import { useSession } from "../src/supabase";
 import { comingSoon } from "../src/toast";
-import { ListGroup, ListRow, Pill, SectionLabel, colors, fonts, styles } from "../src/ui";
+import { ListGroup, ListRow, Pill, SectionLabel, Segmented, colors, fonts, styles } from "../src/ui";
 
 const WEB_URL = "https://mintbinder-web.onrender.com";
 
@@ -22,8 +23,13 @@ const TINT = {
   pink: "#E05A8E",
   yellow: "#E8B530",
   gray: "#8A94A6",
-  navy: colors.navy,
+  navy: "#1B4284",
 };
+
+function setTheme(theme: ThemePref) {
+  rememberRoute("/settings");
+  setPref("theme", theme);
+}
 
 export default function Settings() {
   const prefs = usePrefs();
@@ -32,7 +38,7 @@ export default function Settings() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Pressable onPress={() => router.push("/pro")} style={[styles.card, { flexDirection: "row", alignItems: "center", gap: 12 }]}>
-        <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: colors.navy, alignItems: "center", justifyContent: "center" }}>
+        <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: colors.hero, alignItems: "center", justifyContent: "center" }}>
           <Ionicons name="diamond" size={20} color={colors.gold} />
         </View>
         <View style={{ flex: 1 }}>
@@ -40,7 +46,7 @@ export default function Settings() {
           <Text style={styles.muted}>Unlimited scans, price history</Text>
         </View>
         <View style={{ backgroundColor: colors.gold, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 }}>
-          <Text style={{ fontFamily: fonts.extrabold, color: colors.navyDark }}>Try Pro</Text>
+          <Text style={{ fontFamily: fonts.extrabold, color: "#122F5F" }}>Try Pro</Text>
         </View>
       </Pressable>
 
@@ -52,9 +58,25 @@ export default function Settings() {
           label={session ? session.user.email ?? "Account" : "Guest"}
           value={session ? undefined : "Sign up"}
           onPress={() => router.push("/profile")}
-          last
         />
+        <ListRow icon="people" tint={TINT.teal} label="Friends" onPress={() => router.push("/friends")} />
+        <ListRow icon="bookmark" tint={TINT.yellow} label="Saved cards" onPress={() => router.push("/saved")} />
+        <ListRow icon="time-outline" tint={TINT.gray} label="Recently viewed" onPress={() => router.push("/history")} last />
       </ListGroup>
+
+      <SectionLabel>Appearance</SectionLabel>
+      <View style={[styles.card, { gap: 10 }]}>
+        <Text style={styles.muted}>Theme</Text>
+        <Segmented<ThemePref>
+          value={prefs.theme}
+          onChange={setTheme}
+          options={[
+            { value: "system", label: "System", icon: "phone-portrait-outline" },
+            { value: "light", label: "Light", icon: "sunny-outline" },
+            { value: "dark", label: "Dark", icon: "moon-outline" },
+          ]}
+        />
+      </View>
 
       <SectionLabel>Prices</SectionLabel>
       <ListGroup>
@@ -87,6 +109,7 @@ export default function Settings() {
 
       <SectionLabel>General</SectionLabel>
       <ListGroup>
+        <ListRow icon="help-buoy-outline" tint={TINT.navy} label="How to use Mintbinder" onPress={() => router.push("/onboarding")} />
         <ListRow icon="refresh-outline" tint={TINT.green} label="Restore Purchases" onPress={() => comingSoon("Purchases")} />
         <ListRow icon="star-outline" tint={TINT.yellow} label="Rate App" onPress={() => comingSoon("App Store rating")} external />
         <ListRow

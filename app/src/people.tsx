@@ -1,0 +1,100 @@
+// Люди: аватар з ініціалами, «стос» аватарів, рядок людини.
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
+import type { ReactNode } from "react";
+import { Pressable, Text, View } from "react-native";
+
+import type { Profile } from "./types";
+import { colors, fonts, styles } from "./ui";
+
+const TINTS = ["#1B4284", "#C9952B", "#2F9E6E", "#6793E6", "#D0453B", "#8E5BD0", "#3E7CB1", "#B7791F"];
+
+function tint(handle: string): string {
+  let h = 0;
+  for (const ch of handle) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return TINTS[h % TINTS.length];
+}
+
+export function initials(p: Pick<Profile, "display_name" | "handle">): string {
+  const words = (p.display_name || p.handle).trim().split(/\s+/);
+  return ((words[0]?.[0] ?? "") + (words[1]?.[0] ?? "")).toUpperCase() || "?";
+}
+
+export function Avatar({ person, size = 40, ring }: { person: Pick<Profile, "display_name" | "handle">; size?: number; ring?: boolean }) {
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: tint(person.handle),
+        alignItems: "center",
+        justifyContent: "center",
+        borderWidth: ring ? 2 : 0,
+        borderColor: colors.surface,
+      }}
+    >
+      <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: size * 0.38 }}>{initials(person)}</Text>
+    </View>
+  );
+}
+
+/** Кілька аватарів внахлест + підпис («Anna, Max and 12 others»). */
+export function AvatarStack({ people, total, size = 26, label }: { people: Profile[]; total?: number; size?: number; label?: string }) {
+  if (!people.length && !label) return null;
+  const shown = people.slice(0, 4);
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      {shown.length > 0 && (
+        <View style={{ flexDirection: "row" }}>
+          {shown.map((p, i) => (
+            <View key={p.handle} style={{ marginLeft: i ? -size / 3 : 0 }}>
+              <Avatar person={p} size={size} ring />
+            </View>
+          ))}
+        </View>
+      )}
+      {label !== undefined ? (
+        <Text style={[styles.muted, { fontSize: 13, flexShrink: 1 }]} numberOfLines={1}>
+          {label}
+        </Text>
+      ) : (
+        total !== undefined &&
+        total > shown.length && <Text style={[styles.muted, { fontSize: 13 }]}>+{total - shown.length}</Text>
+      )}
+    </View>
+  );
+}
+
+export function PersonRow({ person, right, onPress, last }: { person: Profile; right?: ReactNode; onPress?: () => void; last?: boolean }) {
+  return (
+    <Pressable
+      onPress={onPress ?? (() => router.push(`/user/${person.handle}`))}
+      style={({ pressed }) => [
+        { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 14 },
+        !last && { borderBottomWidth: 1, borderBottomColor: colors.border },
+        pressed && { backgroundColor: colors.surfaceAlt },
+      ]}
+    >
+      <Avatar person={person} />
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.body, { fontFamily: fonts.bold }]} numberOfLines={1}>
+          {person.display_name}
+        </Text>
+        <Text style={[styles.muted, { fontSize: 13 }]} numberOfLines={1}>
+          @{person.handle}
+          {person.city ? ` · ${person.city}` : ""}
+        </Text>
+      </View>
+      {right ?? <Ionicons name="chevron-forward" size={16} color={colors.faint} />}
+    </Pressable>
+  );
+}
+
+/** «Anna and 3 friends are going». */
+export function friendsLabel(friends: Profile[], verb = "going"): string | undefined {
+  if (!friends.length) return undefined;
+  const first = friends[0].display_name.split(" ")[0];
+  if (friends.length === 1) return `${first} is ${verb}`;
+  return `${first} and ${friends.length - 1} ${friends.length === 2 ? "friend" : "friends"} are ${verb}`;
+}

@@ -1,4 +1,4 @@
-// Home: вартість колекції, свіжі картки, швидкі дії, Atlas / Alerts / Pro.
+// Home: вартість колекції, свіжі картки, нещодавно переглянуті, швидкі дії, Events / Atlas / Alerts / Pro.
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect } from "react";
@@ -8,6 +8,7 @@ import { warmUp } from "../../src/api";
 import { Logo, SLOGAN } from "../../src/brand";
 import { CardGrid } from "../../src/cards";
 import { useCollection } from "../../src/collection";
+import { useHistory, viewedTile } from "../../src/history";
 import { portfolioTile } from "../../src/portfolioTiles";
 import { comingSoon } from "../../src/toast";
 import { Button, Card, EmptyState, IconButton, LargeHeader, Pill, colors, fonts, money, styles, type IconName } from "../../src/ui";
@@ -15,6 +16,7 @@ import { Button, Card, EmptyState, IconButton, LargeHeader, Pill, colors, fonts,
 export default function Home() {
   const { data, error } = useCollection();
   const items = data?.items ?? [];
+  const viewed = useHistory();
   useEffect(warmUp, []); // будимо сервер, поки людина роздивляється головний екран
 
   return (
@@ -24,6 +26,7 @@ export default function Home() {
         left={<Logo />}
         right={
           <>
+            <IconButton icon="search" label="Search cards" onPress={() => router.push("/search")} />
             <IconButton icon="notifications-outline" label="Price alerts" onPress={() => router.push("/alerts")} />
             <IconButton icon="settings-outline" label="Settings" onPress={() => router.push("/settings")} />
           </>
@@ -40,7 +43,7 @@ export default function Home() {
           </EmptyState>
         ) : (
           <>
-            <Pressable onPress={() => router.push("/collection")} style={[styles.card, { backgroundColor: colors.navy, padding: 20 }]}>
+            <Pressable onPress={() => router.push("/collection")} style={[styles.card, { backgroundColor: colors.hero, padding: 20 }]}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <Text style={{ color: colors.cream, fontFamily: fonts.bold, fontSize: 13 }}>Collection value</Text>
                 <Ionicons name="chevron-forward" size={18} color={colors.cream} />
@@ -74,14 +77,36 @@ export default function Home() {
         )}
         {error && <Text style={[styles.muted, { textAlign: "center" }]}>{error}</Text>}
 
+        {viewed.length > 0 && (
+          <>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 4 }}>
+              <Text style={styles.h2}>Recently viewed</Text>
+              <Text style={[styles.muted, { color: colors.navy }]} onPress={() => router.push("/history")}>
+                See all
+              </Text>
+            </View>
+            <CardGrid layout="3" cards={viewed.slice(0, 3).map(viewedTile)} />
+          </>
+        )}
+
         <Text style={[styles.h2, { marginTop: 8 }]}>Explore</Text>
+        <Pressable onPress={() => router.push("/events")} style={({ pressed }) => [styles.card, { flexDirection: "row", alignItems: "center", gap: 12 }, pressed && { opacity: 0.85 }]}>
+          <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: "#E0584A", alignItems: "center", justifyContent: "center" }}>
+            <Ionicons name="calendar" size={20} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.h3}>Events near you</Text>
+            <Text style={styles.muted}>Trade nights, tournaments, card shows</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+        </Pressable>
         <View style={{ flexDirection: "row", gap: 10 }}>
           <Tile icon="planet-outline" tint={colors.blue} title="Atlas" text="Pokémon, trainers, artists" onPress={() => router.push("/atlas")} />
           <Tile icon="notifications-outline" tint={colors.goldDark} title="Alerts" text="Get pinged on price moves" onPress={() => router.push("/alerts")} />
         </View>
 
         <Pressable onPress={() => router.push("/pro")} style={[styles.card, { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.creamSoft }]}>
-          <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: colors.navy, alignItems: "center", justifyContent: "center" }}>
+          <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: colors.hero, alignItems: "center", justifyContent: "center" }}>
             <Ionicons name="diamond" size={20} color={colors.gold} />
           </View>
           <View style={{ flex: 1 }}>

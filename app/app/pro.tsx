@@ -24,7 +24,7 @@ export default function Pro() {
   const [plan, setPlan] = useState<Plan>("year");
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.navyDark }]}>
+    <View style={[styles.screen, { backgroundColor: "#122F5F" }]}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
         <Pressable accessibilityLabel="Close" onPress={() => router.back()} style={{ alignSelf: "flex-end", padding: 6 }}>
           <Ionicons name="close" size={26} color={colors.cream} />

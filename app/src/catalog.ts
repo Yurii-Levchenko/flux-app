@@ -58,6 +58,25 @@ export async function listSets(lang: Lang): Promise<SetBrief[]> {
   return sets.filter((s) => !skip.has(s.id) && s.cardCount.total > 0).reverse();
 }
 
+export type Serie = { id: string; name: string };
+
+/** Серії (епохи: Scarlet & Violet, Sword & Shield…) і до якої серії належить кожен сет — для фільтра в Sets. */
+export async function seriesIndex(lang: Lang): Promise<{ series: Serie[]; setSerie: Map<string, string> }> {
+  const list = await get<Serie[]>(`/${lang}/series`);
+  const visible = list.filter((s) => s.id !== "tcgp");
+  const details = await Promise.all(
+    visible.map((s) => get<{ sets: { id: string }[] }>(`/${lang}/series/${encodeURIComponent(s.id)}`).catch(() => ({ sets: [] }))),
+  );
+  const setSerie = new Map<string, string>();
+  details.forEach((d, i) => d.sets.forEach((set) => setSerie.set(set.id, visible[i].id)));
+  // Від нових до старих — як і сети.
+  return { series: visible.filter((s, i) => details[i].sets.length > 0).reverse(), setSerie };
+}
+
+/** Промо, енергії, тренерські набори — не «основні» сети. */
+export const isSpecialSet = (s: { id: string; name: string }) =>
+  /promo|energ|trainer kit|mcdonald|black star|starter|deck|collection|futsal|jumbo/i.test(s.name) || /p$/.test(s.id);
+
 export const getSet = (lang: Lang, id: string) => get<SetDetail>(`/${lang}/sets/${encodeURIComponent(id)}`);
 
 export async function searchCards(opts: {

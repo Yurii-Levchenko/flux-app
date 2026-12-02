@@ -95,7 +95,7 @@ function Thumb({ card, width }: { card: TileCard; width?: number }) {
         </View>
       )}
       {!width && card.badge && (
-        <View style={{ position: "absolute", top: 6, left: 6, backgroundColor: colors.navy, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
+        <View style={{ position: "absolute", top: 6, left: 6, backgroundColor: colors.hero, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
           <Text style={{ fontFamily: fonts.extrabold, fontSize: 10, color: colors.gold }}>{card.badge}</Text>
         </View>
       )}

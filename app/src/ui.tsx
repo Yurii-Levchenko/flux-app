@@ -19,7 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 export type IconName = ComponentProps<typeof Ionicons>["name"];
 
 // Палітра бренду: #1B4284 · #F0DD9B · #F6C868 · #87AEC2 · #6793E6. Решта — нейтральні відтінки під неї.
-export const colors = {
+const light = {
   navy: "#1B4284",
   navyDark: "#122F5F",
   blue: "#6793E6",
@@ -40,8 +40,61 @@ export const colors = {
   upSoft: "#E3F4EC",
   down: "#D0453B",
   danger: "#C0392B",
+  dangerSoft: "#FDECEA",
   warn: "#B7791F",
+  ghostBg: "#FAF7EF",
+  ghostBorder: "#D9D1BE",
+  overlay: "rgba(18,47,95,0.35)",
+  cardShadow: "#8A7650",
+  hero: "#1B4284", // банери й обкладинки: у темній темі лишаються фірмово-сині
 };
+
+export type Palette = typeof light;
+
+// Темна тема: глибокий синій фон замість чорного, акценти бренду світліші, щоб читалися на темному.
+const dark: Palette = {
+  navy: "#7FA2EC",
+  navyDark: "#0B1830",
+  blue: "#8DB0F2",
+  blueSoft: "#1D2E50",
+  steel: "#87AEC2",
+  gold: "#F6C868",
+  goldDark: "#F2C25A",
+  cream: "#F0DD9B",
+  creamSoft: "#3A311B",
+  bg: "#0C1424",
+  surface: "#151F35",
+  surfaceAlt: "#1E2A45",
+  text: "#EDF1F9",
+  muted: "#A4AFC3",
+  faint: "#6C7891",
+  border: "#27344F",
+  up: "#46C58E",
+  upSoft: "#14382A",
+  down: "#F07167",
+  danger: "#F07167",
+  dangerSoft: "#3B1E22",
+  warn: "#E6A548",
+  ghostBg: "#111B2E",
+  ghostBorder: "#33425F",
+  overlay: "rgba(0,0,0,0.6)",
+  cardShadow: "#000000",
+  hero: "#1B4284",
+};
+
+export type ThemeName = "light" | "dark";
+
+// Живі прив'язки ES-модулів: після applyTheme() кожен `import { colors, styles }` бачить нові значення.
+// Корінь застосунку перемонтовує дерево з key={тема}, тож усі екрани перемальовуються.
+export let colors: Palette = light;
+export let isDark = false;
+
+export function applyTheme(name: ThemeName): void {
+  if ((name === "dark") === isDark) return;
+  isDark = name === "dark";
+  colors = isDark ? dark : light;
+  styles = makeStyles(colors);
+}
 
 export const fonts = {
   regular: "Nunito_400Regular",
@@ -79,16 +132,16 @@ type ButtonProps = {
   small?: boolean;
 };
 
-const BUTTON = {
-  primary: { bg: colors.navy, border: colors.navy, fg: "#FFFFFF" },
-  gold: { bg: colors.gold, border: colors.gold, fg: colors.navyDark },
-  secondary: { bg: colors.surface, border: colors.border, fg: colors.navy },
-  ghost: { bg: "transparent", border: "transparent", fg: colors.navy },
-  danger: { bg: colors.surface, border: "#F1C9C4", fg: colors.danger },
-} as const;
+const buttonColors = (c: Palette) => ({
+  primary: { bg: isDark ? "#3B6BD0" : c.navy, border: isDark ? "#3B6BD0" : c.navy, fg: "#FFFFFF" },
+  gold: { bg: c.gold, border: c.gold, fg: "#122F5F" },
+  secondary: { bg: c.surface, border: c.border, fg: c.navy },
+  ghost: { bg: "transparent", border: "transparent", fg: c.navy },
+  danger: { bg: c.surface, border: isDark ? "#5A2A2E" : "#F1C9C4", fg: c.danger },
+});
 
 export function Button({ title, onPress, variant = "primary", icon, disabled, loading, style, small }: ButtonProps) {
-  const v = BUTTON[variant];
+  const v = buttonColors(colors)[variant];
   return (
     <Pressable
       accessibilityRole="button"
@@ -137,7 +190,7 @@ export function IconButton({
       hitSlop={6}
       style={({ pressed }) => [
         styles.iconButton,
-        dark && { backgroundColor: colors.navy, borderColor: colors.navy },
+        dark && { backgroundColor: colors.hero, borderColor: colors.hero },
         pressed && { opacity: 0.75 },
       ]}
     >
@@ -237,7 +290,7 @@ export function Chip({ label, active, onPress }: { label: string; active?: boole
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
-      style={[styles.chip, active && { backgroundColor: colors.navy, borderColor: colors.navy }]}
+      style={[styles.chip, active && { backgroundColor: colors.hero, borderColor: colors.hero }]}
     >
       <Text style={[styles.chipText, active && { color: "#FFFFFF" }]}>{label}</Text>
     </Pressable>
@@ -319,7 +372,7 @@ export function ListRow({
         <Switch
           value={toggle}
           onValueChange={onToggle}
-          trackColor={{ true: colors.navy, false: colors.border }}
+          trackColor={{ true: isDark ? "#3B6BD0" : colors.navy, false: colors.border }}
           thumbColor="#FFFFFF"
           {...({ activeThumbColor: "#FFFFFF" } as object)}
         />
@@ -405,7 +458,7 @@ export function Pill({ label, tone = "navy" }: { label: string; tone?: "navy" | 
     navy: [colors.blueSoft, colors.navy],
     gold: [colors.creamSoft, colors.goldDark],
     up: [colors.upSoft, colors.up],
-    down: ["#FBE7E5", colors.down],
+    down: [colors.dangerSoft, colors.down],
     muted: [colors.surfaceAlt, colors.muted],
   } as const;
   const [bg, fg] = map[tone];
@@ -419,7 +472,8 @@ export function Pill({ label, tone = "navy" }: { label: string; tone?: "navy" | 
 // У вебі браузер малює жовту рамку фокусу навколо поля всередині нашої рамки — прибираємо її.
 const noOutline = (Platform.OS === "web" ? { outlineStyle: "none" } : {}) as object;
 
-export const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 16, gap: 12, maxWidth: 640, width: "100%", alignSelf: "center", paddingBottom: 120 },
   shadow: { shadowColor: colors.navyDark, shadowOpacity: 0.18, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
@@ -428,8 +482,8 @@ export const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 16,
     gap: 6,
-    shadowColor: "#8A7650",
-    shadowOpacity: 0.08,
+    shadowColor: colors.cardShadow,
+    shadowOpacity: isDark ? 0.3 : 0.08,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 3 },
     elevation: 1,
@@ -464,7 +518,7 @@ export const styles = StyleSheet.create({
     width: "100%",
     alignSelf: "center",
   },
-  error: { backgroundColor: "#FDECEA", borderRadius: 16, padding: 12 },
+  error: { backgroundColor: colors.dangerSoft, borderRadius: 16, padding: 12 },
   segmented: { flexDirection: "row", backgroundColor: colors.surfaceAlt, borderRadius: 999, padding: 4, gap: 2 },
   segment: {
     flex: 1,
@@ -476,7 +530,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 6,
     borderRadius: 999,
   },
-  segmentActive: { backgroundColor: colors.surface, shadowColor: "#8A7650", shadowOpacity: 0.12, shadowRadius: 6, elevation: 1 },
+  segmentActive: { backgroundColor: colors.surface, shadowColor: colors.cardShadow, shadowOpacity: 0.12, shadowRadius: 6, elevation: 1 },
   segmentText: { fontSize: 13, fontFamily: fonts.bold, color: colors.muted },
   chip: {
     borderRadius: 999,
@@ -521,8 +575,8 @@ export const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 2,
     borderStyle: "dashed",
-    borderColor: "#D9D1BE",
-    backgroundColor: "#FAF7EF",
+    borderColor: colors.ghostBorder,
+    backgroundColor: colors.ghostBg,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -530,14 +584,16 @@ export const styles = StyleSheet.create({
     width: 230,
     height: 160,
     borderRadius: 14,
-    backgroundColor: colors.navyDark,
+    backgroundColor: colors.hero,
     padding: 8,
     flexDirection: "row",
     gap: 10,
     marginVertical: 18,
   },
-  binderPage: { flex: 1, backgroundColor: "#FAF7EF", borderRadius: 6, flexDirection: "row", flexWrap: "wrap", padding: 4, gap: 4 },
-  binderPocket: { width: "29%", height: "29%", borderRadius: 3, borderWidth: 1, borderStyle: "dashed", borderColor: "#D9D1BE", flexGrow: 1 },
+  binderPage: { flex: 1, backgroundColor: colors.ghostBg, borderRadius: 6, flexDirection: "row", flexWrap: "wrap", padding: 4, gap: 4 },
+  binderPocket: { width: "29%", height: "29%", borderRadius: 3, borderWidth: 1, borderStyle: "dashed", borderColor: colors.ghostBorder, flexGrow: 1 },
   binderRings: { position: "absolute", left: "50%", top: 24, bottom: 24, marginLeft: -9, justifyContent: "space-between" },
   binderRing: { width: 18, height: 10, borderRadius: 5, backgroundColor: colors.steel },
 });
+
+export let styles = makeStyles(colors);

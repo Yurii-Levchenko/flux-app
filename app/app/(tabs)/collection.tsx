@@ -1,15 +1,16 @@
-// Collection: Cards / Sealed / Slabs / Binders. Слаби — грейдовані картки з портфеля.
+// Collection: Cards / Slabs / Saved / Sealed. Слаби — грейдовані картки з портфеля; Saved — вішліст і теги.
 import { router } from "expo-router";
 import { useState } from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
 
+import { SavedList } from "../../src/SavedList";
 import { CardGrid, type Layout } from "../../src/cards";
 import { useCollection } from "../../src/collection";
 import { portfolioTile } from "../../src/portfolioTiles";
 import { comingSoon } from "../../src/toast";
 import { Button, Card, Chip, EmptyState, ErrorBox, IconButton, LargeHeader, Loading, Pill, Segmented, colors, money, styles } from "../../src/ui";
 
-type Kind = "cards" | "sealed" | "slabs" | "binders";
+type Kind = "cards" | "slabs" | "saved" | "sealed";
 
 export default function Collection() {
   const { data, error, loading, refresh } = useCollection();
@@ -22,7 +23,15 @@ export default function Collection() {
 
   return (
     <View style={styles.screen}>
-      <LargeHeader title="Collection" right={<IconButton icon="add" label="Add a card" onPress={() => router.push("/search")} />} />
+      <LargeHeader
+        title="Collection"
+        right={
+          <>
+            <IconButton icon="time-outline" label="Recently viewed" onPress={() => router.push("/history")} />
+            <IconButton icon="add" label="Add a card" onPress={() => router.push("/search")} />
+          </>
+        }
+      />
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={refresh} tintColor={colors.navy} />}
@@ -32,14 +41,15 @@ export default function Collection() {
           onChange={setKind}
           options={[
             { value: "cards", label: "Cards" },
-            { value: "sealed", label: "Sealed" },
             { value: "slabs", label: "Slabs" },
-            { value: "binders", label: "Binders" },
+            { value: "saved", label: "Saved" },
+            { value: "sealed", label: "Sealed" },
           ]}
         />
+        {kind !== "saved" && kind !== "sealed" && (
         <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
           <Chip label="All" active onPress={() => undefined} />
-          <Chip label="＋" onPress={() => comingSoon("Custom folders")} />
+          <Chip label="＋ Binder" onPress={() => comingSoon("Binders")} />
           <View style={{ flex: 1 }} />
           {(kind === "cards" || kind === "slabs") && shown.length > 0 && (
             <Segmented<Layout>
@@ -54,8 +64,11 @@ export default function Collection() {
             />
           )}
         </View>
+        )}
 
-        {error && <ErrorBox message={error} onRetry={refresh} />}
+        {kind === "saved" && <SavedList />}
+
+        {error && kind !== "saved" && <ErrorBox message={error} onRetry={refresh} />}
         {!data && loading && <Loading label="Loading your collection…" />}
 
         {data && (kind === "cards" || kind === "slabs") && shown.length > 0 && (
@@ -88,11 +101,6 @@ export default function Collection() {
         {kind === "sealed" && (
           <EmptyState art="sealed" title="No sealed yet" text="Booster boxes, ETBs and blisters — track sealed products next to your cards.">
             <Button title="Add sealed" icon="cube-outline" onPress={() => comingSoon("Sealed products")} />
-          </EmptyState>
-        )}
-        {kind === "binders" && (
-          <EmptyState art="binder" title="No binders yet" text="Arrange your cards the way they sit in your real binder.">
-            <Button title="New binder" icon="book-outline" onPress={() => comingSoon("Binders")} />
           </EmptyState>
         )}
       </ScrollView>

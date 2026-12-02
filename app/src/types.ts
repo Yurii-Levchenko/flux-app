@@ -104,3 +104,78 @@ export type Me = {
   created_at: string;
   portfolio_items: number;
 };
+
+// ---------- Соцфункції ----------
+export type Profile = { handle: string; display_name: string; city: string | null; bio: string | null };
+export type Relation = "self" | "friend" | "incoming" | "outgoing" | "none";
+export type UserOut = Profile & { relation: Relation; request_id: number | null };
+export type FriendRequest = { id: number; user: Profile; created_at: string };
+export type FriendsResponse = { friends: Profile[]; incoming: FriendRequest[]; outgoing: FriendRequest[] };
+
+export type CardTag = "looking" | "selling" | "trading" | "just_got" | "to_grade";
+export type CardMark = {
+  card_id: string;
+  name: string;
+  set_name: string | null;
+  image: string | null;
+  saved: boolean;
+  tags: CardTag[];
+  updated_at: string;
+};
+
+export type EventCategory = "tournament" | "trade_night" | "meetup" | "card_show" | "release" | "other";
+export type Visibility = "public" | "friends" | "private";
+export type Cover = "navy" | "gold" | "sky" | "sunset" | "forest" | "berry";
+export type AttendeeStatus = "going" | "interested" | "invited" | "declined";
+export type EventScope = "all" | "going" | "interested" | "invited" | "hosting" | "past";
+
+export type EventSummary = {
+  id: number;
+  title: string;
+  category: EventCategory;
+  starts_at: string;
+  ends_at: string | null;
+  city: string;
+  venue: string | null;
+  address: string | null;
+  lat: number;
+  lng: number;
+  capacity: number | null;
+  entry_fee: number | null;
+  visibility: Visibility;
+  cover: Cover;
+  host: Profile;
+  going_count: number;
+  interested_count: number;
+  my_status: AttendeeStatus | null;
+  is_host: boolean;
+  friends_going: Profile[];
+};
+
+export type EventDetail = EventSummary & {
+  description: string | null;
+  going: Profile[];
+  invited_by: Profile | null;
+  can_invite: boolean;
+};
+
+export type EventInput = {
+  title: string;
+  description?: string | null;
+  category: EventCategory;
+  starts_at: string;
+  ends_at?: string | null;
+  city: string;
+  venue?: string | null;
+  address?: string | null;
+  lat: number;
+  lng: number;
+  capacity?: number | null;
+  entry_fee?: number | null;
+  visibility: Visibility;
+  cover: Cover;
+};
+
+export type CityCount = { city: string; count: number; lat: number; lng: number };
+
+export type PublicProfile = UserOut & { friends_count: number; tagged_cards: CardMark[]; hosting: EventSummary[] };

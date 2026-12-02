@@ -1,16 +1,19 @@
-// Картка: велике фото, ринкова ціна з джерелом, ціни за джерелами, порада «грейдити чи ні», додати в колекцію (raw або слаб).
+// Картка: велике фото, ринкова ціна з джерелом, ціни за джерелами, порада «грейдити чи ні», додати в колекцію (raw або слаб),
+// зберегти у вішліст, теги («шукаю», «продаю», «обміняю»…). Кожен перегляд потрапляє в історію.
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Platform, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { ApiError, addToPortfolio, getGradeAdvice, getPrice, removeFromPortfolio } from "../../src/api";
 import { refreshCollection, useCollection } from "../../src/collection";
+import { recordView } from "../../src/history";
+import { TAGS, toggleSaved, toggleTag, useMarks, type CardInfo } from "../../src/marks";
 import { usePrefs } from "../../src/prefs";
 import { comingSoon, toast } from "../../src/toast";
 import type { GradeAdvice, PricePoint, PriceResponse } from "../../src/types";
-import { Button, Card, Chip, ErrorBox, Loading, Pill, colors, fonts, money, shortDate, styles } from "../../src/ui";
+import { Button, Card, Chip, ErrorBox, IconButton, Loading, Pill, colors, fonts, money, shortDate, styles } from "../../src/ui";
 
 // Поки ціни PSA 9/10 не підключені на бекенді, беремо їх від користувача (див. CONTRACT.md).
 // Імовірності й вартість грейдингу — типові значення [гіпотеза], користувач може змінити ціни.
@@ -61,6 +64,12 @@ function CardDetail({ id }: { id: string }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (price) recordView({ cardId: id, name: price.name, image: price.image, setName: price.set_name, lang: "en" });
+  }, [price, id]);
+
+  const info: CardInfo | null = price ? { cardId: id, name: price.name, setName: price.set_name, image: price.image } : null;
 
   const mine = useMemo(() => collection?.items.filter((i) => i.card_id === id) ?? [], [collection, id]);
   const usd = price?.raw.find((p) => p.currency === "USD" && p.market !== null);
@@ -127,7 +136,7 @@ function CardDetail({ id }: { id: string }) {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: price?.name ?? "Card" }} />
+      <Stack.Screen options={{ title: price?.name ?? "Card", headerRight: () => (info ? <SaveButton card={info} /> : null) }} />
       {error && <ErrorBox message={error} onRetry={price ? undefined : load} />}
 
       {price && (
@@ -205,6 +214,8 @@ function CardDetail({ id }: { id: string }) {
             <Button title="Set a price alert" icon="notifications-outline" variant="secondary" onPress={() => comingSoon("Price alerts")} />
           </Card>
 
+          {info && <TagsCard card={info} />}
+
           {mine.length > 0 && (
             <Card>
               <Text style={styles.h3}>In your collection</Text>
@@ -273,11 +284,15 @@ function JapaneseCard({ id }: { id: string }) {
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then(setCard, () => setError(true));
   }, [id]);
+  useEffect(() => {
+    if (card) recordView({ cardId: id, name: card.name, image: card.image ? `${card.image}/low.webp` : null, setName: card.set?.name, lang: "ja" });
+  }, [card, id]);
   if (error) return <ErrorBox message="Couldn't load this card." />;
   if (!card) return <Loading />;
+  const info: CardInfo = { cardId: id, name: card.name, setName: card.set?.name ?? null, image: card.image ? `${card.image}/high.webp` : null };
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: card.name }} />
+      <Stack.Screen options={{ title: card.name, headerRight: () => <SaveButton card={info} /> }} />
       <View style={{ alignItems: "center", paddingVertical: 8 }}>
         {card.image && (
           <Image source={{ uri: `${card.image}/high.webp` }} style={[{ width: 230, height: 321, borderRadius: 14 }, styles.shadow]} contentFit="cover" />
@@ -295,7 +310,57 @@ function JapaneseCard({ id }: { id: string }) {
         </Text>
         <Button title="Notify me" variant="secondary" icon="notifications-outline" onPress={() => comingSoon("Japanese prices")} />
       </Card>
+      <TagsCard card={info} />
       <Button title="Back" variant="ghost" onPress={() => router.back()} />
     </ScrollView>
+  );
+}
+
+/** Закладка в шапці: зберегти картку у вішліст. */
+function SaveButton({ card }: { card: CardInfo }) {
+  const { items } = useMarks();
+  const saved = items.get(card.cardId)?.saved ?? false;
+  return (
+    <IconButton
+      icon={saved ? "bookmark" : "bookmark-outline"}
+      label={saved ? "Remove from saved" : "Save card"}
+      onPress={() =>
+        toggleSaved(card).then(
+          () => toast(saved ? "Removed from saved." : "Saved. Find it in Collection → Saved."),
+          (e) => toast(e instanceof ApiError ? e.message : "Couldn't save the card."),
+        )
+      }
+    />
+  );
+}
+
+/** Теги: друзі бачать їх у профілі — так знаходять, з ким обмінятися. */
+function TagsCard({ card }: { card: CardInfo }) {
+  const { items } = useMarks();
+  const mark = items.get(card.cardId);
+  return (
+    <Card style={{ gap: 10 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Text style={styles.h3}>Tags</Text>
+        <Text style={[styles.muted, { fontSize: 12 }]}>Friends see these on your profile</Text>
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {TAGS.map((t) => {
+          const active = mark?.tags.includes(t.value) ?? false;
+          return (
+            <Pressable
+              key={t.value}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              onPress={() => toggleTag(card, t.value).catch((e) => toast(e instanceof ApiError ? e.message : "Couldn't update tags."))}
+              style={[styles.chip, { flexDirection: "row", alignItems: "center", gap: 6 }, active && { backgroundColor: colors.hero, borderColor: colors.hero }]}
+            >
+              <Ionicons name={t.icon} size={14} color={active ? colors.gold : colors.muted} />
+              <Text style={[styles.chipText, active && { color: "#FFFFFF" }]}>{t.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </Card>
   );
 }

@@ -1,4 +1,5 @@
-// Нижня панель: Home · Collection · [Скан] · Sets · Search. Кнопка скану — золота, по центру.
+// Нижня панель: Home · Collection · [Скан] · Sets · Events. Кнопка скану — золота, по центру.
+// Search — теж вкладка (зберігає стан пошуку), але в панелі її немає: відкривається з шапок екранів.
 import { Ionicons } from "@expo/vector-icons";
 import type { BottomTabBarProps } from "expo-router/tabs";
 import { Tabs, router } from "expo-router";
@@ -11,14 +12,15 @@ const TABS: Record<string, { label: string; icon: IconName; active: IconName }> 
   index: { label: "Home", icon: "home-outline", active: "home" },
   collection: { label: "Collection", icon: "copy-outline", active: "copy" },
   sets: { label: "Sets", icon: "layers-outline", active: "layers" },
-  search: { label: "Search", icon: "search-outline", active: "search" },
+  events: { label: "Events", icon: "calendar-outline", active: "calendar" },
 };
 
 function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
-  const item = (index: number) => {
+  const item = (name: string) => {
+    const index = state.routes.findIndex((r) => r.name === name);
     const route = state.routes[index];
-    const meta = TABS[route.name];
+    const meta = TABS[name];
     const focused = state.index === index;
     return (
       <Pressable
@@ -59,11 +61,11 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
           },
         ]}
       >
-        {item(0)}
-        {item(1)}
+        {item("index")}
+        {item("collection")}
         <View style={{ width: 76 }} />
-        {item(2)}
-        {item(3)}
+        {item("sets")}
+        {item("events")}
       </View>
       <Pressable
         accessibilityRole="button"
@@ -87,7 +89,7 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
           pressed && { transform: [{ scale: 0.96 }] },
         ]}
       >
-        <Ionicons name="scan" size={28} color={colors.navyDark} />
+        <Ionicons name="scan" size={28} color="#122F5F" />
       </Pressable>
     </View>
   );
@@ -99,7 +101,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: "Home" }} />
       <Tabs.Screen name="collection" options={{ title: "Collection" }} />
       <Tabs.Screen name="sets" options={{ title: "Sets" }} />
-      <Tabs.Screen name="search" options={{ title: "Search" }} />
+      <Tabs.Screen name="events" options={{ title: "Events" }} />
+      <Tabs.Screen name="search" options={{ title: "Search", href: null }} />
     </Tabs>
   );
 }

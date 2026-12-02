@@ -19,3 +19,15 @@ export function Logo({ size = 34 }: { size?: number }) {
 
 /** Показувати як t(SLOGAN) — переклад під час рендера. */
 export const SLOGAN = tk("Know the value. Seize the moment.");
+
+/** Велика іконка застосунку на синій підкладці — як на першому слайді онбордингу й на екранах входу. */
+export function LogoBadge({ size = 120 }: { size?: number }) {
+  // logo-icon.png — уже готова іконка із заокругленими кутами на білому тлі: показуємо її на весь розмір
+  // і обрізаємо кути трохи ширшим радіусом, щоб біле тло в кутах не просвічувало.
+  const pad = Math.round(size / 30);
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 4, overflow: "hidden", backgroundColor: colors.hero }}>
+      <Image source={require("../assets/logo-icon.png")} style={{ width: size + pad * 2, height: size + pad * 2, margin: -pad }} contentFit="cover" />
+    </View>
+  );
+}

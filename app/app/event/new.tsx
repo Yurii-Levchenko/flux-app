@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 
+import { askToSignIn } from "../../src/authGate";
 import { ApiError, createEvent, listCities } from "../../src/api";
 import { EventForm } from "../../src/EventForm";
 import { t } from "../../src/i18n";
@@ -23,8 +24,8 @@ export default function NewEvent() {
     return (
       <View style={[styles.screen, styles.content]}>
         <EmptyState art="search" title={t("Sign in to host events")} text={t("Events are tied to your account, so guests know who's hosting and you can manage RSVPs.")}>
-          <Button title={t("Sign in")} icon="log-in-outline" onPress={() => router.replace("/login")} />
-          <Button title={t("Create account")} variant="secondary" onPress={() => router.replace("/signup")} />
+          <Button title={t("Sign in")} icon="log-in-outline" onPress={() => askToSignIn("create_event", { replace: true })} />
+          <Button title={t("Create account")} variant="secondary" onPress={() => askToSignIn("create_event", { mode: "signup", replace: true })} />
         </EmptyState>
       </View>
     );

@@ -3,6 +3,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView, View } from "react-native";
 
+import { askToSignIn } from "../src/authGate";
 import { ApiError, listEvents } from "../src/api";
 import { EventList, EventTimeline } from "../src/EventCard";
 import { t, tk } from "../src/i18n";
@@ -40,7 +41,7 @@ export default function MyEvents() {
     return (
       <View style={[styles.screen, styles.content]}>
         <EmptyState art="search" title={t("Sign in to see your events")} text={t("RSVPs, invites and events you host live in your account, so they follow you to every device.")}>
-          <Button title={t("Sign in")} icon="log-in-outline" onPress={() => router.push("/login")} />
+          <Button title={t("Sign in")} icon="log-in-outline" onPress={() => askToSignIn("my_events")} />
         </EmptyState>
       </View>
     );

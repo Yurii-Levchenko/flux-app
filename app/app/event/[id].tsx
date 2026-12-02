@@ -6,6 +6,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { Alert, Animated, Linking, Modal, Platform, Pressable, ScrollView, Share, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { askToSignIn } from "../../src/authGate";
 import { ApiError, deleteEvent, getEvent, getMyProfile, rsvpEvent } from "../../src/api";
 import { CoverGlow, EventCover } from "../../src/EventCard";
 import { EventsMap } from "../../src/EventsMap";
@@ -101,7 +102,7 @@ export default function EventScreen() {
 
   function needAccount(): boolean {
     if (session) return false;
-    router.push("/login");
+    askToSignIn("rsvp");
     return true;
   }
 

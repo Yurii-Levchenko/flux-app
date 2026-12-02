@@ -2,15 +2,28 @@
 import { Platform } from "react-native";
 
 import { getDeviceId } from "./deviceId";
+import { t } from "./i18n";
 import { accessToken } from "./supabase";
 import type {
+  CardMark,
+  CardTag,
+  CityCount,
+  EventDetail,
+  EventInput,
+  EventScope,
+  EventSummary,
+  EventCategory,
+  FriendsResponse,
   GradeAdvice,
   GradeAdviceRequest,
   Me,
   PortfolioItem,
   PortfolioResponse,
   PriceResponse,
+  Profile,
+  PublicProfile,
   ScanResponse,
+  UserOut,
 } from "./types";
 
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "https://flux-api-6s2b.onrender.com").replace(/\/$/, "");
@@ -42,7 +55,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (res.status === 204) return undefined as T;
     const body = await res.json().catch(() => null);
     if (!res.ok) {
-      const detail = typeof body?.detail === "string" ? body.detail : "Something went wrong. Please try again.";
+      const detail = typeof body?.detail === "string" ? body.detail : t("Something went wrong. Please try again.");
       const retry = Number(res.headers.get("Retry-After"));
       throw new ApiError(res.status, body?.code ?? "unknown", detail, Number.isFinite(retry) && retry > 0 ? retry : null);
     }
@@ -50,9 +63,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   } catch (e) {
     if (e instanceof ApiError) throw e;
     if ((e as Error)?.name === "AbortError") {
-      throw new ApiError(0, "timeout", "The server is taking too long. Please try again in a moment.");
+      throw new ApiError(0, "timeout", t("The server is taking too long. Please try again in a moment."));
     }
-    throw new ApiError(0, "network", "No connection to the server. Check your internet and try again.");
+    throw new ApiError(0, "network", t("No connection to the server. Check your internet and try again."));
   } finally {
     clearTimeout(timer);
   }
@@ -119,3 +132,59 @@ export const claimDevice = () => request<{ moved_items: number }>("/me/claim-dev
 export const exportMyData = () => request<unknown>("/me/export");
 
 export const deleteAccount = () => request<void>("/me", { method: "DELETE" });
+
+// ---------- Вішліст і теги ----------
+export const getMarks = () => request<{ items: CardMark[] }>("/marks");
+
+export type MarkInput = { saved?: boolean; tags?: CardTag[]; name?: string; set_name?: string | null; image?: string | null };
+
+/** null — картку прибрано і з вішліста, і з тегів. */
+export const putMark = (cardId: string, data: MarkInput) =>
+  request<CardMark | null>(`/marks/${encodeURIComponent(cardId)}`, { method: "PUT", ...json(data) });
+
+// ---------- Профіль і друзі ----------
+export const getMyProfile = () => request<Profile>("/me/profile");
+export const updateMyProfile = (data: { handle: string; display_name: string; city?: string | null; bio?: string | null }) =>
+  request<Profile>("/me/profile", { method: "PUT", ...json(data) });
+export const searchUsers = (q: string) => request<UserOut[]>(`/users/search?q=${encodeURIComponent(q)}`);
+export const getUser = (handle: string) => request<PublicProfile>(`/users/${encodeURIComponent(handle)}`);
+export const getFriends = () => request<FriendsResponse>("/friends");
+export const requestFriend = (handle: string) => request<UserOut>("/friends/requests", { method: "POST", ...json({ handle }) });
+export const acceptFriend = (requestId: number) => request<Profile>(`/friends/requests/${requestId}/accept`, { method: "POST" });
+export const dropFriendRequest = (requestId: number) => request<void>(`/friends/requests/${requestId}`, { method: "DELETE" });
+export const removeFriend = (handle: string) => request<void>(`/friends/${encodeURIComponent(handle)}`, { method: "DELETE" });
+
+// ---------- Івенти ----------
+export type EventFilters = {
+  scope?: EventScope;
+  city?: string;
+  q?: string;
+  categories?: EventCategory[];
+  bbox?: [number, number, number, number];
+  limit?: number;
+  offset?: number;
+};
+
+export function listEvents(f: EventFilters = {}) {
+  const q = new URLSearchParams();
+  if (f.scope && f.scope !== "all") q.set("scope", f.scope);
+  if (f.city) q.set("city", f.city);
+  if (f.q?.trim()) q.set("q", f.q.trim());
+  f.categories?.forEach((c) => q.append("category", c));
+  if (f.bbox) q.set("bbox", f.bbox.join(","));
+  if (f.limit) q.set("limit", String(f.limit));
+  if (f.offset) q.set("offset", String(f.offset));
+  const qs = q.toString();
+  return request<{ items: EventSummary[]; total: number }>(`/events${qs ? `?${qs}` : ""}`);
+}
+
+export const listCities = () => request<CityCount[]>("/events/cities");
+export const getEvent = (id: number | string) => request<EventDetail>(`/events/${id}`);
+export const createEvent = (data: EventInput) => request<EventDetail>("/events", { method: "POST", ...json(data) });
+export const updateEvent = (id: number | string, data: Partial<EventInput>) =>
+  request<EventDetail>(`/events/${id}`, { method: "PATCH", ...json(data) });
+export const deleteEvent = (id: number | string) => request<void>(`/events/${id}`, { method: "DELETE" });
+export const rsvpEvent = (id: number | string, status: "going" | "interested" | "declined" | "none") =>
+  request<EventDetail>(`/events/${id}/rsvp`, { method: "PUT", ...json({ status }) });
+export const inviteToEvent = (id: number | string, handles: string[]) =>
+  request<{ invited: number; skipped: string[] }>(`/events/${id}/invites`, { method: "POST", ...json({ handles }) });

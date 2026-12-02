@@ -1,4 +1,5 @@
-// Кореневий стек: вкладки + екрани поверх них (картка, сет, сканер, налаштування, акаунт).
+// Кореневий стек: вкладки + екрани поверх них (картка, сет, сканер, івенти, налаштування, акаунт).
+// Тут же: тема (світла / темна / як у системі), мова (англійська / українська) і онбординг при першому запуску.
 import {
   Nunito_400Regular,
   Nunito_600SemiBold,
@@ -7,20 +8,49 @@ import {
   Nunito_900Black,
   useFonts,
 } from "@expo-google-fonts/nunito";
-import { Stack } from "expo-router";
+import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Platform, View, useColorScheme } from "react-native";
 
+import { applyLang, resolveLang, t } from "../src/i18n";
+import { Onboarding } from "../src/Onboarding";
+import { loadPrefs, prefsLoaded, setPref, usePrefs } from "../src/prefs";
+import { takePendingRoute } from "../src/themeRoute";
 import { ToastHost } from "../src/toast";
-import { colors, fonts } from "../src/ui";
+import { applyTheme, colors, fonts, type ThemeName } from "../src/ui";
 
 export default function RootLayout() {
-  const [loaded] = useFonts({ Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black });
-  if (!loaded) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+  const [fontsLoaded] = useFonts({ Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black });
+  const [ready, setReady] = useState(prefsLoaded());
+  const prefs = usePrefs();
+  const system = useColorScheme();
+
+  useEffect(() => {
+    loadPrefs().then(() => setReady(true));
+  }, []);
+
+  const theme: ThemeName = prefs.theme === "system" ? (system === "dark" ? "dark" : "light") : prefs.theme;
+  applyTheme(theme); // до рендера дітей: усі екрани беруть кольори вже нової теми
+  const lang = resolveLang(prefs.language);
+  applyLang(lang); // так само з мовою: t() в екранах уже бачить нову мову
+
+  // Після зміни теми дерево перемонтовується. У вебі маршрут лишається в адресі, на телефоні повертаємо екран.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const route = takePendingRoute();
+    if (route && Platform.OS !== "web") setTimeout(() => router.push(route as never), 0);
+  }, [theme, lang]);
+
+  if (!fontsLoaded || !ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <StatusBar style="dark" />
+    <View key={`${theme}-${lang}`} style={{ flex: 1, backgroundColor: colors.bg }}>
+      <StatusBar style={theme === "dark" ? "light" : "dark"} />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.bg },
@@ -34,19 +64,36 @@ export default function RootLayout() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Mintbinder" }} />
         <Stack.Screen name="scan" options={{ headerShown: false, presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
-        <Stack.Screen name="card/[id]" options={{ title: "Card" }} />
-        <Stack.Screen name="set/[id]" options={{ title: "Set" }} />
-        <Stack.Screen name="settings" options={{ title: "Settings" }} />
-        <Stack.Screen name="alerts" options={{ title: "Alerts" }} />
-        <Stack.Screen name="atlas" options={{ title: "Atlas" }} />
+        <Stack.Screen name="card/[id]" options={{ title: t("Card") }} />
+        <Stack.Screen name="set/[id]" options={{ title: t("Set") }} />
+        <Stack.Screen name="event/[id]" options={{ title: "" }} />
+        <Stack.Screen name="event/new" options={{ title: t("New event"), presentation: "modal" }} />
+        <Stack.Screen name="event/edit/[id]" options={{ title: t("Edit event"), presentation: "modal" }} />
+        <Stack.Screen name="event/invite/[id]" options={{ title: t("Invite friends"), presentation: "modal" }} />
+        <Stack.Screen name="city/[name]" options={{ title: "" }} />
+        <Stack.Screen name="cities" options={{ title: t("Cities") }} />
+        <Stack.Screen name="my-events" options={{ title: t("Your Events") }} />
+        <Stack.Screen name="user/[handle]" options={{ title: "" }} />
+        <Stack.Screen name="friends" options={{ title: t("Friends") }} />
+        <Stack.Screen name="saved" options={{ title: t("Saved cards") }} />
+        <Stack.Screen name="history" options={{ title: t("Recently viewed") }} />
+        <Stack.Screen name="onboarding" options={{ headerShown: false, presentation: "fullScreenModal" }} />
+        <Stack.Screen name="settings" options={{ title: t("Settings") }} />
+        <Stack.Screen name="alerts" options={{ title: t("Alerts") }} />
+        <Stack.Screen name="atlas" options={{ title: t("Atlas") }} />
         <Stack.Screen name="pro" options={{ headerShown: false, presentation: "modal" }} />
-        <Stack.Screen name="profile" options={{ title: "Account" }} />
-        <Stack.Screen name="login" options={{ title: "Log in" }} />
-        <Stack.Screen name="signup" options={{ title: "Create account" }} />
-        <Stack.Screen name="privacy" options={{ title: "Privacy Policy" }} />
-        <Stack.Screen name="terms" options={{ title: "Terms of Use" }} />
+        <Stack.Screen name="profile" options={{ title: t("Account") }} />
+        <Stack.Screen name="login" options={{ title: t("Log in") }} />
+        <Stack.Screen name="signup" options={{ title: t("Create account") }} />
+        <Stack.Screen name="privacy" options={{ title: t("Privacy Policy") }} />
+        <Stack.Screen name="terms" options={{ title: t("Terms of Use") }} />
       </Stack>
       <ToastHost />
+      {!prefs.onboarded && (
+        <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
+          <Onboarding onDone={() => setPref("onboarded", true)} />
+        </View>
+      )}
     </View>
   );
 }

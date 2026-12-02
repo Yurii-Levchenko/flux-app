@@ -1,14 +1,16 @@
-// Налаштування: Pro, акаунт, ціни (валюта), сповіщення, загальне, підтримка, юридичне.
+// Налаштування: Pro, акаунт, вигляд (тема), ціни (валюта), сповіщення, загальне, підтримка, юридичне.
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import { Pressable, ScrollView, Share, Text, View } from "react-native";
 
 import { Logo } from "../src/brand";
-import { setPref, usePrefs } from "../src/prefs";
+import { t, type LangPref } from "../src/i18n";
+import { setPref, usePrefs, type ThemePref } from "../src/prefs";
+import { rememberRoute } from "../src/themeRoute";
 import { useSession } from "../src/supabase";
 import { comingSoon } from "../src/toast";
-import { ListGroup, ListRow, Pill, SectionLabel, colors, fonts, styles } from "../src/ui";
+import { ListGroup, ListRow, Pill, SectionLabel, Segmented, colors, fonts, styles } from "../src/ui";
 
 const WEB_URL = "https://mintbinder-web.onrender.com";
 
@@ -22,8 +24,18 @@ const TINT = {
   pink: "#E05A8E",
   yellow: "#E8B530",
   gray: "#8A94A6",
-  navy: colors.navy,
+  navy: "#1B4284",
 };
+
+function setTheme(theme: ThemePref) {
+  rememberRoute("/settings");
+  setPref("theme", theme);
+}
+
+function setLanguage(language: LangPref) {
+  rememberRoute("/settings");
+  setPref("language", language);
+}
 
 export default function Settings() {
   const prefs = usePrefs();
@@ -32,89 +44,118 @@ export default function Settings() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Pressable onPress={() => router.push("/pro")} style={[styles.card, { flexDirection: "row", alignItems: "center", gap: 12 }]}>
-        <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: colors.navy, alignItems: "center", justifyContent: "center" }}>
+        <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: colors.hero, alignItems: "center", justifyContent: "center" }}>
           <Ionicons name="diamond" size={20} color={colors.gold} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.h3}>Mintbinder Pro</Text>
-          <Text style={styles.muted}>Unlimited scans, price history</Text>
+          <Text style={styles.muted}>{t("Unlimited scans, price history")}</Text>
         </View>
         <View style={{ backgroundColor: colors.gold, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 }}>
-          <Text style={{ fontFamily: fonts.extrabold, color: colors.navyDark }}>Try Pro</Text>
+          <Text numberOfLines={1} style={{ fontFamily: fonts.extrabold, color: "#122F5F" }}>{t("Try Pro")}</Text>
         </View>
       </Pressable>
 
-      <SectionLabel>Account</SectionLabel>
+      <SectionLabel>{t("Account")}</SectionLabel>
       <ListGroup>
         <ListRow
           icon="person"
           tint={TINT.navy}
-          label={session ? session.user.email ?? "Account" : "Guest"}
-          value={session ? undefined : "Sign up"}
+          label={session ? session.user.email ?? t("Account") : t("Guest")}
+          value={session ? undefined : t("Sign up")}
           onPress={() => router.push("/profile")}
-          last
         />
+        <ListRow icon="people" tint={TINT.teal} label={t("Friends")} onPress={() => router.push("/friends")} />
+        <ListRow icon="bookmark" tint={TINT.yellow} label={t("Saved cards")} onPress={() => router.push("/saved")} />
+        <ListRow icon="time-outline" tint={TINT.gray} label={t("Recently viewed")} onPress={() => router.push("/history")} last />
       </ListGroup>
 
-      <SectionLabel>Prices</SectionLabel>
+      <SectionLabel>{t("Appearance")}</SectionLabel>
+      <View style={[styles.card, { gap: 10 }]}>
+        <Text style={styles.muted}>{t("Theme")}</Text>
+        <Segmented<ThemePref>
+          value={prefs.theme}
+          onChange={setTheme}
+          options={[
+            { value: "system", label: t("System"), icon: "phone-portrait-outline" },
+            { value: "light", label: t("Light"), icon: "sunny-outline" },
+            { value: "dark", label: t("Dark"), icon: "moon-outline" },
+          ]}
+        />
+      </View>
+
+      <View style={[styles.card, { gap: 10 }]}>
+        <Text style={styles.muted}>{t("App language")}</Text>
+        <Segmented<LangPref>
+          value={prefs.language}
+          onChange={setLanguage}
+          options={[
+            { value: "system", label: t("System"), icon: "phone-portrait-outline" },
+            { value: "en", label: "English" },
+            { value: "uk", label: "Українська" },
+          ]}
+        />
+      </View>
+
+      <SectionLabel>{t("Prices")}</SectionLabel>
       <ListGroup>
         <ListRow
           icon="globe-outline"
           tint={TINT.blue}
-          label="Region"
-          value={prefs.currency === "USD" ? "United States" : "Europe"}
+          label={t("Region")}
+          value={prefs.currency === "USD" ? t("United States") : t("Europe")}
           onPress={() => setPref("currency", prefs.currency === "USD" ? "EUR" : "USD")}
         />
         <ListRow
           icon="cash-outline"
           tint={TINT.green}
-          label="Currency"
+          label={t("Currency")}
           value={prefs.currency === "USD" ? "$ USD · TCGplayer" : "€ EUR · Cardmarket"}
           onPress={() => setPref("currency", prefs.currency === "USD" ? "EUR" : "USD")}
         />
-        <ListRow icon="language-outline" tint={TINT.purple} label="Card languages" value="EN · JP" onPress={() => router.push("/sets")} />
-        <ListRow icon="chatbubble-ellipses-outline" tint={TINT.teal} label="App language" value="English" />
-        <ListRow icon="sync-outline" tint={TINT.orange} label="Card data" value="Updated daily" last />
+        <ListRow icon="language-outline" tint={TINT.purple} label={t("Card languages")} value="EN · JP" onPress={() => router.push("/sets")} />
+        <ListRow icon="sync-outline" tint={TINT.orange} label={t("Card data")} value={t("Updated daily")} last />
       </ListGroup>
 
-      <SectionLabel>Notifications</SectionLabel>
+      <SectionLabel>{t("Notifications")}</SectionLabel>
       <ListGroup>
-        <ListRow icon="sunny-outline" tint={TINT.yellow} label="Daily summary" toggle={prefs.dailySummary} onToggle={(v) => setPref("dailySummary", v)} />
-        <ListRow icon="locate-outline" tint={TINT.red} label="Target reached" toggle={prefs.targetReached} onToggle={(v) => setPref("targetReached", v)} />
-        <ListRow icon="notifications-outline" tint={TINT.pink} label="Price alerts" toggle={prefs.priceAlerts} onToggle={(v) => setPref("priceAlerts", v)} />
-        <ListRow icon="volume-high-outline" tint={TINT.blue} label="Sounds" toggle={prefs.sounds} onToggle={(v) => setPref("sounds", v)} last />
+        <ListRow icon="sunny-outline" tint={TINT.yellow} label={t("Daily summary")} toggle={prefs.dailySummary} onToggle={(v) => setPref("dailySummary", v)} />
+        <ListRow icon="locate-outline" tint={TINT.red} label={t("Target reached")} toggle={prefs.targetReached} onToggle={(v) => setPref("targetReached", v)} />
+        <ListRow icon="notifications-outline" tint={TINT.pink} label={t("Price alerts")} toggle={prefs.priceAlerts} onToggle={(v) => setPref("priceAlerts", v)} />
+        <ListRow icon="volume-high-outline" tint={TINT.blue} label={t("Sounds")} toggle={prefs.sounds} onToggle={(v) => setPref("sounds", v)} last />
       </ListGroup>
 
-      <SectionLabel>General</SectionLabel>
+      <SectionLabel>{t("General")}</SectionLabel>
       <ListGroup>
-        <ListRow icon="refresh-outline" tint={TINT.green} label="Restore Purchases" onPress={() => comingSoon("Purchases")} />
-        <ListRow icon="star-outline" tint={TINT.yellow} label="Rate App" onPress={() => comingSoon("App Store rating")} external />
+        <ListRow icon="help-buoy-outline" tint={TINT.navy} label={t("How to use Mintbinder")} onPress={() => router.push("/onboarding")} />
+        <ListRow icon="refresh-outline" tint={TINT.green} label={t("Restore Purchases")} onPress={() => comingSoon(t("Purchases"))} />
+        <ListRow icon="star-outline" tint={TINT.yellow} label={t("Rate App")} onPress={() => comingSoon(t("App Store rating"))} external />
         <ListRow
           icon="share-outline"
           tint={TINT.blue}
-          label="Share App"
-          onPress={() => Share.share({ message: `Know the value of your Pokémon cards — Mintbinder: ${WEB_URL}` }).catch(() => undefined)}
+          label={t("Share App")}
+          onPress={() => Share.share({ message: t("Know the value of your Pokémon cards — Mintbinder: {url}", { url: WEB_URL }) }).catch(() => undefined)}
           last
         />
       </ListGroup>
 
-      <SectionLabel>Support</SectionLabel>
+      <SectionLabel>{t("Support")}</SectionLabel>
       <ListGroup>
-        <ListRow icon="bug-outline" tint={TINT.red} label="Report a Bug" onPress={() => comingSoon("In-app bug reports")} />
-        <ListRow icon="bulb-outline" tint={TINT.yellow} label="Request a Feature" onPress={() => comingSoon("Feature requests")} />
-        <ListRow icon="mail-outline" tint={TINT.blue} label="Contact Us" onPress={() => comingSoon("Support chat")} last />
+        <ListRow icon="bug-outline" tint={TINT.red} label={t("Report a Bug")} onPress={() => comingSoon(t("In-app bug reports"))} />
+        <ListRow icon="bulb-outline" tint={TINT.yellow} label={t("Request a Feature")} onPress={() => comingSoon(t("Feature requests"))} />
+        <ListRow icon="mail-outline" tint={TINT.blue} label={t("Contact Us")} onPress={() => comingSoon(t("Support chat"))} last />
       </ListGroup>
 
-      <SectionLabel>Legal</SectionLabel>
+      <SectionLabel>{t("Legal")}</SectionLabel>
       <ListGroup>
-        <ListRow icon="hand-left-outline" tint={TINT.purple} label="Privacy Policy" onPress={() => router.push("/privacy")} />
-        <ListRow icon="document-text-outline" tint={TINT.gray} label="Terms of Use" onPress={() => router.push("/terms")} last />
+        <ListRow icon="hand-left-outline" tint={TINT.purple} label={t("Privacy Policy")} onPress={() => router.push("/privacy")} />
+        <ListRow icon="document-text-outline" tint={TINT.gray} label={t("Terms of Use")} onPress={() => router.push("/terms")} last />
       </ListGroup>
 
       <View style={{ alignItems: "center", gap: 6, marginTop: 18 }}>
         <Logo size={26} />
-        <Text style={[styles.muted, { letterSpacing: 2, fontSize: 11 }]}>VERSION {Constants.expoConfig?.version ?? "0.1.0"}</Text>
-        <Pill label="Scan · Trade · Track · Connect" tone="muted" />
+        <Text style={[styles.muted, { letterSpacing: 2, fontSize: 11 }]}>{t("VERSION {version}", { version: Constants.expoConfig?.version ?? "0.1.0" })}</Text>
+        <Pill label={t("Scan · Trade · Track · Connect")} tone="muted" />
       </View>
     </ScrollView>
   );

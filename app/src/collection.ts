@@ -3,6 +3,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 
 import { ApiError, getPortfolio } from "./api";
+import { t } from "./i18n";
 import type { PortfolioResponse } from "./types";
 
 type State = { data: PortfolioResponse | null; error: string | null; loading: boolean };
@@ -21,7 +22,7 @@ export function refreshCollection(): Promise<void> {
   emit({ loading: true });
   inflight = getPortfolio()
     .then((data) => emit({ data, error: null }))
-    .catch((e) => emit({ error: e instanceof ApiError ? e.message : "Could not load your collection." }))
+    .catch((e) => emit({ error: e instanceof ApiError ? e.message : t("Could not load your collection.") }))
     .finally(() => {
       emit({ loading: false });
       inflight = null;

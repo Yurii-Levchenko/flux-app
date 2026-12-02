@@ -1,4 +1,4 @@
-// Home: вартість колекції, свіжі картки, швидкі дії, Atlas / Alerts / Pro.
+// Home: вартість колекції, свіжі картки, нещодавно переглянуті, швидкі дії, Events / Atlas / Alerts / Pro.
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect } from "react";
@@ -8,6 +8,8 @@ import { warmUp } from "../../src/api";
 import { Logo, SLOGAN } from "../../src/brand";
 import { CardGrid } from "../../src/cards";
 import { useCollection } from "../../src/collection";
+import { useHistory, viewedTile } from "../../src/history";
+import { t, tn } from "../../src/i18n";
 import { portfolioTile } from "../../src/portfolioTiles";
 import { comingSoon } from "../../src/toast";
 import { Button, Card, EmptyState, IconButton, LargeHeader, Pill, colors, fonts, money, styles, type IconName } from "../../src/ui";
@@ -15,6 +17,8 @@ import { Button, Card, EmptyState, IconButton, LargeHeader, Pill, colors, fonts,
 export default function Home() {
   const { data, error } = useCollection();
   const items = data?.items ?? [];
+  const viewed = useHistory();
+  const cardsCount = data?.cards_count ?? 0;
   useEffect(warmUp, []); // будимо сервер, поки людина роздивляється головний екран
 
   return (
@@ -24,31 +28,32 @@ export default function Home() {
         left={<Logo />}
         right={
           <>
-            <IconButton icon="notifications-outline" label="Price alerts" onPress={() => router.push("/alerts")} />
-            <IconButton icon="settings-outline" label="Settings" onPress={() => router.push("/settings")} />
+            <IconButton icon="search" label={t("Search cards")} onPress={() => router.push("/search")} />
+            <IconButton icon="notifications-outline" label={t("Price alerts")} onPress={() => router.push("/alerts")} />
+            <IconButton icon="settings-outline" label={t("Settings")} onPress={() => router.push("/settings")} />
           </>
         }
       />
       <ScrollView contentContainerStyle={styles.content}>
         {items.length === 0 ? (
-          <EmptyState art="cards" title="Your collection starts here" text="Snap a card — we'll find it, price it and tell you if it's worth grading.">
-            <Button title="Scan your first card" icon="scan" variant="gold" onPress={() => router.push("/scan")} />
+          <EmptyState art="cards" title={t("Your collection starts here")} text={t("Snap a card — we'll find it, price it and tell you if it's worth grading.")}>
+            <Button title={t("Scan your first card")} icon="scan" variant="gold" onPress={() => router.push("/scan")} />
             <View style={{ flexDirection: "row", gap: 10 }}>
-              <Button title="Search & add" icon="search" variant="secondary" onPress={() => router.push("/search")} style={{ flex: 1 }} small />
-              <Button title="Add sealed" icon="cube-outline" variant="secondary" onPress={() => comingSoon("Sealed products")} style={{ flex: 1 }} small />
+              <Button title={t("Search & add")} icon="search" variant="secondary" onPress={() => router.push("/search")} style={{ flex: 1 }} small />
+              <Button title={t("Add sealed")} icon="cube-outline" variant="secondary" onPress={() => comingSoon(t("Sealed products"))} style={{ flex: 1 }} small />
             </View>
           </EmptyState>
         ) : (
           <>
-            <Pressable onPress={() => router.push("/collection")} style={[styles.card, { backgroundColor: colors.navy, padding: 20 }]}>
+            <Pressable onPress={() => router.push("/collection")} style={[styles.card, { backgroundColor: colors.hero, padding: 20 }]}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <Text style={{ color: colors.cream, fontFamily: fonts.bold, fontSize: 13 }}>Collection value</Text>
+                <Text style={{ color: colors.cream, fontFamily: fonts.bold, fontSize: 13 }}>{t("Collection value")}</Text>
                 <Ionicons name="chevron-forward" size={18} color={colors.cream} />
               </View>
               <Text style={[styles.big, { color: "#FFFFFF", fontSize: 38 }]}>{money(data?.total_value, data?.currency)}</Text>
               <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
                 <Text style={{ color: colors.steel, fontFamily: fonts.semibold }}>
-                  {data?.cards_count} {data?.cards_count === 1 ? "card" : "cards"}
+                  {tn(cardsCount, "{n} card", "{n} cards")}
                 </Text>
                 {data?.pnl !== null && data?.pnl !== undefined && (
                   <Pill label={`${data.pnl >= 0 ? "▲" : "▼"} ${money(Math.abs(data.pnl), data.currency)}`} tone={data.pnl >= 0 ? "up" : "down"} />
@@ -57,9 +62,9 @@ export default function Home() {
             </Pressable>
 
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 4 }}>
-              <Text style={styles.h2}>✨ Fresh Catch</Text>
+              <Text style={styles.h2}>{t("✨ Fresh Catch")}</Text>
               <Text style={[styles.muted, { color: colors.navy }]} onPress={() => router.push("/collection")}>
-                See all
+                {t("See all")}
               </Text>
             </View>
             <CardGrid
@@ -67,31 +72,53 @@ export default function Home() {
               cards={items.slice(0, 6).map(portfolioTile)}
             />
             <View style={{ flexDirection: "row", gap: 10 }}>
-              <Button title="Scan more" icon="scan" variant="gold" onPress={() => router.push("/scan")} style={{ flex: 1 }} />
-              <Button title="Search" icon="search" variant="secondary" onPress={() => router.push("/search")} style={{ flex: 1 }} />
+              <Button title={t("Scan more")} icon="scan" variant="gold" onPress={() => router.push("/scan")} style={{ flex: 1 }} />
+              <Button title={t("Search")} icon="search" variant="secondary" onPress={() => router.push("/search")} style={{ flex: 1 }} />
             </View>
           </>
         )}
         {error && <Text style={[styles.muted, { textAlign: "center" }]}>{error}</Text>}
 
-        <Text style={[styles.h2, { marginTop: 8 }]}>Explore</Text>
+        {viewed.length > 0 && (
+          <>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 4 }}>
+              <Text style={styles.h2}>{t("Recently viewed")}</Text>
+              <Text style={[styles.muted, { color: colors.navy }]} onPress={() => router.push("/history")}>
+                {t("See all")}
+              </Text>
+            </View>
+            <CardGrid layout="3" cards={viewed.slice(0, 3).map(viewedTile)} />
+          </>
+        )}
+
+        <Text style={[styles.h2, { marginTop: 8 }]}>{t("Explore")}</Text>
+        <Pressable onPress={() => router.push("/events")} style={({ pressed }) => [styles.card, { flexDirection: "row", alignItems: "center", gap: 12 }, pressed && { opacity: 0.85 }]}>
+          <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: "#E0584A", alignItems: "center", justifyContent: "center" }}>
+            <Ionicons name="calendar" size={20} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.h3}>{t("Events near you")}</Text>
+            <Text style={styles.muted}>{t("Trade nights, tournaments, card shows")}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+        </Pressable>
         <View style={{ flexDirection: "row", gap: 10 }}>
-          <Tile icon="planet-outline" tint={colors.blue} title="Atlas" text="Pokémon, trainers, artists" onPress={() => router.push("/atlas")} />
-          <Tile icon="notifications-outline" tint={colors.goldDark} title="Alerts" text="Get pinged on price moves" onPress={() => router.push("/alerts")} />
+          <Tile icon="planet-outline" tint={colors.blue} title={t("Atlas")} text={t("Pokémon, trainers, artists")} onPress={() => router.push("/atlas")} />
+          <Tile icon="notifications-outline" tint={colors.goldDark} title={t("Alerts")} text={t("Get pinged on price moves")} onPress={() => router.push("/alerts")} />
         </View>
 
         <Pressable onPress={() => router.push("/pro")} style={[styles.card, { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.creamSoft }]}>
-          <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: colors.navy, alignItems: "center", justifyContent: "center" }}>
+          <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: colors.hero, alignItems: "center", justifyContent: "center" }}>
             <Ionicons name="diamond" size={20} color={colors.gold} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.h3}>Mintbinder Pro</Text>
-            <Text style={styles.muted}>Unlimited scans, PSA prices, price history</Text>
+            <Text style={styles.muted}>{t("Unlimited scans, PSA prices, price history")}</Text>
           </View>
-          <Pill label="Try Pro" tone="gold" />
+          <Pill label={t("Try Pro")} tone="gold" />
         </Pressable>
 
-        <Text style={[styles.muted, { textAlign: "center", marginTop: 12, color: colors.faint }]}>{SLOGAN}</Text>
+        <Text style={[styles.muted, { textAlign: "center", marginTop: 12, color: colors.faint }]}>{t(SLOGAN)}</Text>
       </ScrollView>
     </View>
   );

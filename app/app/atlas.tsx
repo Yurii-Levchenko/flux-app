@@ -6,6 +6,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { CardGrid } from "../src/cards";
 import { cardImage, listIllustrators, searchCards, type CardBrief } from "../src/catalog";
 import { ownedIds, useCollection } from "../src/collection";
+import { t, tk } from "../src/i18n";
 import { Card, Chip, EmptyState, Loading, SearchField, Segmented, colors, fonts, styles } from "../src/ui";
 
 type Tab = "pokemon" | "trainers" | "artists";
@@ -16,8 +17,9 @@ const KANTO =
     .split(" ")
     .map((n) => n.replace("_", " "));
 
+// Імена тренерів, міст, регіонів і команд — власні назви з Pokémon, не перекладаємо; описові підписи — через tk().
 const TRAINERS: [string, string][] = [
-  ["Team Rocket", "Kanto villains"],
+  ["Team Rocket", tk("Kanto villains")],
   ["Brock", "Pewter City Gym"],
   ["Misty", "Cerulean City Gym"],
   ["Lt. Surge", "Vermilion City Gym"],
@@ -26,7 +28,7 @@ const TRAINERS: [string, string][] = [
   ["Sabrina", "Saffron City Gym"],
   ["Blaine", "Cinnabar Island Gym"],
   ["Giovanni", "Viridian City Gym"],
-  ["Cynthia", "Sinnoh Champion"],
+  ["Cynthia", tk("Sinnoh Champion")],
   ["N", "Team Plasma"],
   ["Lillie", "Alola"],
   ["Marnie", "Galar"],
@@ -52,21 +54,26 @@ export default function Atlas() {
 
   const total = tab === "pokemon" ? KANTO.length : tab === "trainers" ? TRAINERS.length : artists?.length ?? 0;
   const got = tab === "pokemon" ? KANTO.filter(has).length : tab === "trainers" ? TRAINERS.filter(([n]) => has(n)).length : 0;
-  const what = tab === "pokemon" ? "Pokémon" : tab;
+  const caption =
+    tab === "pokemon"
+      ? t("Pokémon with a card in your collection")
+      : tab === "trainers"
+        ? t("trainers with a card in your collection")
+        : t("artists with a card in your collection");
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <SearchField value={query} onChangeText={setQuery} placeholder="Pokémon, trainer or artist" />
+      <SearchField value={query} onChangeText={setQuery} placeholder={t("Pokémon, trainer or artist")} />
       <Segmented<Tab>
         value={tab}
-        onChange={(t) => {
-          setTab(t);
+        onChange={(next) => {
+          setTab(next);
           setQuery("");
         }}
         options={[
-          { value: "pokemon", label: "Pokémon" },
-          { value: "trainers", label: "Trainers" },
-          { value: "artists", label: "Artists" },
+          { value: "pokemon", label: t("Pokémon") },
+          { value: "trainers", label: t("Trainers") },
+          { value: "artists", label: t("Artists") },
         ]}
       />
       <Card style={{ flexDirection: "row", alignItems: "center" }}>
@@ -75,7 +82,7 @@ export default function Atlas() {
             {got}
             <Text style={[styles.muted, { fontSize: 16 }]}>/{total}</Text>
           </Text>
-          <Text style={styles.muted}>{what} with a card in your collection</Text>
+          <Text style={styles.muted}>{caption}</Text>
         </View>
         <Ring pct={total ? got / total : 0} />
       </Card>
@@ -84,7 +91,7 @@ export default function Atlas() {
         <Card>
           <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
             <Text style={styles.h3}>
-              Kanto <Text style={[styles.muted, { fontSize: 11, letterSpacing: 1 }]}>GEN I</Text>
+              Kanto <Text style={[styles.muted, { fontSize: 11, letterSpacing: 1 }]}>{t("GEN I")}</Text>
             </Text>
             <Text style={styles.muted}>
               {got}/{KANTO.length}
@@ -113,7 +120,7 @@ export default function Atlas() {
       {tab === "trainers" && (
         <View style={styles.listGroup}>
           {TRAINERS.filter(([n]) => !q || n.toLowerCase().includes(q)).map(([n, sub], i, arr) => (
-            <Row key={n} title={n} subtitle={sub} owned={has(n)} last={i === arr.length - 1} onPress={() => setPick({ kind: "name", value: n })} />
+            <Row key={n} title={n} subtitle={t(sub)} owned={has(n)} last={i === arr.length - 1} onPress={() => setPick({ kind: "name", value: n })} />
           ))}
         </View>
       )}
@@ -127,7 +134,7 @@ export default function Atlas() {
               .filter((a) => !q || a.toLowerCase().includes(q))
               .slice(0, 60)
               .map((a, i, arr) => (
-                <Row key={a} title={a} subtitle="Illustrator" last={i === arr.length - 1} onPress={() => setPick({ kind: "illustrator", value: a })} />
+                <Row key={a} title={a} subtitle={t("Illustrator")} last={i === arr.length - 1} onPress={() => setPick({ kind: "illustrator", value: a })} />
               ))}
           </View>
         ))}
@@ -177,13 +184,13 @@ function PickResults({ pick, onBack }: { pick: Pick; onBack: () => void }) {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <Chip label="‹ Atlas" onPress={onBack} />
+        <Chip label={t("‹ Atlas")} onPress={onBack} />
         <Text style={styles.h2} numberOfLines={1}>
           {pick.value}
         </Text>
       </View>
-      {!cards && <Loading label="Finding cards…" />}
-      {cards && cards.length === 0 && <EmptyState art="search" title="No cards found" />}
+      {!cards && <Loading label={t("Finding cards…")} />}
+      {cards && cards.length === 0 && <EmptyState art="search" title={t("No cards found")} />}
       {cards && cards.length > 0 && (
         <CardGrid
           cards={cards.map((c) => ({

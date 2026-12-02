@@ -353,14 +353,14 @@ curl -X DELETE http://127.0.0.1:8000/portfolio/2 -H "X-Device-Id: $DEVICE_ID"
 
 ### GET /me/export — усі дані користувача
 
-`{"profile": {...як /me}, "portfolio": [...], "scans": [...]}` — портфель (картка, кількість, ціна купівлі, стан, грейд, дата) і історія сканів (дата, що розпізнано, впевненість). Для кнопки «Завантажити мої дані».
+`{"profile": {...як /me}, "public_profile": {...} | null, "portfolio": [...], "card_marks": [...], "scans": [...]}` — портфель (картка, кількість, ціна купівлі, стан, грейд, дата), збережені картки й теги, публічний профіль і історія сканів (дата, що розпізнано, впевненість). Для кнопки «Завантажити мої дані».
 
 ### POST /me/claim-device — перенести колекцію з пристрою в акаунт
 
-Заголовки: `Authorization: Bearer <токен>` **і** `X-Device-Id`. Викликати одразу після входу або реєстрації: картки, зібрані без реєстрації, переходять в акаунт, профіль пристрою видаляється. Повторний виклик безпечний.
+Заголовки: `Authorization: Bearer <токен>` **і** `X-Device-Id`. Викликати одразу після входу або реєстрації: картки, зібрані без реєстрації (і збережені картки з тегами), переходять в акаунт, профіль пристрою видаляється. Повторний виклик безпечний.
 
 ```json
-{"moved_items": 2}
+{"moved_items": 2, "moved_marks": 1}
 ```
 
 Без токена акаунта або без коректного `X-Device-Id` — `400`.
@@ -368,6 +368,71 @@ curl -X DELETE http://127.0.0.1:8000/portfolio/2 -H "X-Device-Id: $DEVICE_ID"
 ### DELETE /me — видалити акаунт
 
 `204`. Видаляє профіль і портфель; історія сканів знеособлюється. Після цього застосунок має вийти з Supabase (`signOut`). Кнопка «Видалити акаунт» обов'язкова для App Store.
+
+## Збережені картки й теги (вішліст)
+
+Працює і без реєстрації (`X-Device-Id`), і з акаунтом. Теги: `looking` (шукаю), `selling` (продаю), `trading` (обміняю), `just_got` (щойно отримав), `to_grade` (на грейдинг). Картки з тегами видно в публічному профілі.
+
+### GET /marks
+
+`{"items": [{"card_id": "sv3pt5-25", "name": "Charmander", "set_name": "151", "image": "https://assets.tcgdex.net/en/sv/sv3pt5/25/high.webp", "saved": true, "tags": ["looking"], "updated_at": "..."}]}`
+
+### PUT /marks/{card_id}
+
+Тіло: `{"saved": true, "tags": ["looking", "trading"], "name": "...", "set_name": "...", "image": "https://assets.tcgdex.net/..."}` (усі поля необов'язкові; `name`/`image` потрібні лише для карток, яких немає в каталозі цін). Відповідь — позначка або `null`, якщо після зміни вона порожня (не збережена і без тегів) і тому видалена.
+
+### DELETE /marks/{card_id} — `204`.
+
+## Профіль і друзі
+
+Потрібен акаунт: без нього `403` з `code: "account_required"`. Профіль створюється автоматично (`@collector123456`), нік можна змінити.
+
+| Запит | Що робить |
+|---|---|
+| `GET /me/profile` | мій профіль `{"handle", "display_name", "city", "bio"}` |
+| `PUT /me/profile` | змінити; `handle` — 3–30 символів `a-z0-9_.`; зайнятий — `409 handle_taken` |
+| `GET /users/search?q=` | пошук за ніком або ім'ям; кожен з `relation`: `self` / `friend` / `incoming` / `outgoing` / `none` і `request_id` |
+| `GET /users/{handle}` | публічний профіль: + `friends_count`, `tagged_cards`, `hosting` (майбутні публічні івенти). Без акаунта теж працює |
+| `GET /friends` | `{"friends": [...], "incoming": [{id, user, created_at}], "outgoing": [...]}` |
+| `POST /friends/requests` | `{"handle": "ash.binder"}`; якщо людина вже надіслала запит вам — ви одразу друзі |
+| `POST /friends/requests/{id}/accept` | прийняти вхідний запит |
+| `DELETE /friends/requests/{id}` | відхилити вхідний або скасувати свій |
+| `DELETE /friends/{handle}` | прибрати з друзів |
+
+## Івенти
+
+Перегляд — без акаунта; створення, RSVP і запрошення — з акаунтом. Видимість: `public` (усім), `friends` (друзям хоста й запрошеним), `private` (лише запрошеним). Категорії: `tournament`, `trade_night`, `meetup`, `card_show`, `release`, `other`. Обкладинки: `navy`, `gold`, `sky`, `sunset`, `forest`, `berry`. Час — ISO 8601 з часовим поясом.
+
+### GET /events
+
+Параметри: `scope` (`all` — майбутні, за замовчуванням; `going`, `interested`, `invited`, `hosting`, `past`), `city`, `q` (назва, місце, адреса, хост), `category` (можна кілька), `bbox=min_lat,min_lng,max_lat,max_lng` (для карти), `starts_after`, `starts_before`, `limit` (≤100), `offset`.
+
+```json
+{"items": [{"id": 1, "title": "Pokémon Trade Night Warsaw", "category": "trade_night", "starts_at": "...", "ends_at": "...",
+  "city": "Warsaw", "venue": "...", "address": "...", "lat": 52.22, "lng": 21.01, "capacity": 60, "entry_fee": null,
+  "visibility": "public", "cover": "gold", "host": {"handle": "mintbinder", ...}, "going_count": 3, "interested_count": 0,
+  "my_status": null, "is_host": false, "friends_going": []}], "total": 12}
+```
+
+### GET /events/cities
+
+Міста з майбутніми івентами: `[{"city": "Warsaw", "count": 3, "lat": 52.22, "lng": 21.01}]`.
+
+### GET /events/{id}
+
+Як у списку, плюс `description`, `going` (хто йде), `invited_by`, `can_invite`. Приватний чужий івент — `404`.
+
+### POST /events, PATCH /events/{id}, DELETE /events/{id}
+
+Тіло POST: `title` (3–120), `category`, `starts_at`, `ends_at?`, `city`, `venue?`, `address?`, `lat`, `lng`, `capacity?`, `entry_fee?`, `visibility`, `cover`, `description?`. PATCH — будь-які з цих полів. Редагувати й видаляти може лише хост (`403`). Хост автоматично «going».
+
+### PUT /events/{id}/rsvp
+
+`{"status": "going" | "interested" | "declined" | "none"}`. Місць немає — `409 event_full`. Повертає оновлений івент.
+
+### POST /events/{id}/invites
+
+`{"handles": ["ash.binder", "misty_holo"]}` — запросити друзів (лише друзів; запрошувати може хост або той, хто йде). Відповідь: `{"invited": 2, "skipped": []}`.
 
 ## Обмеження MVP
 

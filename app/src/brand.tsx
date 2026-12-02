@@ -2,6 +2,7 @@
 import { Image } from "expo-image";
 import { Text, View } from "react-native";
 
+import { tk } from "./i18n";
 import { colors, fonts } from "./ui";
 
 export function Logo({ size = 34 }: { size?: number }) {
@@ -16,4 +17,5 @@ export function Logo({ size = 34 }: { size?: number }) {
   );
 }
 
-export const SLOGAN = "Know the value. Seize the moment.";
+/** Показувати як t(SLOGAN) — переклад під час рендера. */
+export const SLOGAN = tk("Know the value. Seize the moment.");

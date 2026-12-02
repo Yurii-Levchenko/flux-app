@@ -1,5 +1,20 @@
 // Каталог карток і сетів напряму з TCGdex (безкоштовний, без ключа, CORS дозволено). Ціни — через наш бекенд.
+import { lang as uiLang, t } from "./i18n";
+
 export type Lang = "en" | "ja";
+
+/**
+ * Підпис мови карток для вкладок («English» / «Japanese»). Ключ «English» у спільному словнику — назва мови
+ * в перемикачі (лишається «English»), а тут потрібні «Англійські», тому для української — окремий ключ.
+ */
+export const cardLangLabel = (l: Lang): string => (l === "ja" ? t("Japanese") : uiLang === "uk" ? t("English cards") : "English");
+
+/**
+ * Короткі слова, які інші розділи перекладають інакше («Name» → «Ім'я» людини, «Saved» → «Збережено»).
+ * Англійською показуємо як є, українською — окремий ключ зі словника карток.
+ */
+export const sortByNameLabel = (): string => (uiLang === "uk" ? t("Name (card sort)") : "Name");
+export const savedTabLabel = (): string => (uiLang === "uk" ? t("Saved (collection tab)") : "Saved");
 
 export type SetBrief = {
   id: string;
@@ -57,6 +72,25 @@ export async function listSets(lang: Lang): Promise<SetBrief[]> {
   const [sets, skip] = await Promise.all([get<SetBrief[]>(`/${lang}/sets`), pocketSetIds(lang)]);
   return sets.filter((s) => !skip.has(s.id) && s.cardCount.total > 0).reverse();
 }
+
+export type Serie = { id: string; name: string };
+
+/** Серії (епохи: Scarlet & Violet, Sword & Shield…) і до якої серії належить кожен сет — для фільтра в Sets. */
+export async function seriesIndex(lang: Lang): Promise<{ series: Serie[]; setSerie: Map<string, string> }> {
+  const list = await get<Serie[]>(`/${lang}/series`);
+  const visible = list.filter((s) => s.id !== "tcgp");
+  const details = await Promise.all(
+    visible.map((s) => get<{ sets: { id: string }[] }>(`/${lang}/series/${encodeURIComponent(s.id)}`).catch(() => ({ sets: [] }))),
+  );
+  const setSerie = new Map<string, string>();
+  details.forEach((d, i) => d.sets.forEach((set) => setSerie.set(set.id, visible[i].id)));
+  // Від нових до старих — як і сети.
+  return { series: visible.filter((s, i) => details[i].sets.length > 0).reverse(), setSerie };
+}
+
+/** Промо, енергії, тренерські набори — не «основні» сети. */
+export const isSpecialSet = (s: { id: string; name: string }) =>
+  /promo|energ|trainer kit|mcdonald|black star|starter|deck|collection|futsal|jumbo/i.test(s.name) || /p$/.test(s.id);
 
 export const getSet = (lang: Lang, id: string) => get<SetDetail>(`/${lang}/sets/${encodeURIComponent(id)}`);
 

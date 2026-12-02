@@ -1,24 +1,27 @@
-// Нижня панель: Home · Collection · [Скан] · Sets · Search. Кнопка скану — золота, по центру.
+// Нижня панель: Home · Collection · [Скан] · Sets · Events. Кнопка скану — золота, по центру.
+// Search — теж вкладка (зберігає стан пошуку), але в панелі її немає: відкривається з шапок екранів.
 import { Ionicons } from "@expo/vector-icons";
 import type { BottomTabBarProps } from "expo-router/tabs";
 import { Tabs, router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { t, tk } from "../../src/i18n";
 import { colors, fonts, styles, type IconName } from "../../src/ui";
 
 const TABS: Record<string, { label: string; icon: IconName; active: IconName }> = {
-  index: { label: "Home", icon: "home-outline", active: "home" },
-  collection: { label: "Collection", icon: "copy-outline", active: "copy" },
-  sets: { label: "Sets", icon: "layers-outline", active: "layers" },
-  search: { label: "Search", icon: "search-outline", active: "search" },
+  index: { label: tk("Home"), icon: "home-outline", active: "home" },
+  collection: { label: tk("Collection"), icon: "copy-outline", active: "copy" },
+  sets: { label: tk("Sets"), icon: "layers-outline", active: "layers" },
+  events: { label: tk("Events"), icon: "calendar-outline", active: "calendar" },
 };
 
 function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
-  const item = (index: number) => {
+  const item = (name: string) => {
+    const index = state.routes.findIndex((r) => r.name === name);
     const route = state.routes[index];
-    const meta = TABS[route.name];
+    const meta = TABS[name];
     const focused = state.index === index;
     return (
       <Pressable
@@ -33,8 +36,8 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
         <View style={focused ? { backgroundColor: colors.blueSoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 3 } : { paddingVertical: 3 }}>
           <Ionicons name={focused ? meta.active : meta.icon} size={21} color={focused ? colors.navy : colors.muted} />
         </View>
-        <Text style={{ fontSize: 11, fontFamily: focused ? fonts.extrabold : fonts.semibold, color: focused ? colors.navy : colors.muted }}>
-          {meta.label}
+        <Text numberOfLines={1} style={{ fontSize: 11, fontFamily: focused ? fonts.extrabold : fonts.semibold, color: focused ? colors.navy : colors.muted }}>
+          {t(meta.label)}
         </Text>
       </Pressable>
     );
@@ -59,15 +62,15 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
           },
         ]}
       >
-        {item(0)}
-        {item(1)}
+        {item("index")}
+        {item("collection")}
         <View style={{ width: 76 }} />
-        {item(2)}
-        {item(3)}
+        {item("sets")}
+        {item("events")}
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Scan a card"
+        accessibilityLabel={t("Scan a card")}
         onPress={() => router.push("/scan")}
         style={({ pressed }) => [
           styles.shadow,
@@ -87,7 +90,7 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
           pressed && { transform: [{ scale: 0.96 }] },
         ]}
       >
-        <Ionicons name="scan" size={28} color={colors.navyDark} />
+        <Ionicons name="scan" size={28} color="#122F5F" />
       </Pressable>
     </View>
   );
@@ -96,10 +99,11 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
 export default function TabsLayout() {
   return (
     <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}>
-      <Tabs.Screen name="index" options={{ title: "Home" }} />
-      <Tabs.Screen name="collection" options={{ title: "Collection" }} />
-      <Tabs.Screen name="sets" options={{ title: "Sets" }} />
-      <Tabs.Screen name="search" options={{ title: "Search" }} />
+      <Tabs.Screen name="index" options={{ title: t("Home") }} />
+      <Tabs.Screen name="collection" options={{ title: t("Collection") }} />
+      <Tabs.Screen name="sets" options={{ title: t("Sets") }} />
+      <Tabs.Screen name="events" options={{ title: t("Events") }} />
+      <Tabs.Screen name="search" options={{ title: t("Search"), href: null }} />
     </Tabs>
   );
 }

@@ -1,8 +1,15 @@
-// Налаштування користувача на пристрої: валюта цін і перемикачі сповіщень.
+// Налаштування користувача на пристрої: тема, мова, валюта цін, перемикачі сповіщень, чи пройдено онбординг.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 
+import type { LangPref } from "./i18n";
+
+export type ThemePref = "system" | "light" | "dark";
+
 export type Prefs = {
+  theme: ThemePref;
+  language: LangPref;
+  onboarded: boolean;
   currency: "USD" | "EUR"; // USD — TCGplayer, EUR — Cardmarket
   dailySummary: boolean;
   targetReached: boolean;
@@ -11,24 +18,26 @@ export type Prefs = {
 };
 
 const KEY = "mintbinder.prefs";
-const DEFAULTS: Prefs = { currency: "USD", dailySummary: false, targetReached: true, priceAlerts: true, sounds: true };
+const DEFAULTS: Prefs = { theme: "system", language: "system", onboarded: false, currency: "USD", dailySummary: false, targetReached: true, priceAlerts: true, sounds: true };
 
 let current: Prefs = DEFAULTS;
-let loaded = false;
+let loading: Promise<Prefs> | null = null;
+let ready = false;
 const listeners = new Set<(p: Prefs) => void>();
 
-async function load(): Promise<Prefs> {
-  if (!loaded) {
-    loaded = true;
+export function loadPrefs(): Promise<Prefs> {
+  loading ??= (async () => {
     try {
       const raw = await AsyncStorage.getItem(KEY);
       if (raw) current = { ...DEFAULTS, ...JSON.parse(raw) };
     } catch {
       // без збережених налаштувань працюємо зі стандартними
     }
+    ready = true;
     listeners.forEach((l) => l(current));
-  }
-  return current;
+    return current;
+  })();
+  return loading;
 }
 
 export async function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): Promise<void> {
@@ -41,10 +50,13 @@ export function usePrefs(): Prefs {
   const [prefs, setPrefs] = useState(current);
   useEffect(() => {
     listeners.add(setPrefs);
-    load().then(setPrefs);
+    loadPrefs().then(setPrefs);
     return () => {
       listeners.delete(setPrefs);
     };
   }, []);
   return prefs;
 }
+
+/** Налаштування вже прочитано з пам'яті пристрою (корінь застосунку чекає на це, щоб не блимала тема). */
+export const prefsLoaded = () => ready;

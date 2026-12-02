@@ -10,6 +10,7 @@ import { EventList, EventRow, EventTimeline } from "../../src/EventCard";
 import { EventsMap } from "../../src/EventsMap";
 import { CATEGORIES, category, cityName } from "../../src/events";
 import { t, tn } from "../../src/i18n";
+import { FilterButton } from "../../src/CardFilters";
 import { Sheet } from "../../src/Sheet";
 import { useSession } from "../../src/supabase";
 import type { CityCount, EventCategory, EventScope, EventSummary } from "../../src/types";
@@ -116,16 +117,13 @@ export default function Events() {
           placeholder={t("Search events, venues, hosts")}
           autoFocus
           right={
-            <Pressable
+            <FilterButton
+              count={n}
               onPress={() => {
                 setDraft(filters);
                 setSheet(true);
               }}
-              hitSlop={8}
-              accessibilityLabel={t("Filters")}
-            >
-              <Text style={{ fontFamily: fonts.extrabold, color: colors.navy, fontSize: 14 }}>{n ? t("Filters · {n}", { n }) : t("Filters")}</Text>
-            </Pressable>
+            />
           }
         />
       )}

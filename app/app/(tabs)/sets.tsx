@@ -7,6 +7,7 @@ import { cardLangLabel, isSpecialSet, listSets, seriesIndex, setIdOf, type Lang,
 import { useCollection } from "../../src/collection";
 import { lang as uiLang, t, tk, tn } from "../../src/i18n";
 import { SetTile } from "../../src/sets";
+import { FilterButton } from "../../src/CardFilters";
 import { Sheet } from "../../src/Sheet";
 import { Button, Chip, EmptyState, ErrorBox, LargeHeader, Loading, SearchField, SectionLabel, Segmented, colors, fonts, styles } from "../../src/ui";
 
@@ -104,16 +105,13 @@ export default function Sets() {
           onChangeText={setQuery}
           placeholder={t("Search sets")}
           right={
-            <Pressable
+            <FilterButton
+              count={nFilters}
               onPress={() => {
                 setDraft(filters);
                 setSheet(true);
               }}
-              hitSlop={8}
-              accessibilityLabel={t("Filters")}
-            >
-              <Text style={{ fontFamily: fonts.extrabold, color: colors.navy, fontSize: 14 }}>{nFilters ? t("Filters · {n}", { n: nFilters }) : t("Filters")}</Text>
-            </Pressable>
+            />
           }
         />
         {nFilters > 0 && (

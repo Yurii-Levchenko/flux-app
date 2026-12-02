@@ -71,10 +71,6 @@ export default function Home() {
               layout="3"
               cards={items.slice(0, 6).map(portfolioTile)}
             />
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <Button title={t("Scan more")} icon="scan" variant="gold" onPress={() => router.push("/scan")} style={{ flex: 1 }} />
-              <Button title={t("Search")} icon="search" variant="secondary" onPress={() => router.push("/search")} style={{ flex: 1 }} />
-            </View>
           </>
         )}
         {error && <Text style={[styles.muted, { textAlign: "center" }]}>{error}</Text>}

@@ -103,7 +103,9 @@ export default function TabsLayout() {
       <Tabs.Screen name="collection" options={{ title: t("Collection") }} />
       <Tabs.Screen name="sets" options={{ title: t("Sets") }} />
       <Tabs.Screen name="events" options={{ title: t("Events") }} />
-      <Tabs.Screen name="search" options={{ title: t("Search"), href: null }} />
+      {/* Без `href: null`: у expo-router 58 він робить екран прихованим, і перехід на /search
+          перекидає назад на головну. Панель кастомна й малює лише вкладки з TABS, тож Search там і так немає. */}
+      <Tabs.Screen name="search" options={{ title: t("Search") }} />
     </Tabs>
   );
 }

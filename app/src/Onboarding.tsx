@@ -63,13 +63,17 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 24, gap: 14, maxWidth: 560, width: "100%", alignSelf: "center" }}>
         <View style={{ alignItems: "center", marginBottom: 10 }}>
-          <View style={{ width: 120, height: 120, borderRadius: 36, backgroundColor: colors.hero, alignItems: "center", justifyContent: "center" }}>
-            {index === 0 ? (
-              <Image source={require("../assets/logo-icon.png")} style={{ width: 84, height: 84 }} resizeMode="contain" />
-            ) : (
+          {index === 0 ? (
+            // logo-icon.png — уже готова іконка із заокругленими кутами на білому тлі: показуємо її саму на весь розмір
+            // і обрізаємо кути трохи ширшим радіусом, щоб біле тло в кутах не просвічувало.
+            <View style={{ width: 120, height: 120, borderRadius: 30, overflow: "hidden", backgroundColor: colors.hero }}>
+              <Image source={require("../assets/logo-icon.png")} style={{ width: 128, height: 128, margin: -4 }} resizeMode="cover" />
+            </View>
+          ) : (
+            <View style={{ width: 120, height: 120, borderRadius: 36, backgroundColor: colors.hero, alignItems: "center", justifyContent: "center" }}>
               <Ionicons name={slide.icon} size={54} color={colors.gold} />
-            )}
-          </View>
+            </View>
+          )}
         </View>
         <Text style={{ fontFamily: fonts.extrabold, color: colors.goldDark, fontSize: 13, letterSpacing: 1.2, textAlign: "center" }}>
           {t(slide.kicker).toUpperCase()}

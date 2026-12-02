@@ -31,7 +31,6 @@ export const ukCards: Record<string, string> = {
   "Sealed products": "Запечатані товари",
   "Collection value": "Вартість колекції",
   "✨ Fresh Catch": "✨ Свіжий улов",
-  "Scan more": "Сканувати ще",
   "Explore": "Огляд",
   "Events near you": "Події поруч",
   "Trade nights, tournaments, card shows": "Вечори обміну, турніри, виставки карток",

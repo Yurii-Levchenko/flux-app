@@ -1,28 +1,96 @@
 // Collection: Cards / Slabs / Saved / Sealed. Слаби — грейдовані картки з портфеля; Saved — вішліст і теги.
+// Для Cards і Slabs: пошук (назва або сет) і фільтри в шторці — сортування, сети, теги, грейдингова компанія.
 import { router } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
 
+import { FilterButton, TagChips } from "../../src/CardFilters";
 import { SavedList } from "../../src/SavedList";
 import { CardGrid, type Layout } from "../../src/cards";
 import { savedTabLabel } from "../../src/catalog";
 import { useCollection } from "../../src/collection";
-import { t, tn } from "../../src/i18n";
+import { t, tk, tn } from "../../src/i18n";
+import { tagLabel, useMarks } from "../../src/marks";
 import { portfolioTile } from "../../src/portfolioTiles";
+import { Sheet } from "../../src/Sheet";
 import { comingSoon } from "../../src/toast";
-import { Button, Card, Chip, EmptyState, ErrorBox, IconButton, LargeHeader, Loading, Pill, Segmented, colors, money, styles } from "../../src/ui";
+import type { CardTag, PortfolioItem } from "../../src/types";
+import { Button, Card, Chip, EmptyState, ErrorBox, IconButton, LargeHeader, Loading, Pill, SearchField, SectionLabel, Segmented, colors, money, styles } from "../../src/ui";
 
 type Kind = "cards" | "slabs" | "saved" | "sealed";
+type Sort = "recent" | "value_desc" | "value_asc" | "name";
+type Filters = { sort: Sort; sets: string[]; tags: CardTag[]; graders: string[] };
+const NONE: Filters = { sort: "recent", sets: [], tags: [], graders: [] };
+const SORTS: { value: Sort; label: string }[] = [
+  { value: "recent", label: tk("Recently added") },
+  { value: "value_desc", label: tk("Value: high to low") },
+  { value: "value_asc", label: tk("Value: low to high") },
+  { value: "name", label: tk("Name A–Z") },
+];
+const activeCount = (f: Filters) => (f.sort !== "recent" ? 1 : 0) + f.sets.length + f.tags.length + f.graders.length;
+const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+
+function sortItems(items: PortfolioItem[], sort: Sort): PortfolioItem[] {
+  const list = [...items];
+  switch (sort) {
+    case "value_desc":
+      return list.sort((a, b) => (b.total_value ?? -1) - (a.total_value ?? -1));
+    case "value_asc":
+      // без ціни — в кінці
+      return list.sort((a, b) => (a.total_value ?? Number.MAX_VALUE) - (b.total_value ?? Number.MAX_VALUE));
+    case "name":
+      return list.sort((a, b) => a.name.localeCompare(b.name));
+    default:
+      return list.sort((a, b) => b.added_at.localeCompare(a.added_at));
+  }
+}
 
 export default function Collection() {
   const { data, error, loading, refresh } = useCollection();
+  const marks = useMarks().items;
   const [kind, setKind] = useState<Kind>("cards");
   const [layout, setLayout] = useState<Layout>("3");
+  const [query, setQuery] = useState("");
+  const [filters, setFilters] = useState<Filters>(NONE);
+  const [draft, setDraft] = useState<Filters>(NONE);
+  const [sheet, setSheet] = useState(false);
 
   const raw = data?.items.filter((i) => i.condition === "raw") ?? [];
   const slabs = data?.items.filter((i) => i.condition === "graded") ?? [];
-  const shown = kind === "cards" ? raw : slabs;
+  const all = kind === "cards" ? raw : slabs;
+
+  // Варіанти для шторки — лише те, що справді є в цій частині колекції.
+  const options = useMemo(() => {
+    const sets = new Map<string, number>();
+    const graders = new Map<string, number>();
+    const tags = new Map<CardTag, number>();
+    for (const i of all) {
+      if (i.set_name) sets.set(i.set_name, (sets.get(i.set_name) ?? 0) + 1);
+      if (i.grade_company) graders.set(i.grade_company, (graders.get(i.grade_company) ?? 0) + 1);
+      marks.get(i.card_id)?.tags.forEach((tag) => tags.set(tag, (tags.get(tag) ?? 0) + 1));
+    }
+    return { sets: [...sets].sort((a, b) => a[0].localeCompare(b[0])), graders: [...graders].sort(), tags };
+  }, [all, marks]);
+
+  const shown = useMemo(() => {
+    let list = all;
+    const q = query.trim().toLowerCase();
+    if (q) list = list.filter((i) => i.name.toLowerCase().includes(q) || (i.set_name ?? "").toLowerCase().includes(q));
+    if (filters.sets.length) list = list.filter((i) => i.set_name && filters.sets.includes(i.set_name));
+    if (filters.graders.length && kind === "slabs") list = list.filter((i) => i.grade_company && filters.graders.includes(i.grade_company));
+    if (filters.tags.length) list = list.filter((i) => marks.get(i.card_id)?.tags.some((tag) => filters.tags.includes(tag)));
+    return sortItems(list, filters.sort);
+  }, [all, query, filters, marks, kind]);
+
   const qty = shown.reduce((n, i) => n + i.quantity, 0);
+  const n = activeCount(filters);
+  const narrowed = n > 0 || query.trim().length > 0;
+
+  function switchKind(k: Kind) {
+    setKind(k);
+    setQuery("");
+    setFilters(NONE); // у карток і слабів різні сети/компанії — фільтри не переносимо
+  }
 
   return (
     <View style={styles.screen}>
@@ -37,11 +105,12 @@ export default function Collection() {
       />
       <ScrollView
         contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={refresh} tintColor={colors.navy} />}
       >
         <Segmented<Kind>
           value={kind}
-          onChange={setKind}
+          onChange={switchKind}
           options={[
             { value: "cards", label: t("Cards") },
             { value: "slabs", label: t("Slabs") },
@@ -49,24 +118,61 @@ export default function Collection() {
             { value: "sealed", label: t("Sealed") },
           ]}
         />
-        {kind !== "saved" && kind !== "sealed" && (
-        <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-          <Chip label={t("All")} active onPress={() => undefined} />
-          <Chip label={t("＋ Binder")} onPress={() => comingSoon(t("Binders"))} />
-          <View style={{ flex: 1 }} />
-          {(kind === "cards" || kind === "slabs") && shown.length > 0 && (
-            <Segmented<Layout>
-              value={layout}
-              onChange={setLayout}
-              style={{ width: 150 }}
-              options={[
-                { value: "2", label: "", icon: "grid-outline" },
-                { value: "3", label: "", icon: "apps-outline" },
-                { value: "list", label: "", icon: "list-outline" },
-              ]}
+
+        {(kind === "cards" || kind === "slabs") && all.length > 0 && (
+          <>
+            <SearchField
+              value={query}
+              onChangeText={setQuery}
+              placeholder={t("Search by card or set")}
+              right={
+                <FilterButton
+                  count={n}
+                  onPress={() => {
+                    setDraft(filters);
+                    setSheet(true);
+                  }}
+                />
+              }
             />
-          )}
-        </View>
+            {n > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {filters.sort !== "recent" && (
+                  <Chip label={`${t(SORTS.find((s) => s.value === filters.sort)!.label)} ✕`} active onPress={() => setFilters({ ...filters, sort: "recent" })} />
+                )}
+                {filters.sets.map((s) => (
+                  <Chip key={s} label={`${s} ✕`} active onPress={() => setFilters({ ...filters, sets: toggle(filters.sets, s) })} />
+                ))}
+                {filters.graders.map((g) => (
+                  <Chip key={g} label={`${g} ✕`} active onPress={() => setFilters({ ...filters, graders: toggle(filters.graders, g) })} />
+                ))}
+                {filters.tags.map((tag) => (
+                  <Chip key={tag} label={`${tagLabel(tag)} ✕`} active onPress={() => setFilters({ ...filters, tags: toggle(filters.tags, tag) })} />
+                ))}
+                <Chip label={t("Clear all")} onPress={() => setFilters(NONE)} />
+              </ScrollView>
+            )}
+          </>
+        )}
+
+        {kind !== "saved" && kind !== "sealed" && (
+          <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+            <Chip label={t("All")} active onPress={() => undefined} />
+            <Chip label={t("＋ Binder")} onPress={() => comingSoon(t("Binders"))} />
+            <View style={{ flex: 1 }} />
+            {(kind === "cards" || kind === "slabs") && all.length > 0 && (
+              <Segmented<Layout>
+                value={layout}
+                onChange={setLayout}
+                style={{ width: 150 }}
+                options={[
+                  { value: "2", label: "", icon: "grid-outline" },
+                  { value: "3", label: "", icon: "apps-outline" },
+                  { value: "list", label: "", icon: "list-outline" },
+                ]}
+              />
+            )}
+          </View>
         )}
 
         {kind === "saved" && <SavedList />}
@@ -74,19 +180,32 @@ export default function Collection() {
         {error && kind !== "saved" && <ErrorBox message={error} onRetry={refresh} />}
         {!data && loading && <Loading label={t("Loading your collection…")} />}
 
-        {data && (kind === "cards" || kind === "slabs") && shown.length > 0 && (
+        {data && (kind === "cards" || kind === "slabs") && all.length > 0 && (
           <>
             <Card style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
               <View>
-                <Text style={styles.muted}>{kind === "cards" ? t("Cards value") : t("Slabs value")}</Text>
+                <Text style={styles.muted}>{narrowed ? t("Value of shown cards") : kind === "cards" ? t("Cards value") : t("Slabs value")}</Text>
                 <Text style={styles.big}>{money(shown.reduce((sum, i) => sum + (i.total_value ?? 0), 0), data.currency)}</Text>
               </View>
               <View style={{ alignItems: "flex-end", gap: 4 }}>
                 <Pill label={tn(qty, "{n} card", "{n} cards")} />
-                {data.unpriced_items > 0 && <Text style={[styles.muted, { fontSize: 11 }]}>{t("{n} without price", { n: data.unpriced_items })}</Text>}
+                {!narrowed && data.unpriced_items > 0 && <Text style={[styles.muted, { fontSize: 11 }]}>{t("{n} without price", { n: data.unpriced_items })}</Text>}
               </View>
             </Card>
-            <CardGrid layout={layout} cards={shown.map(portfolioTile)} />
+            {shown.length === 0 ? (
+              <EmptyState art="search" title={t("No cards match")} text={t("Try another search or remove a filter.")}>
+                <Button
+                  title={t("Clear search and filters")}
+                  variant="secondary"
+                  onPress={() => {
+                    setQuery("");
+                    setFilters(NONE);
+                  }}
+                />
+              </EmptyState>
+            ) : (
+              <CardGrid layout={layout} cards={shown.map(portfolioTile)} />
+            )}
           </>
         )}
 
@@ -107,6 +226,37 @@ export default function Collection() {
           </EmptyState>
         )}
       </ScrollView>
+
+      <Sheet visible={sheet} title={t("Filter cards")} onClose={() => setSheet(false)} onReset={() => setDraft(NONE)} canReset={activeCount(draft) > 0} onApply={() => setFilters(draft)}>
+        <SectionLabel>{t("Sort by")}</SectionLabel>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {SORTS.map((s) => (
+            <Chip key={s.value} label={t(s.label)} active={draft.sort === s.value} onPress={() => setDraft({ ...draft, sort: s.value })} />
+          ))}
+        </View>
+        {kind === "slabs" && options.graders.length > 0 && (
+          <>
+            <SectionLabel>{t("Grading company")}</SectionLabel>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {options.graders.map(([g, count]) => (
+                <Chip key={g} label={`${g} · ${count}`} active={draft.graders.includes(g)} onPress={() => setDraft({ ...draft, graders: toggle(draft.graders, g) })} />
+              ))}
+            </View>
+          </>
+        )}
+        <SectionLabel>{t("Tags")}</SectionLabel>
+        <TagChips value={draft.tags} onToggle={(tag) => setDraft({ ...draft, tags: toggle(draft.tags, tag) })} counts={options.tags} />
+        {options.sets.length > 0 && (
+          <>
+            <SectionLabel>{t("Set")}</SectionLabel>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {options.sets.map(([s, count]) => (
+                <Chip key={s} label={`${s} · ${count}`} active={draft.sets.includes(s)} onPress={() => setDraft({ ...draft, sets: toggle(draft.sets, s) })} />
+              ))}
+            </View>
+          </>
+        )}
+      </Sheet>
     </View>
   );
 }

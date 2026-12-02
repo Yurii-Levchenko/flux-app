@@ -1,9 +1,13 @@
 // Сітка карток (2 або 3 в ряд) і список — для колекції, пошуку і сетів.
+// У правому верхньому куті — «є в колекції» і значки тегів картки (шукаю, продаю, обміняю…).
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 
+import { TagIcons } from "./CardFilters";
+import { useMarks } from "./marks";
+import type { CardTag } from "./types";
 import { colors, fonts, styles } from "./ui";
 
 export type Layout = "2" | "3" | "list";
@@ -24,6 +28,8 @@ export type TileCard = {
 const RATIO = 1.395; // пропорції покемон-картки 63×88 мм
 
 export function CardGrid({ cards, layout = "3" }: { cards: TileCard[]; layout?: Layout }) {
+  const marks = useMarks().items;
+  const tagsOf = (c: TileCard): CardTag[] => marks.get(c.cardId)?.tags ?? [];
   if (layout === "list") {
     return (
       <View style={styles.listGroup}>
@@ -39,9 +45,12 @@ export function CardGrid({ cards, layout = "3" }: { cards: TileCard[]; layout?: 
           >
             <Thumb card={c} width={44} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.h3} numberOfLines={1}>
-                {c.name}
-              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Text style={[styles.h3, { flexShrink: 1 }]} numberOfLines={1}>
+                  {c.name}
+                </Text>
+                <TagIcons tags={tagsOf(c)} size={16} row />
+              </View>
               {c.subtitle && (
                 <Text style={styles.muted} numberOfLines={1}>
                   {c.subtitle}
@@ -60,7 +69,7 @@ export function CardGrid({ cards, layout = "3" }: { cards: TileCard[]; layout?: 
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, rowGap: 14 }}>
       {cards.map((c) => (
         <Pressable key={c.key} onPress={() => open(c)} style={({ pressed }) => [{ width }, pressed && { opacity: 0.8 }]}>
-          <Thumb card={c} />
+          <Thumb card={c} tags={tagsOf(c)} />
           <Text style={[styles.muted, { fontSize: 11, marginTop: 6 }]} numberOfLines={1}>
             {c.subtitle}
           </Text>
@@ -73,7 +82,7 @@ export function CardGrid({ cards, layout = "3" }: { cards: TileCard[]; layout?: 
   );
 }
 
-function Thumb({ card, width }: { card: TileCard; width?: number }) {
+function Thumb({ card, width, tags = [] }: { card: TileCard; width?: number; tags?: CardTag[] }) {
   return (
     <View style={{ width: width ?? "100%", aspectRatio: 1 / RATIO }}>
       {card.image ? (
@@ -99,9 +108,14 @@ function Thumb({ card, width }: { card: TileCard; width?: number }) {
           <Text style={{ fontFamily: fonts.extrabold, fontSize: 10, color: colors.gold }}>{card.badge}</Text>
         </View>
       )}
-      {!width && card.owned && (
-        <View style={{ position: "absolute", top: 6, right: 6, backgroundColor: colors.up, borderRadius: 10, width: 20, height: 20, alignItems: "center", justifyContent: "center" }}>
-          <Ionicons name="checkmark" size={13} color="#FFFFFF" />
+      {!width && (card.owned || tags.length > 0) && (
+        <View style={{ position: "absolute", top: 6, right: 6, gap: 3, alignItems: "center" }}>
+          {card.owned && (
+            <View style={{ backgroundColor: colors.up, borderRadius: 10, width: 20, height: 20, alignItems: "center", justifyContent: "center" }}>
+              <Ionicons name="checkmark" size={13} color="#FFFFFF" />
+            </View>
+          )}
+          <TagIcons tags={tags} />
         </View>
       )}
     </View>

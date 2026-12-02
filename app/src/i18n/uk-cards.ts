@@ -254,4 +254,16 @@ export const ukCards: Record<string, string> = {
   "Tap the bookmark on any card to keep it here: your wishlist of cards to buy or pull.": "Торкнися закладки на будь-якій картці, щоб зберегти її тут: це твій список бажань — картки, які хочеш купити чи витягнути.",
   "Open a card and add a tag. Friends see your tags on your profile, so they know what to trade.": "Відкрий картку й додай тег. Друзі бачать твої теги в профілі — і знають, чим із тобою обмінятися.",
   "Find cards": "Знайти картки",
+
+  // Фільтри карток у сеті й колекції (app/set/[id].tsx, app/(tabs)/collection.tsx)
+  "Filter cards": "Фільтри карток",
+  "Name A–Z": "Назва А–Я",
+  "Saved only": "Лише збережені",
+  "A card matches if it has any of the selected tags.": "Картка підходить, якщо має хоч один із вибраних тегів.",
+  "Recently added": "Нещодавно додані",
+  "Value: high to low": "Вартість: від більшої",
+  "Value: low to high": "Вартість: від меншої",
+  "Search by card or set": "Пошук за карткою або сетом",
+  "Value of shown cards": "Вартість показаних карток",
+  "Grading company": "Грейдингова компанія",
 };

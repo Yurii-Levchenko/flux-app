@@ -3,6 +3,7 @@ import { Stack, router, useFocusEffect, useLocalSearchParams } from "expo-router
 import { useCallback, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 
+import { askToSignIn } from "../../src/authGate";
 import { ApiError, acceptFriend, dropFriendRequest, getUser, removeFriend, requestFriend } from "../../src/api";
 import { CardGrid } from "../../src/cards";
 import { EventRow } from "../../src/EventCard";
@@ -31,7 +32,7 @@ export default function UserScreen() {
 
   async function act(fn: () => Promise<unknown>, done: string) {
     if (!session) {
-      router.push("/login");
+      askToSignIn("friends");
       return;
     }
     setBusy(true);

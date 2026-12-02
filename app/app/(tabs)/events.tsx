@@ -4,6 +4,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 
+import { askToSignIn } from "../../src/authGate";
 import { ApiError, getMyProfile, listCities, listEvents } from "../../src/api";
 import { CategoryChips, CityCards, SectionHeader } from "../../src/Discover";
 import { EventList, EventRow, EventTimeline } from "../../src/EventCard";
@@ -23,8 +24,10 @@ const MINE: EventScope[] = ["going", "invited", "hosting", "interested"];
 
 const nActive = (f: Filters) => (f.city ? 1 : 0) + f.categories.length;
 
+// Без акаунта — на вхід із поясненням «Увійди, щоб створити подію»; після входу одразу відкриється форма.
 function newEvent(signedIn: boolean) {
-  router.push(signedIn ? "/event/new" : "/login");
+  if (signedIn) router.push("/event/new");
+  else askToSignIn("create_event");
 }
 
 /** Мої майбутні івенти (іду, запрошений, хост, цікаво) — одним списком за часом. */

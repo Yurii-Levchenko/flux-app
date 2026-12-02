@@ -2,9 +2,10 @@
 // і доступний з Settings → How to use Mintbinder.
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
-import { Image, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { LogoBadge } from "./brand";
 import { t, tk } from "./i18n";
 import { Button, colors, fonts, styles, type IconName } from "./ui";
 
@@ -64,11 +65,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 24, gap: 14, maxWidth: 560, width: "100%", alignSelf: "center" }}>
         <View style={{ alignItems: "center", marginBottom: 10 }}>
           {index === 0 ? (
-            // logo-icon.png — уже готова іконка із заокругленими кутами на білому тлі: показуємо її саму на весь розмір
-            // і обрізаємо кути трохи ширшим радіусом, щоб біле тло в кутах не просвічувало.
-            <View style={{ width: 120, height: 120, borderRadius: 30, overflow: "hidden", backgroundColor: colors.hero }}>
-              <Image source={require("../assets/logo-icon.png")} style={{ width: 128, height: 128, margin: -4 }} resizeMode="cover" />
-            </View>
+            <LogoBadge size={120} />
           ) : (
             <View style={{ width: 120, height: 120, borderRadius: 36, backgroundColor: colors.hero, alignItems: "center", justifyContent: "center" }}>
               <Ionicons name={slide.icon} size={54} color={colors.gold} />

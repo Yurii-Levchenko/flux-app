@@ -3,6 +3,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 
+import { askToSignIn } from "../src/authGate";
 import { ApiError, acceptFriend, dropFriendRequest, getFriends, getMyProfile, requestFriend, searchUsers, updateMyProfile } from "../src/api";
 import { Avatar, PersonRow } from "../src/people";
 import { t } from "../src/i18n";
@@ -59,8 +60,8 @@ export default function Friends() {
     return (
       <View style={[styles.screen, styles.content]}>
         <EmptyState art="search" title={t("Sign in to add friends")} text={t("Friends see what you're hunting for and trading, and you can invite each other to events.")}>
-          <Button title={t("Sign in")} icon="log-in-outline" onPress={() => router.push("/login")} />
-          <Button title={t("Create account")} variant="secondary" onPress={() => router.push("/signup")} />
+          <Button title={t("Sign in")} icon="log-in-outline" onPress={() => askToSignIn("friends")} />
+          <Button title={t("Create account")} variant="secondary" onPress={() => askToSignIn("friends", { mode: "signup" })} />
         </EmptyState>
       </View>
     );

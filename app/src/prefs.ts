@@ -9,6 +9,8 @@ export type ThemePref = "system" | "light" | "dark";
 export type Prefs = {
   theme: ThemePref;
   language: LangPref;
+  /** Людина сама обрала мову в Settings. Поки ні — завжди англійська (ЦА — США), незалежно від мови пристрою. */
+  languageChosen: boolean;
   onboarded: boolean;
   currency: "USD" | "EUR"; // USD — TCGplayer, EUR — Cardmarket
   dailySummary: boolean;
@@ -18,7 +20,7 @@ export type Prefs = {
 };
 
 const KEY = "mintbinder.prefs";
-const DEFAULTS: Prefs = { theme: "system", language: "system", onboarded: false, currency: "USD", dailySummary: false, targetReached: true, priceAlerts: true, sounds: true };
+const DEFAULTS: Prefs = { theme: "system", language: "en", languageChosen: false, onboarded: false, currency: "USD", dailySummary: false, targetReached: true, priceAlerts: true, sounds: true };
 
 let current: Prefs = DEFAULTS;
 let loading: Promise<Prefs> | null = null;
@@ -30,6 +32,8 @@ export function loadPrefs(): Promise<Prefs> {
     try {
       const raw = await AsyncStorage.getItem(KEY);
       if (raw) current = { ...DEFAULTS, ...JSON.parse(raw) };
+      // Ранні версії зберігали «system» за замовчуванням — без явного вибору повертаємо англійську.
+      if (!current.languageChosen) current = { ...current, language: "en" };
     } catch {
       // без збережених налаштувань працюємо зі стандартними
     }
@@ -41,7 +45,7 @@ export function loadPrefs(): Promise<Prefs> {
 }
 
 export async function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]): Promise<void> {
-  current = { ...current, [key]: value };
+  current = { ...current, [key]: value, ...(key === "language" ? { languageChosen: true } : {}) };
   listeners.forEach((l) => l(current));
   await AsyncStorage.setItem(KEY, JSON.stringify(current)).catch(() => undefined);
 }

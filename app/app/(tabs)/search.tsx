@@ -3,7 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { getPrice } from "../../src/api";
@@ -13,6 +13,7 @@ import { ownedIds, useCollection } from "../../src/collection";
 import { t, tk } from "../../src/i18n";
 import { portfolioTile } from "../../src/portfolioTiles";
 import { SetTile } from "../../src/sets";
+import { SheetModal } from "../../src/Sheet";
 import { comingSoon } from "../../src/toast";
 import type { PriceResponse } from "../../src/types";
 import { Button, Chip, EmptyState, ErrorBox, IconButton, LargeHeader, Loading, SearchField, Segmented, colors, fonts, money, styles } from "../../src/ui";
@@ -315,7 +316,6 @@ function FiltersSheet({
   onClose: () => void;
   onApply: (f: Filters) => void;
 }) {
-  const insets = useSafeAreaInsets();
   const [draft, setDraft] = useState(value);
   useEffect(() => {
     if (visible) setDraft(value);
@@ -323,23 +323,10 @@ function FiltersSheet({
   const changed = JSON.stringify(draft) !== JSON.stringify(DEFAULT_FILTERS);
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: colors.overlay, justifyContent: "flex-end" }}>
-        <View
-          style={{
-            backgroundColor: colors.bg,
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 28,
-            maxHeight: "88%",
-            paddingBottom: insets.bottom + 12,
-            width: "100%",
-            maxWidth: 640,
-            alignSelf: "center",
-          }}
-        >
-          <View style={{ alignItems: "center", paddingTop: 8 }}>
-            <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border }} />
-          </View>
+    <SheetModal
+      visible={visible}
+      onClose={onClose}
+      header={
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16 }}>
             <Button title={t("Cancel")} variant="secondary" small onPress={onClose} />
             <Text style={styles.h3}>{t("Filters & Sort")}</Text>
@@ -350,6 +337,8 @@ function FiltersSheet({
               {t("Reset")}
             </Text>
           </View>
+      }
+    >
           <ScrollView contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingBottom: 12 }}>
             <View style={[styles.card, { gap: 10 }]}>
               <Text style={styles.muted}>{t("Sort by")}</Text>
@@ -391,8 +380,6 @@ function FiltersSheet({
               }}
             />
           </View>
-        </View>
-      </View>
-    </Modal>
+    </SheetModal>
   );
 }

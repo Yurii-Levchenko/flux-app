@@ -3,7 +3,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState, type ReactNode } from "react";
-import { Alert, Linking, Modal, Platform, Pressable, ScrollView, Share, Text, View } from "react-native";
+import { Alert, Animated, Linking, Modal, Platform, Pressable, ScrollView, Share, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError, deleteEvent, getEvent, getMyProfile, rsvpEvent } from "../../src/api";
@@ -12,6 +12,7 @@ import { EventsMap } from "../../src/EventsMap";
 import { VISIBILITY, capacityState, category, cityName, dayLabel, directionsUrl, feeLabel, monthDay, relativeDay, timeRange, tzAbbr } from "../../src/events";
 import { t, tn, tc } from "../../src/i18n";
 import { Avatar, AvatarStack, PersonRow } from "../../src/people";
+import { SheetModal, useSwipeDown } from "../../src/Sheet";
 import { useSession } from "../../src/supabase";
 import { toast } from "../../src/toast";
 import type { EventDetail, Profile } from "../../src/types";
@@ -88,6 +89,7 @@ export default function EventScreen() {
   const [busy, setBusy] = useState<Rsvp | "delete" | null>(null);
   const [register, setRegister] = useState(false);
   const [more, setMore] = useState(false);
+  const moreSwipe = useSwipeDown(more, () => setMore(false));
   const [allGuests, setAllGuests] = useState(false);
 
   const load = useCallback(() => {
@@ -340,7 +342,7 @@ export default function EventScreen() {
 
       <Modal visible={more} transparent animationType="fade" onRequestClose={() => setMore(false)}>
         <Pressable onPress={() => setMore(false)} style={{ flex: 1, backgroundColor: colors.overlay, justifyContent: "flex-end", padding: 16, paddingBottom: insets.bottom + 16 }}>
-          <View style={[styles.listGroup, { width: "100%", maxWidth: 640, alignSelf: "center" }]}>
+          <Animated.View {...moreSwipe.panHandlers} style={[styles.listGroup, { width: "100%", maxWidth: 640, alignSelf: "center" }, moreSwipe.style]}>
             {[
               { icon: "navigate-outline" as IconName, label: t("Get directions"), onPress: () => Linking.openURL(directionsUrl(event)) },
               { icon: "person-outline" as IconName, label: t("View {name}'s profile", { name: event.host.display_name }), onPress: () => router.push(`/user/${event.host.handle}`) },
@@ -363,7 +365,7 @@ export default function EventScreen() {
                 <Text style={[styles.body, { fontFamily: fonts.bold }]}>{a.label}</Text>
               </Pressable>
             ))}
-          </View>
+          </Animated.View>
         </Pressable>
       </Modal>
     </View>
@@ -388,7 +390,6 @@ function RegisterSheet({
   onRegister: () => void;
   onCancel: () => void;
 }) {
-  const insets = useSafeAreaInsets();
   const going = event.my_status === "going";
   const spotsLeft = event.capacity ? Math.max(0, event.capacity - event.going_count) : null;
   const rows: [IconName, string, string][] = [
@@ -398,18 +399,19 @@ function RegisterSheet({
     ["people-outline", t("Spots"), spotsLeft !== null ? t("{left} left of {total}", { left: spotsLeft, total: event.capacity ?? 0 }) : t("Unlimited")],
   ];
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: colors.overlay, justifyContent: "flex-end" }}>
-        <View style={{ backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingBottom: insets.bottom + 16, width: "100%", maxWidth: 640, alignSelf: "center" }}>
-          <View style={{ alignItems: "center", paddingTop: 8 }}>
-            <View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border }} />
-          </View>
+    <SheetModal
+      visible={visible}
+      onClose={onClose}
+      dragAnywhere
+      header={
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", padding: 14 }}>
             <Text style={styles.h3}>{going ? t("Your registration") : t("Registration")}</Text>
             <View style={{ position: "absolute", right: 14 }}>
               <IconButton icon="close" label={t("Close")} onPress={onClose} />
             </View>
           </View>
+      }
+    >
           <View style={{ paddingHorizontal: 16, gap: 16 }}>
             <View style={{ flexDirection: "row", gap: 12, alignItems: "center", paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: colors.border }}>
               <EventCover cover={event.cover} cat={event.category} size={64} />
@@ -458,8 +460,6 @@ function RegisterSheet({
               <Button title={t("Register")} icon="ticket-outline" loading={busy === "going"} disabled={spotsLeft === 0} onPress={onRegister} />
             )}
           </View>
-        </View>
-      </View>
-    </Modal>
+    </SheetModal>
   );
 }

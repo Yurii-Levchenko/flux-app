@@ -1,4 +1,4 @@
-// Блоки екрана Events у стилі Luma Discover: заголовок секції з «View All ›», категорії з кольоровими значками, картки міст.
+// Блоки екрана Events у стилі Luma Discover: категорії з кольоровими значками, картки міст.
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
@@ -8,22 +8,7 @@ import { t, tn } from "./i18n";
 import type { CityCount, EventCategory } from "./types";
 import { colors, fonts, styles } from "./ui";
 
-export function SectionHeader({ title, subtitle, onViewAll }: { title: string; subtitle?: string; onViewAll?: () => void }) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginTop: 8 }}>
-      <View style={{ flexShrink: 1 }}>
-        <Text style={styles.h2}>{title}</Text>
-        {subtitle ? <Text style={[styles.h2, { color: colors.faint }]}>{subtitle}</Text> : null}
-      </View>
-      {onViewAll && (
-        <Pressable onPress={onViewAll} hitSlop={8} style={{ flexDirection: "row", alignItems: "center", gap: 2, paddingBottom: 3 }}>
-          <Text style={{ color: colors.muted, fontFamily: fonts.semibold, fontSize: 15 }}>{t("View All")}</Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-        </Pressable>
-      )}
-    </View>
-  );
-}
+export { SectionHeader } from "./ui";
 
 /** «Browse by Category»: два рядки «таблеток» з кольоровими значками, гортаються вбік. */
 export function CategoryChips({ active, onToggle }: { active: EventCategory[]; onToggle: (c: EventCategory) => void }) {

@@ -230,7 +230,7 @@ export default function Events() {
             <>
               {mine.length > 0 && (
                 <>
-                  <SectionHeader title={t("Your Events")} onViewAll={() => router.push("/my-events")} />
+                  <SectionHeader title={t("Your Events")} onSeeAll={() => router.push("/my-events")} />
                   <EventList events={mine.slice(0, 3)} variant="mine" />
                 </>
               )}
@@ -238,7 +238,7 @@ export default function Events() {
               <CategoryChips active={filters.categories} onToggle={toggleCategory} />
               {cities.length > 0 && (
                 <>
-                  <SectionHeader title={t("Cities")} onViewAll={() => router.push("/cities")} />
+                  <SectionHeader title={t("Cities")} onSeeAll={() => router.push("/cities")} />
                   <CityCards cities={cities} />
                 </>
               )}

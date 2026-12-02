@@ -225,6 +225,29 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
+/** Заголовок секції (h2) з необов'язковим підзаголовком і посиланням «See all ›» праворуч — один стиль на всі екрани. */
+export function SectionHeader({ title, subtitle, onSeeAll }: { title: string; subtitle?: string; onSeeAll?: () => void }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 12, marginTop: 8 }}>
+      <View style={{ flexShrink: 1 }}>
+        <Text style={styles.h2}>{title}</Text>
+        {subtitle ? <Text style={[styles.h2, { color: colors.faint }]}>{subtitle}</Text> : null}
+      </View>
+      {onSeeAll && (
+        <Pressable
+          onPress={onSeeAll}
+          hitSlop={10}
+          accessibilityRole="link"
+          style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 2, paddingBottom: 3 }, pressed && { opacity: 0.6 }]}
+        >
+          <Text style={{ color: colors.navy, fontFamily: fonts.bold, fontSize: 15 }}>{t("See all")}</Text>
+          <Ionicons name="chevron-forward" size={16} color={colors.navy} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 export function SectionLabel({ children }: { children: string }) {
   return <Text style={styles.sectionLabel}>{children.toUpperCase()}</Text>;
 }

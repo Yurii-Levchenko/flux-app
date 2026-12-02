@@ -12,7 +12,7 @@ import { useHistory, viewedTile } from "../../src/history";
 import { t, tn } from "../../src/i18n";
 import { portfolioTile } from "../../src/portfolioTiles";
 import { comingSoon } from "../../src/toast";
-import { Button, Card, EmptyState, IconButton, LargeHeader, Pill, colors, fonts, money, styles, type IconName } from "../../src/ui";
+import { Button, Card, EmptyState, IconButton, LargeHeader, Pill, SectionHeader, colors, fonts, money, styles, type IconName } from "../../src/ui";
 
 export default function Home() {
   const { data, error } = useCollection();
@@ -61,12 +61,7 @@ export default function Home() {
               </View>
             </Pressable>
 
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 4 }}>
-              <Text style={styles.h2}>{t("✨ Fresh Catch")}</Text>
-              <Text style={[styles.muted, { color: colors.navy }]} onPress={() => router.push("/collection")}>
-                {t("See all")}
-              </Text>
-            </View>
+            <SectionHeader title={t("✨ Fresh Catch")} onSeeAll={() => router.push("/collection")} />
             <CardGrid
               layout="3"
               cards={items.slice(0, 6).map(portfolioTile)}
@@ -77,12 +72,7 @@ export default function Home() {
 
         {viewed.length > 0 && (
           <>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 4 }}>
-              <Text style={styles.h2}>{t("Recently viewed")}</Text>
-              <Text style={[styles.muted, { color: colors.navy }]} onPress={() => router.push("/history")}>
-                {t("See all")}
-              </Text>
-            </View>
+            <SectionHeader title={t("Recently viewed")} onSeeAll={() => router.push("/history")} />
             <CardGrid layout="3" cards={viewed.slice(0, 3).map(viewedTile)} />
           </>
         )}

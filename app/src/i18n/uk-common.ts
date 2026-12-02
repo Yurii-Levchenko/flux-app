@@ -19,7 +19,6 @@ export const ukCommon: Record<string, string> = {
   "Reset": "Скинути",
   "Show results": "Показати результати",
   "Clear all": "Очистити все",
-  "View All": "Усі",
   "See all": "Усі",
   "Share": "Поділитися",
   "More": "Ще",

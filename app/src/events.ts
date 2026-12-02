@@ -159,3 +159,46 @@ export function utcToWall(iso: string, city?: string): { y: number; m: number; d
   const local = new Date(new Date(iso).getTime() + tzOffsetMs(new Date(iso), eventTz(city)));
   return { y: local.getUTCFullYear(), m: local.getUTCMonth(), d: local.getUTCDate(), minutes: local.getUTCHours() * 60 + local.getUTCMinutes() };
 }
+
+// ---------- Міста: регіон, колір і значок (як список міст у Luma) ----------
+const REGION: Record<string, string> = {
+  "America/": "North America",
+  "Europe/": "Europe",
+  "Asia/": "Asia & Pacific",
+  "Australia/": "Asia & Pacific",
+};
+const CITY_TINTS = ["#D0453B", "#3E7CB1", "#2F9E6E", "#C9952B", "#8E5BD0", "#E07A3F", "#1B4284", "#C2477F", "#2A9D8F"];
+
+export function cityRegion(city: string): string {
+  const tz = eventTz(city);
+  if (!tz) return "Other";
+  return Object.entries(REGION).find(([p]) => tz.startsWith(p))?.[1] ?? "Other";
+}
+
+export function cityTint(city: string): string {
+  let h = 0;
+  for (const ch of city) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return CITY_TINTS[h % CITY_TINTS.length];
+}
+
+/** Скорочення пояса: «CET», «EST», «GMT+9». */
+export function tzAbbr(iso: string, city?: string): string {
+  const tz = eventTz(city);
+  if (!tz) return "";
+  const locale = tz.startsWith("America/") ? "en-US" : "en-GB";
+  try {
+    return new Date(iso).toLocaleString(locale, { timeZone: tz, timeZoneName: "short" }).split(" ").pop() ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/** «Tomorrow, 6:00 PM» / «Sat, Dec 12, 6:00 PM» — для «Your Events». */
+export const whenShort = (e: { starts_at: string; city?: string }) => `${dayLabel(e.starts_at, e.city)}, ${timeLabel(e.starts_at, e.city)}`;
+
+/** Заповнено 80 % місць і більше — «Near capacity», як у Luma. */
+export function capacityState(e: { capacity: number | null; going_count: number }): "full" | "near" | null {
+  if (!e.capacity) return null;
+  if (e.going_count >= e.capacity) return "full";
+  return e.going_count / e.capacity >= 0.8 ? "near" : null;
+}

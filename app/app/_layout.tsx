@@ -68,6 +68,8 @@ export default function RootLayout() {
         <Stack.Screen name="event/edit/[id]" options={{ title: "Edit event", presentation: "modal" }} />
         <Stack.Screen name="event/invite/[id]" options={{ title: "Invite friends", presentation: "modal" }} />
         <Stack.Screen name="city/[name]" options={{ title: "" }} />
+        <Stack.Screen name="cities" options={{ title: "Cities" }} />
+        <Stack.Screen name="my-events" options={{ title: "Your Events" }} />
         <Stack.Screen name="user/[handle]" options={{ title: "" }} />
         <Stack.Screen name="friends" options={{ title: "Friends" }} />
         <Stack.Screen name="saved" options={{ title: "Saved cards" }} />

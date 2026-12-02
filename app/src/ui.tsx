@@ -304,12 +304,14 @@ export function SearchField({
   placeholder,
   onSubmit,
   right,
+  autoFocus,
 }: {
   value: string;
   onChangeText: (t: string) => void;
   placeholder: string;
   onSubmit?: () => void;
   right?: ReactNode;
+  autoFocus?: boolean;
 }) {
   return (
     <View style={styles.searchField}>
@@ -324,6 +326,7 @@ export function SearchField({
         onSubmitEditing={onSubmit}
         autoCorrect={false}
         autoCapitalize="none"
+        autoFocus={autoFocus}
       />
       {value.length > 0 && (
         <Pressable onPress={() => onChangeText("")} hitSlop={8} accessibilityLabel="Clear search">

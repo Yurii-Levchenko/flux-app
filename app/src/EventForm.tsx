@@ -1,12 +1,14 @@
-// Форма івенту (створення й редагування): назва, категорія, обкладинка, дата/час, місто і точка на карті, деталі, видимість.
+// Форма івенту в стилі Luma Create Event: велика обкладинка, назва, картка Start/End, рядки, що розгортаються
+// (локація з картою, опис, тип), секції Ticketing і Options, кнопка внизу.
+import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, type ScrollViewInstance } from "react-native";
 
-import { EventCover } from "./EventCard";
+import { CoverGlow, EventCover } from "./EventCard";
 import { EventsMap } from "./EventsMap";
-import { CATEGORIES, CITY_PRESETS, COVERS, VISIBILITY, category, eventTz, utcToWall, wallToUtc } from "./events";
+import { CATEGORIES, CITY_PRESETS, COVERS, VISIBILITY, category, tzAbbr, utcToWall, wallToUtc } from "./events";
 import type { Cover, EventCategory, EventDetail, EventInput, Visibility } from "./types";
-import { Button, Chip, ErrorBox, SectionLabel, Segmented, colors, fonts, styles } from "./ui";
+import { Button, Chip, ErrorBox, Segmented, colors, fonts, styles, type IconName } from "./ui";
 
 const DAYS_AHEAD = 120;
 const TIMES = Array.from({ length: 34 }, (_, i) => 7 * 60 + i * 30); // 07:00 … 23:30
@@ -22,12 +24,73 @@ const DURATIONS: { value: number | null; label: string }[] = [
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const hhmm = (m: number) => new Date(2000, 0, 1, Math.floor(m / 60), m % 60).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
-function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+type Open = "date" | "time" | "end" | "location" | "description" | "category" | "price" | "visibility" | "capacity";
+
+const nextCover = (c: Cover): Cover => {
+  const all = Object.keys(COVERS) as Cover[];
+  return all[(all.indexOf(c) + 1) % all.length];
+};
+
+function Pill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return (
-    <View style={{ gap: 8 }}>
-      <SectionLabel>{label}</SectionLabel>
-      {children}
-      {hint ? <Text style={[styles.muted, { fontSize: 12 }]}>{hint}</Text> : null}
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: active }}
+      style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, backgroundColor: active ? colors.hero : colors.surfaceAlt }}
+    >
+      <Text style={{ color: active ? "#FFFFFF" : colors.text, fontFamily: fonts.bold, fontSize: 15 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Рядок, що розгортається на місці (у Luma це окремі екрани; тут — без зайвих переходів). */
+function ExpandRow({
+  icon,
+  iconColor,
+  label,
+  sub,
+  value,
+  placeholder,
+  open,
+  onPress,
+  last,
+  children,
+}: {
+  icon: IconName;
+  iconColor?: string;
+  label: string;
+  sub?: string;
+  value?: string;
+  placeholder?: boolean;
+  open: boolean;
+  onPress: () => void;
+  last?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <View style={!last && { borderBottomWidth: 1, borderBottomColor: colors.border }}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14 }, pressed && { backgroundColor: colors.surfaceAlt }]}
+      >
+        <Ionicons name={icon} size={20} color={iconColor ?? colors.muted} />
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.body, { fontFamily: fonts.semibold, color: placeholder ? colors.muted : colors.text }]} numberOfLines={1}>
+            {label}
+          </Text>
+          {sub ? (
+            <Text style={[styles.muted, { fontSize: 13 }]} numberOfLines={1}>
+              {sub}
+            </Text>
+          ) : null}
+        </View>
+        {value ? <Text style={[styles.muted, { fontFamily: fonts.semibold }]}>{value}</Text> : null}
+        <Ionicons name={open ? "chevron-up" : "chevron-down"} size={16} color={colors.faint} />
+      </Pressable>
+      {open && <View style={{ gap: 10, paddingHorizontal: 14, paddingBottom: 14 }}>{children}</View>}
     </View>
   );
 }
@@ -76,6 +139,7 @@ export function EventForm({
   const [description, setDescription] = useState(initial?.description ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState<Open | null>(initial ? null : "location");
   // Стрічки дат і часу одразу прокручуються до вибраного значення (за замовчуванням — через тиждень, 18:00).
   const dayRow = useRef<ScrollViewInstance>(null);
   const timeRow = useRef<ScrollViewInstance>(null);
@@ -98,8 +162,14 @@ export function EventForm({
     setError(null);
     const start = wallToUtc(day.getFullYear(), day.getMonth(), day.getDate(), time, city);
     if (title.trim().length < 3) return setError("Give the event a name (at least 3 characters).");
-    if (city.trim().length < 2) return setError("Pick a city.");
-    if (!point) return setError("Tap the map to drop a pin where the event happens.");
+    if (city.trim().length < 2) {
+      setOpen("location");
+      return setError("Pick a city.");
+    }
+    if (!point) {
+      setOpen("location");
+      return setError("Tap the map to drop a pin where the event happens.");
+    }
     if (!initial && start.getTime() < Date.now()) return setError("The start time is in the past.");
     const cap = capacity.trim() ? Number(capacity) : null;
     if (cap !== null && (!Number.isInteger(cap) || cap < 1)) return setError("Capacity must be a whole number, 1 or more.");
@@ -130,133 +200,198 @@ export function EventForm({
     }
   }
 
+  const startIso = wallToUtc(day.getFullYear(), day.getMonth(), day.getDate(), time, city).toISOString();
+  const tz = tzAbbr(startIso, city);
+  const endMin = duration !== null ? time + duration : null;
+  const endLabel = endMin === null ? "No end time" : `${hhmm(endMin % 1440)}${endMin >= 1440 ? " +1 day" : ""}`;
+  const durLabel = duration === null ? "" : (DURATIONS.find((d) => d.value === duration)?.label ?? `${Math.round(duration / 60)} h`);
+  const vis = VISIBILITY.find((v) => v.value === visibility);
+  const cat0 = category(cat);
+  const toggle = (k: Open) => setOpen((o) => (o === k ? null : k));
+
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { gap: 18, paddingBottom: 60 }]} keyboardShouldPersistTaps="handled">
-        <EventCover cover={cover} cat={cat} big style={{ height: 150, borderRadius: 22 }} />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-          {(Object.keys(COVERS) as Cover[]).map((c) => (
-            <Pressable
-              key={c}
-              onPress={() => setCover(c)}
-              accessibilityLabel={`Cover ${c}`}
-              accessibilityState={{ selected: cover === c }}
-              style={{ borderRadius: 17, borderWidth: 3, borderColor: cover === c ? colors.gold : "transparent" }}
-            >
-              <EventCover cover={c} cat={cat} size={48} />
-            </Pressable>
-          ))}
-        </ScrollView>
-
-        <Field label="Event name">
-          <Input value={title} onChangeText={setTitle} placeholder="Friday trade night" maxLength={120} />
-        </Field>
-
-        <Field label="Type">
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {CATEGORIES.map((c) => (
-              <Chip key={c.value} label={c.label} active={cat === c.value} onPress={() => setCat(c.value)} />
-            ))}
-          </View>
-        </Field>
-
-        <Field label="Date">
-          <ScrollView ref={dayRow} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {days.map((d) => {
-              const active = d.getTime() === day.getTime();
-              const fg = active ? "#FFFFFF" : colors.text;
-              return (
+      <View style={styles.screen}>
+        <ScrollView contentContainerStyle={[styles.content, { gap: 16, paddingBottom: 60 }]} keyboardShouldPersistTaps="handled">
+          <CoverGlow cover={cover} />
+          <View style={{ alignItems: "center", gap: 12 }}>
+            <View>
+              <EventCover cover={cover} cat={cat} big style={{ width: 220, height: 220, borderRadius: 24 }} />
+              <Pressable
+                onPress={() => setCover(nextCover(cover))}
+                accessibilityLabel="Change cover"
+                style={{ position: "absolute", right: 10, bottom: 10, width: 38, height: 38, borderRadius: 19, backgroundColor: "rgba(255,255,255,0.92)", alignItems: "center", justifyContent: "center" }}
+              >
+                <Ionicons name="image-outline" size={18} color="#122F5F" />
+              </Pressable>
+            </View>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              {(Object.keys(COVERS) as Cover[]).map((c) => (
                 <Pressable
-                  key={d.getTime()}
-                  onPress={() => setDay(d)}
-                  accessibilityState={{ selected: active }}
-                  onLayout={active ? (e) => dayRow.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 24), animated: false }) : undefined}
-                  style={[styles.chip, { alignItems: "center", minWidth: 58, paddingVertical: 8 }, active && { backgroundColor: colors.hero, borderColor: colors.hero }]}
+                  key={c}
+                  onPress={() => setCover(c)}
+                  accessibilityLabel={`Cover ${c}`}
+                  accessibilityState={{ selected: cover === c }}
+                  style={{ width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: cover === c ? colors.text : "transparent", padding: 2 }}
                 >
-                  <Text style={{ color: fg, fontFamily: fonts.bold, fontSize: 12 }}>{d.toLocaleDateString("en-US", { weekday: "short" })}</Text>
-                  <Text style={{ color: fg, fontFamily: fonts.extrabold, fontSize: 18 }}>{d.getDate()}</Text>
-                  <Text style={{ color: active ? "#FFFFFF" : colors.muted, fontFamily: fonts.semibold, fontSize: 11 }}>{d.toLocaleDateString("en-US", { month: "short" })}</Text>
+                  <View style={{ flex: 1, borderRadius: 13, backgroundColor: COVERS[c][0], overflow: "hidden" }}>
+                    <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "50%", backgroundColor: COVERS[c][1] }} />
+                  </View>
                 </Pressable>
-              );
-            })}
-          </ScrollView>
-        </Field>
-
-        <Field label="Starts at" hint={eventTz(city) ? `Local time in ${city}.` : "Your phone's time zone."}>
-          <ScrollView ref={timeRow} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {(TIMES.includes(time) ? TIMES : [...TIMES, time].sort((a, b) => a - b)).map((m) => (
-              <View key={m} onLayout={m === time ? (e) => timeRow.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 24), animated: false }) : undefined}>
-                <Chip label={hhmm(m)} active={m === time} onPress={() => setTime(m)} />
-              </View>
-            ))}
-          </ScrollView>
-        </Field>
-
-        <Field label="Duration">
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {DURATIONS.map((d) => (
-              <Chip key={d.label} label={d.label} active={duration === d.value} onPress={() => setDuration(d.value)} />
-            ))}
-            {duration !== null && !DURATIONS.some((d) => d.value === duration) && <Chip label={`${Math.round(duration / 60)} h`} active onPress={() => undefined} />}
+              ))}
+            </View>
           </View>
-        </Field>
 
-        <Field label="City">
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {cities.map((c) => (
-              <Chip key={c.city} label={c.city} active={!customCity && city === c.city} onPress={() => pickCity(c)} />
-            ))}
-            <Chip
-              label="Other city…"
-              active={customCity}
-              onPress={() => {
-                setCustomCity(true);
-                setCity("");
-              }}
-            />
-          </View>
-          {customCity && <Input value={city} onChangeText={setCity} placeholder="City name" maxLength={80} />}
-        </Field>
-
-        <Field label="Pin on the map" hint={point ? "Drag the pin or tap the map to move it." : "Pick a city, then tap the map to drop a pin."}>
-          <EventsMap pins={[]} pick={seed} center={seed ?? undefined} zoom={seed ? 13 : 4} onPick={(lat, lng) => setPoint({ lat, lng })} style={{ height: 260 }} />
-        </Field>
-
-        <Field label="Venue">
-          <Input value={venue} onChangeText={setVenue} placeholder="Card shop, café, hall…" maxLength={120} />
-          <Input value={address} onChangeText={setAddress} placeholder="Street and number (optional)" maxLength={200} />
-        </Field>
-
-        <View style={{ flexDirection: "row", gap: 12 }}>
-          <View style={{ flex: 1 }}>
-            <Field label="Capacity">
-              <Input value={capacity} onChangeText={(t) => setCapacity(t.replace(/\D/g, ""))} placeholder="No limit" keyboardType="number-pad" />
-            </Field>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Field label="Entry fee, $">
-              <Input value={fee} onChangeText={(t) => setFee(t.replace(/[^\d.,]/g, ""))} placeholder="Free" keyboardType="decimal-pad" />
-            </Field>
-          </View>
-        </View>
-
-        <Field label="Who can see it" hint={VISIBILITY.find((v) => v.value === visibility)?.hint}>
-          <Segmented<Visibility> value={visibility} onChange={setVisibility} options={VISIBILITY.map((v) => ({ value: v.value, label: v.label, icon: v.icon }))} />
-        </Field>
-
-        <Field label="Description">
-          <Input
-            value={description}
-            onChangeText={setDescription}
-            placeholder={`What should people bring? ${category(cat).value === "tournament" ? "Format, rules, prizes…" : "Binders, trade lists, snacks…"}`}
-            multiline
-            maxLength={2000}
+          <TextInput
+            value={title}
+            onChangeText={setTitle}
+            placeholder="Event Name"
+            placeholderTextColor={colors.faint}
+            maxLength={120}
+            multiline={Platform.OS !== "web"}
+            style={{ color: colors.text, fontFamily: fonts.extrabold, fontSize: 30, lineHeight: 36, paddingVertical: 4 }}
           />
-        </Field>
 
-        {error && <ErrorBox message={error} />}
-        <Button title={submitTitle} icon="checkmark" onPress={submit} loading={saving} />
-      </ScrollView>
+          {/* Start / End з пунктирною «стрічкою часу» */}
+          <View style={styles.listGroup}>
+            <View style={{ flexDirection: "row", padding: 14, paddingBottom: open === "date" || open === "time" || open === "end" ? 10 : 14 }}>
+              <View style={{ width: 22, alignItems: "center", paddingTop: 12, paddingBottom: 12 }}>
+                <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: colors.text }} />
+                <View style={{ flex: 1, borderLeftWidth: 1.5, borderStyle: "dashed", borderColor: colors.faint, marginVertical: 4 }} />
+                <View style={{ width: 9, height: 9, borderRadius: 5, borderWidth: 1.5, borderColor: colors.text }} />
+              </View>
+              <View style={{ flex: 1, gap: 10 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Text style={[styles.body, { flex: 1, fontFamily: fonts.semibold }]}>Start</Text>
+                  <Pill label={day.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} active={open === "date"} onPress={() => toggle("date")} />
+                  <Pill label={hhmm(time)} active={open === "time"} onPress={() => toggle("time")} />
+                </View>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Text style={[styles.body, { flex: 1, fontFamily: fonts.semibold }]}>End</Text>
+                  {durLabel ? <Text style={[styles.muted, { fontSize: 13 }]}>{durLabel}</Text> : null}
+                  <Pill label={endLabel} active={open === "end"} onPress={() => toggle("end")} />
+                </View>
+              </View>
+            </View>
+            {open === "date" && (
+              <ScrollView ref={dayRow} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 14, paddingBottom: 14 }}>
+                {days.map((d) => {
+                  const active = d.getTime() === day.getTime();
+                  const fg = active ? "#FFFFFF" : colors.text;
+                  return (
+                    <Pressable
+                      key={d.getTime()}
+                      onPress={() => setDay(d)}
+                      accessibilityState={{ selected: active }}
+                      onLayout={active ? (e) => dayRow.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 24), animated: false }) : undefined}
+                      style={[styles.chip, { alignItems: "center", minWidth: 58, paddingVertical: 8 }, active && { backgroundColor: colors.hero, borderColor: colors.hero }]}
+                    >
+                      <Text style={{ color: fg, fontFamily: fonts.bold, fontSize: 12 }}>{d.toLocaleDateString("en-US", { weekday: "short" })}</Text>
+                      <Text style={{ color: fg, fontFamily: fonts.extrabold, fontSize: 18 }}>{d.getDate()}</Text>
+                      <Text style={{ color: active ? "#FFFFFF" : colors.muted, fontFamily: fonts.semibold, fontSize: 11 }}>{d.toLocaleDateString("en-US", { month: "short" })}</Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            )}
+            {open === "time" && (
+              <ScrollView ref={timeRow} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 14, paddingBottom: 14 }}>
+                {(TIMES.includes(time) ? TIMES : [...TIMES, time].sort((a, b) => a - b)).map((m) => (
+                  <View key={m} onLayout={m === time ? (e) => timeRow.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 24), animated: false }) : undefined}>
+                    <Chip label={hhmm(m)} active={m === time} onPress={() => setTime(m)} />
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+            {open === "end" && (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 14, paddingBottom: 14 }}>
+                {DURATIONS.map((d) => (
+                  <Chip key={d.label} label={d.label} active={duration === d.value} onPress={() => setDuration(d.value)} />
+                ))}
+              </View>
+            )}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border }}>
+              <Ionicons name="globe-outline" size={16} color={colors.muted} />
+              <Text style={[styles.muted, { fontSize: 13, flex: 1 }]}>{city && tz ? `${tz} · local time in ${city}` : "Times are local to the event's city"}</Text>
+            </View>
+          </View>
+
+          <View style={styles.listGroup}>
+            <ExpandRow
+              icon="location-outline"
+              label={venue.trim() || city || "Choose Location"}
+              sub={!city ? "City, pin on the map, venue" : !point ? "Tap the map to drop a pin" : venue.trim() ? [address.trim(), city].filter(Boolean).join(", ") : "Pin is set · add the venue name"}
+              placeholder={!city}
+              open={open === "location"}
+              onPress={() => toggle("location")}
+            >
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {cities.map((c) => (
+                  <Chip key={c.city} label={c.city} active={!customCity && city === c.city} onPress={() => pickCity(c)} />
+                ))}
+                <Chip
+                  label="Other city…"
+                  active={customCity}
+                  onPress={() => {
+                    setCustomCity(true);
+                    setCity("");
+                  }}
+                />
+              </View>
+              {customCity && <Input value={city} onChangeText={setCity} placeholder="City name" maxLength={80} />}
+              <EventsMap pins={[]} pick={seed} center={seed ?? undefined} zoom={seed ? 13 : 4} onPick={(lat, lng) => setPoint({ lat, lng })} style={{ height: 220 }} />
+              <Text style={[styles.muted, { fontSize: 12 }]}>{point ? "Drag the pin or tap the map to move it." : "Pick a city, then tap the map to drop a pin."}</Text>
+              <Input value={venue} onChangeText={setVenue} placeholder="Venue: card shop, café, hall…" maxLength={120} />
+              <Input value={address} onChangeText={setAddress} placeholder="Street and number (optional)" maxLength={200} />
+            </ExpandRow>
+            <ExpandRow
+              icon="document-text-outline"
+              label={description.trim() ? description.trim().split("\n")[0] : "Add Description"}
+              placeholder={!description.trim()}
+              open={open === "description"}
+              onPress={() => toggle("description")}
+            >
+              <Input
+                value={description}
+                onChangeText={setDescription}
+                placeholder={`What should people bring? ${cat === "tournament" ? "Format, rules, prizes…" : "Binders, trade lists, snacks…"}`}
+                multiline
+                maxLength={2000}
+              />
+            </ExpandRow>
+            <ExpandRow icon={cat0.icon} iconColor={cat0.color} label={cat0.label} sub="Event type" open={open === "category"} onPress={() => toggle("category")} last>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {CATEGORIES.map((c) => (
+                  <Chip key={c.value} label={c.label} active={cat === c.value} onPress={() => setCat(c.value)} />
+                ))}
+              </View>
+            </ExpandRow>
+          </View>
+
+          <Text style={[styles.muted, { fontFamily: fonts.semibold, marginBottom: -6 }]}>Ticketing</Text>
+          <View style={styles.listGroup}>
+            <ExpandRow icon="ticket-outline" label="Ticket Price" value={fee.trim() ? `$${fee}` : "Free"} open={open === "price"} onPress={() => toggle("price")} last>
+              <Input value={fee} onChangeText={(t) => setFee(t.replace(/[^\d.,]/g, ""))} placeholder="Free" keyboardType="decimal-pad" />
+              <Text style={[styles.muted, { fontSize: 12 }]}>Guests pay at the venue. Leave empty for a free event.</Text>
+            </ExpandRow>
+          </View>
+
+          <Text style={[styles.muted, { fontFamily: fonts.semibold, marginBottom: -6 }]}>Options</Text>
+          <View style={styles.listGroup}>
+            <ExpandRow icon={vis?.icon ?? "globe-outline"} label="Visibility" value={vis?.label} open={open === "visibility"} onPress={() => toggle("visibility")}>
+              <Segmented<Visibility> value={visibility} onChange={setVisibility} options={VISIBILITY.map((v) => ({ value: v.value, label: v.label, icon: v.icon }))} />
+              <Text style={[styles.muted, { fontSize: 12 }]}>{vis?.hint}</Text>
+            </ExpandRow>
+            <ExpandRow icon="people-outline" label="Capacity" value={capacity.trim() ? capacity : "Unlimited"} open={open === "capacity"} onPress={() => toggle("capacity")} last>
+              <Input value={capacity} onChangeText={(t) => setCapacity(t.replace(/\D/g, ""))} placeholder="No limit" keyboardType="number-pad" />
+              <Text style={[styles.muted, { fontSize: 12 }]}>When it fills up, registration closes.</Text>
+            </ExpandRow>
+          </View>
+
+          {error && <ErrorBox message={error} />}
+          <Button title={submitTitle} onPress={submit} loading={saving} />
+        </ScrollView>
+      </View>
     </KeyboardAvoidingView>
   );
 }

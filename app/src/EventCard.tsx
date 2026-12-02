@@ -1,12 +1,28 @@
-// Картки івентів у стилі Luma: стрічка, згрупована за днями, ліворуч — дата й лінія, праворуч — обкладинка.
+// Івенти в стилі Luma: рядки без рамок, розділені лініями; ліворуч обкладинка з бейджем статусу,
+// праворуч хост, назва, час (з часовим поясом міста) і місце. Стрічка згрупована за днями: «Tomorrow / Thursday».
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Platform, Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { COVERS, category, dayLabel, feeLabel, groupByDay, timeLabel } from "./events";
-import { AvatarStack, friendsLabel } from "./people";
+import { COVERS, capacityState, category, groupByDay, timeLabel, tzAbbr, whenShort } from "./events";
+import { Avatar, AvatarStack, friendsLabel } from "./people";
 import type { AttendeeStatus, Cover, EventCategory, EventSummary } from "./types";
-import { colors, fonts, styles } from "./ui";
+import { colors, fonts, isDark, styles } from "./ui";
+
+/** Розмите кольорове сяйво з кольорів обкладинки позаду шапки (як фон сторінки івенту в Luma).
+ *  Кладеться першим дитиною у вміст ScrollView — прокручується разом зі сторінкою. */
+export function CoverGlow({ cover }: { cover: Cover }) {
+  const [a, b] = COVERS[cover];
+  const web = Platform.OS === "web";
+  const blur = web ? ({ filter: "blur(70px)" } as ViewStyle) : null;
+  const k = isDark ? 1 : 0.6;
+  return (
+    <View pointerEvents="none" style={{ position: "absolute", top: -120, left: -60, right: -60, height: 620, overflow: "hidden" }}>
+      <View style={[{ position: "absolute", width: 420, height: 420, borderRadius: 210, backgroundColor: a, opacity: (web ? 0.45 : 0.16) * k, top: 40, left: -40 }, blur]} />
+      <View style={[{ position: "absolute", width: 360, height: 360, borderRadius: 180, backgroundColor: b, opacity: (web ? 0.35 : 0.12) * k, top: 160, right: -60 }, blur]} />
+    </View>
+  );
+}
 
 /** Обкладинка: два кольори з діагональною «смугою» і значком категорії. */
 export function EventCover({ cover, cat, size, style, big }: { cover: Cover; cat: EventCategory; size?: number; style?: StyleProp<ViewStyle>; big?: boolean }) {
@@ -21,83 +37,120 @@ export function EventCover({ cover, cat, size, style, big }: { cover: Cover; cat
   );
 }
 
-const STATUS: Partial<Record<AttendeeStatus, { label: string; color: string }>> = {
+const STATUS: Partial<Record<AttendeeStatus | "host", { label: string; color: string }>> = {
+  host: { label: "Hosting", color: "#1B4284" },
   going: { label: "Going", color: "#2F9E6E" },
   interested: { label: "Interested", color: "#C9952B" },
-  invited: { label: "Invited", color: "#6793E6" },
+  invited: { label: "Invited", color: "#6B4FD0" },
 };
 
-export function StatusBadge({ event }: { event: EventSummary }) {
-  const s = event.is_host ? { label: "Hosting", color: "#1B4284" } : event.my_status ? STATUS[event.my_status] : undefined;
-  if (!s) return null;
+function statusOf(e: EventSummary) {
+  return e.is_host ? STATUS.host : e.my_status ? STATUS[e.my_status] : undefined;
+}
+
+/** Обкладинка з бейджем статусу поверх нижнього краю (як «Invited» / «Going» у Luma). */
+function Thumb({ event, size }: { event: EventSummary; size: number }) {
+  const s = statusOf(event);
   return (
-    <View style={{ alignSelf: "flex-start", backgroundColor: s.color, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 }}>
-      <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 11 }}>{s.label}</Text>
+    <View style={{ width: size, height: size }}>
+      <EventCover cover={event.cover} cat={event.category} size={size} />
+      {s && (
+        <View
+          style={{
+            position: "absolute",
+            bottom: 5,
+            alignSelf: "center",
+            backgroundColor: s.color,
+            borderRadius: 9,
+            paddingHorizontal: 8,
+            paddingVertical: 2,
+            borderWidth: 1.5,
+            borderColor: "rgba(255,255,255,0.85)",
+          }}
+        >
+          <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 11 }}>{s.label}</Text>
+        </View>
+      )}
     </View>
   );
 }
 
-export function EventRow({ event, onPress, compact }: { event: EventSummary; onPress?: () => void; compact?: boolean }) {
+function Meta({ icon, text }: { icon: "time-outline" | "location-outline"; text: string }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+      <Ionicons name={icon} size={15} color={colors.muted} />
+      <Text style={[styles.muted, { fontSize: 14, flexShrink: 1 }]} numberOfLines={1}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * Рядок івенту. variant:
+ * - "day" — у стрічці за днями: «6:00 PM CET»;
+ * - "mine" — у «Your Events», пошуку і на карті: «Tomorrow, 6:00 PM».
+ */
+export function EventRow({ event, onPress, variant = "day", last }: { event: EventSummary; onPress?: () => void; variant?: "day" | "mine"; last?: boolean }) {
+  const cap = capacityState(event);
   const friends = friendsLabel(event.friends_going);
-  const full = event.capacity !== null && event.going_count >= event.capacity;
+  const tz = tzAbbr(event.starts_at, event.city);
+  const when = variant === "mine" ? whenShort(event) : `${timeLabel(event.starts_at, event.city)}${tz ? ` ${tz}` : ""}`;
   return (
     <Pressable
       onPress={onPress ?? (() => router.push(`/event/${event.id}`))}
-      style={({ pressed }) => [styles.card, { flexDirection: "row", gap: 12, padding: 14 }, pressed && { opacity: 0.85 }]}
+      style={({ pressed }) => [
+        { flexDirection: "row", gap: 14, paddingVertical: 14 },
+        !last && { borderBottomWidth: 1, borderBottomColor: colors.border },
+        pressed && { opacity: 0.7 },
+      ]}
     >
+      <Thumb event={event} size={80} />
       <View style={{ flex: 1, gap: 4 }}>
-        <Text style={[styles.muted, { fontSize: 13, fontFamily: fonts.bold }]}>
-          {compact ? `${dayLabel(event.starts_at, event.city)} · ` : ""}
-          {timeLabel(event.starts_at, event.city)}
-          {compact ? "" : ` · ${category(event.category).label}`}
-        </Text>
-        <Text style={[styles.h3, { fontSize: 17 }]} numberOfLines={2}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Avatar person={event.host} size={18} />
+          <Text style={[styles.muted, { fontSize: 13, flex: 1 }]} numberOfLines={1}>
+            {event.host.display_name}
+          </Text>
+          {cap && (
+            <View style={{ backgroundColor: cap === "full" ? colors.dangerSoft : colors.creamSoft, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 }}>
+              <Text style={{ color: cap === "full" ? colors.down : colors.goldDark, fontFamily: fonts.bold, fontSize: 11 }}>{cap === "full" ? "Full" : "Near capacity"}</Text>
+            </View>
+          )}
+        </View>
+        <Text style={[styles.h3, { fontSize: 17, lineHeight: 22 }]} numberOfLines={2}>
           {event.title}
         </Text>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-          <Ionicons name="person-circle-outline" size={15} color={colors.muted} />
-          <Text style={[styles.muted, { fontSize: 13, flexShrink: 1 }]} numberOfLines={1}>
-            By {event.host.display_name}
-          </Text>
-        </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-          <Ionicons name="location-outline" size={15} color={colors.muted} />
-          <Text style={[styles.muted, { fontSize: 13, flexShrink: 1 }]} numberOfLines={1}>
-            {[event.venue, event.city].filter(Boolean).join(", ")}
-          </Text>
-        </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 2 }}>
-          <StatusBadge event={event} />
-          {full && !event.my_status && <Text style={{ color: colors.down, fontFamily: fonts.extrabold, fontSize: 12 }}>Full</Text>}
-          <Text style={[styles.muted, { fontSize: 12 }]}>
-            {event.going_count} going · {feeLabel(event.entry_fee)}
-          </Text>
-        </View>
-        {friends && <AvatarStack people={event.friends_going} size={20} label={friends} />}
+        <Meta icon="time-outline" text={when} />
+        <Meta icon="location-outline" text={event.venue ? `${event.venue}, ${event.city}` : event.city} />
+        {friends && <AvatarStack people={event.friends_going} size={18} label={friends} />}
       </View>
-      <EventCover cover={event.cover} cat={event.category} size={compact ? 72 : 88} />
     </Pressable>
   );
 }
 
-/** Стрічка: «Sat, Dec 12 · Saturday» + картки цього дня, з вертикальною пунктирною лінією як у Luma. */
+/** Список рядків без рамок (для «Your Events» і результатів пошуку). */
+export function EventList({ events, variant }: { events: EventSummary[]; variant?: "day" | "mine" }) {
+  return (
+    <View>
+      {events.map((e, i) => (
+        <EventRow key={e.id} event={e} variant={variant} last={i === events.length - 1} />
+      ))}
+    </View>
+  );
+}
+
+/** Стрічка за днями: заголовок «Tomorrow / Thursday» або «Dec 12 / Saturday». */
 export function EventTimeline({ events }: { events: EventSummary[] }) {
   return (
-    <View style={{ gap: 18 }}>
+    <View style={{ gap: 14 }}>
       {groupByDay(events).map((g) => (
-        <View key={g.key} style={{ flexDirection: "row", gap: 10 }}>
-          <View style={{ width: 14, alignItems: "center", paddingTop: 6 }}>
-            <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: colors.faint }} />
-            <View style={{ flex: 1, width: 0, borderLeftWidth: 1.5, borderStyle: "dashed", borderColor: colors.border, marginTop: 4 }} />
-          </View>
-          <View style={{ flex: 1, gap: 10 }}>
-            <Text style={styles.h3}>
-              {g.label} <Text style={[styles.muted, { fontFamily: fonts.semibold }]}>{g.label.startsWith("To") ? g.weekday : ""}</Text>
-            </Text>
-            {g.items.map((e) => (
-              <EventRow key={e.id} event={e} />
-            ))}
-          </View>
+        <View key={g.key}>
+          <Text style={[styles.h3, { fontSize: 17 }]}>
+            {g.label.startsWith("To") ? g.label : (g.label.split(", ")[1] ?? g.label)}
+            <Text style={{ color: colors.faint, fontFamily: fonts.semibold }}> / {g.weekday}</Text>
+          </Text>
+          <EventList events={g.items} />
         </View>
       ))}
     </View>

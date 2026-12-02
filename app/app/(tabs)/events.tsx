@@ -1,11 +1,12 @@
-// Events (як Luma): стрічка івентів за днями або карта з мітками, пошук, фільтри (категорії, місто), «мої» івенти, міста.
-import { Ionicons } from "@expo/vector-icons";
+// Events (референс — Luma Discover): «Your Events», категорії, міста, «Picked for You / Around the World» за днями;
+// карта з мітками; пошук відкривається значком; фільтри (категорія, місто) діють і на список, і на карту.
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 
 import { ApiError, listCities, listEvents } from "../../src/api";
-import { EventRow, EventTimeline } from "../../src/EventCard";
+import { CategoryChips, CityCards, SectionHeader } from "../../src/Discover";
+import { EventList, EventRow, EventTimeline } from "../../src/EventCard";
 import { EventsMap } from "../../src/EventsMap";
 import { CATEGORIES, category } from "../../src/events";
 import { Sheet } from "../../src/Sheet";
@@ -16,15 +17,7 @@ import { Button, Chip, EmptyState, ErrorBox, IconButton, LargeHeader, Loading, S
 type Mode = "list" | "map";
 type Filters = { city: string | null; categories: EventCategory[] };
 const NONE: Filters = { city: null, categories: [] };
-
-const SCOPES: { value: EventScope; label: string }[] = [
-  { value: "all", label: "Upcoming" },
-  { value: "going", label: "Going" },
-  { value: "interested", label: "Interested" },
-  { value: "invited", label: "Invited" },
-  { value: "hosting", label: "Hosting" },
-  { value: "past", label: "Past" },
-];
+const MINE: EventScope[] = ["going", "invited", "hosting", "interested"];
 
 const nActive = (f: Filters) => (f.city ? 1 : 0) + f.categories.length;
 
@@ -32,17 +25,26 @@ function newEvent(signedIn: boolean) {
   router.push(signedIn ? "/event/new" : "/login");
 }
 
+/** Мої майбутні івенти (іду, запрошений, хост, цікаво) — одним списком за часом. */
+async function loadMine(): Promise<EventSummary[]> {
+  const lists = await Promise.all(MINE.map((scope) => listEvents({ scope, limit: 10 }).then((r) => r.items)));
+  const byId = new Map<number, EventSummary>();
+  lists.flat().forEach((e) => byId.set(e.id, e));
+  return [...byId.values()].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+}
+
 export default function Events() {
   const session = useSession();
   const signedIn = !!session;
   const [mode, setMode] = useState<Mode>("list");
-  const [scope, setScope] = useState<EventScope>("all");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState<Filters>(NONE);
   const [draft, setDraft] = useState<Filters>(NONE);
   const [sheet, setSheet] = useState(false);
   const [events, setEvents] = useState<EventSummary[] | null>(null);
+  const [mine, setMine] = useState<EventSummary[]>([]);
   const [cities, setCities] = useState<CityCount[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -54,21 +56,15 @@ export default function Events() {
     return () => clearTimeout(t);
   }, [query]);
 
-  const needsAccount = scope !== "all" && !signedIn;
-
   const load = useCallback(async () => {
     setError(null);
-    if (needsAccount) {
-      setEvents([]);
-      return;
-    }
     try {
-      const res = await listEvents({ scope, q, city: filters.city ?? undefined, categories: filters.categories, limit: 100 });
+      const res = await listEvents({ q, city: filters.city ?? undefined, categories: filters.categories, limit: 100 });
       setEvents(res.items);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Couldn't load events.");
     }
-  }, [scope, q, filters, needsAccount]);
+  }, [q, filters]);
 
   useEffect(() => {
     setEvents(null);
@@ -80,14 +76,16 @@ export default function Events() {
   useFocusEffect(
     useCallback(() => {
       listCities().then(setCities, () => undefined);
+      if (signedIn) loadMine().then(setMine, () => undefined);
+      else setMine([]);
       if (events !== null) load();
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [load]),
+    }, [load, signedIn]),
   );
 
   const refresh = async () => {
     setRefreshing(true);
-    await load();
+    await Promise.all([load(), signedIn ? loadMine().then(setMine, () => undefined) : null]);
     setRefreshing(false);
   };
 
@@ -97,66 +95,70 @@ export default function Events() {
   );
   const picked = events?.find((e) => e.id === selected);
   const n = nActive(filters);
-  const showCities = scope === "all" && !q && !filters.city && cities.length > 0;
+  const browsing = !q && n === 0;
 
-  const controls = (
-    <View style={{ gap: 12 }}>
-      <SearchField
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Search events, venues, hosts"
-        right={
-          <Pressable
-            onPress={() => {
-              setDraft(filters);
-              setSheet(true);
-            }}
-            hitSlop={8}
-            accessibilityLabel="Filters"
-          >
-            <Text style={{ fontFamily: fonts.extrabold, color: colors.navy, fontSize: 14 }}>{n ? `Filters · ${n}` : "Filters"}</Text>
-          </Pressable>
-        }
-      />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {SCOPES.map((s) => (
-          <Chip key={s.value} label={s.label} active={scope === s.value} onPress={() => setScope(s.value)} />
-        ))}
-      </ScrollView>
+  const toggleCategory = (c: EventCategory) =>
+    setFilters((f) => ({ ...f, categories: f.categories.includes(c) ? f.categories.filter((x) => x !== c) : [...f.categories, c] }));
+
+  function clearAll() {
+    setQuery("");
+    setFilters(NONE);
+    setSearchOpen(false);
+  }
+
+  const controls = (searchOpen || n > 0) && (
+    <View style={{ gap: 10 }}>
+      {searchOpen && (
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search events, venues, hosts"
+          autoFocus
+          right={
+            <Pressable
+              onPress={() => {
+                setDraft(filters);
+                setSheet(true);
+              }}
+              hitSlop={8}
+              accessibilityLabel="Filters"
+            >
+              <Text style={{ fontFamily: fonts.extrabold, color: colors.navy, fontSize: 14 }}>{n ? `Filters · ${n}` : "Filters"}</Text>
+            </Pressable>
+          }
+        />
+      )}
       {n > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {filters.city && <Chip label={`${filters.city} ✕`} active onPress={() => setFilters({ ...filters, city: null })} />}
           {filters.categories.map((c) => (
-            <Chip key={c} label={`${category(c).label} ✕`} active onPress={() => setFilters({ ...filters, categories: filters.categories.filter((x) => x !== c) })} />
+            <Chip key={c} label={`${category(c).label} ✕`} active onPress={() => toggleCategory(c)} />
           ))}
-          <Chip label="Clear all" onPress={() => setFilters(NONE)} />
+          {!searchOpen && (
+            <Chip
+              label="More filters"
+              onPress={() => {
+                setDraft(filters);
+                setSheet(true);
+              }}
+            />
+          )}
+          <Chip label="Clear all" onPress={clearAll} />
         </ScrollView>
       )}
     </View>
   );
 
-  const empty = needsAccount ? (
-    <EmptyState art="search" title="Sign in to see your events" text="RSVPs, invites and events you host live in your account, so they follow you to every device.">
-      <Button title="Sign in" icon="log-in-outline" onPress={() => router.push("/login")} />
-      <Button title="Create account" variant="secondary" onPress={() => router.push("/signup")} />
-    </EmptyState>
-  ) : (
+  const empty = (
     <EmptyState
       art="search"
-      title={q || n ? "No events match" : scope === "all" ? "No events yet" : `Nothing in “${SCOPES.find((s) => s.value === scope)?.label}”`}
-      text={q || n ? "Try another search or remove a filter." : "Host the first one: a trade night at your local shop is a great start."}
+      title={browsing ? "No events yet" : "No events match"}
+      text={browsing ? "Host the first one: a trade night at your local shop is a great start." : "Try another search or remove a filter."}
     >
-      {q || n ? (
-        <Button
-          title="Clear search and filters"
-          variant="secondary"
-          onPress={() => {
-            setQuery("");
-            setFilters(NONE);
-          }}
-        />
-      ) : (
+      {browsing ? (
         <Button title="Create an event" icon="add" variant="gold" onPress={() => newEvent(signedIn)} />
+      ) : (
+        <Button title="Clear search and filters" variant="secondary" onPress={clearAll} />
       )}
     </EmptyState>
   );
@@ -168,6 +170,14 @@ export default function Events() {
         right={
           <>
             <IconButton icon={mode === "list" ? "map-outline" : "list"} label={mode === "list" ? "Show map" : "Show list"} onPress={() => setMode(mode === "list" ? "map" : "list")} />
+            <IconButton
+              icon={searchOpen ? "close" : "search"}
+              label={searchOpen ? "Close search" : "Search events"}
+              onPress={() => {
+                if (searchOpen) setQuery("");
+                setSearchOpen(!searchOpen);
+              }}
+            />
             <IconButton icon="add" dark label="Create event" onPress={() => newEvent(signedIn)} />
           </>
         }
@@ -176,6 +186,7 @@ export default function Events() {
       {mode === "map" ? (
         <View style={{ flex: 1, paddingHorizontal: 16, gap: 12, paddingBottom: 110 }}>
           {controls}
+          {browsing && <CategoryChips active={filters.categories} onToggle={toggleCategory} />}
           {error && <ErrorBox message={error} onRetry={load} />}
           <View style={{ flex: 1 }}>
             <EventsMap
@@ -192,12 +203,12 @@ export default function Events() {
             )}
             {events && events.length === 0 && (
               <View style={[styles.card, { position: "absolute", left: 12, right: 12, bottom: 12 }]}>
-                <Text style={styles.muted}>{needsAccount ? "Sign in to see your events." : "No events on the map for these filters."}</Text>
+                <Text style={styles.muted}>No events on the map for these filters.</Text>
               </View>
             )}
             {picked && (
-              <View style={{ position: "absolute", left: 10, right: 10, bottom: 10 }}>
-                <EventRow event={picked} compact />
+              <View style={[styles.card, { position: "absolute", left: 10, right: 10, bottom: 10, paddingVertical: 0 }]}>
+                <EventRow event={picked} variant="mine" last />
               </View>
             )}
           </View>
@@ -209,39 +220,39 @@ export default function Events() {
         </View>
       ) : (
         <ScrollView
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, { gap: 12 }]}
           keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.navy} />}
         >
           {controls}
+          {error && <ErrorBox message={error} onRetry={load} />}
 
-          {showCities && (
+          {browsing && (
             <>
-              <Text style={[styles.h2, { marginTop: 4 }]}>Explore by city</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-                {cities.map((c) => (
-                  <Pressable
-                    key={c.city}
-                    onPress={() => router.push(`/city/${encodeURIComponent(c.city)}`)}
-                    style={({ pressed }) => [styles.card, { width: 118, padding: 12, gap: 8 }, pressed && { opacity: 0.85 }]}
-                  >
-                    <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.hero, alignItems: "center", justifyContent: "center" }}>
-                      <Ionicons name="business" size={18} color={colors.gold} />
-                    </View>
-                    <Text style={styles.h3} numberOfLines={1}>
-                      {c.city}
-                    </Text>
-                    <Text style={[styles.muted, { fontSize: 12 }]}>
-                      {c.count} {c.count === 1 ? "event" : "events"}
-                    </Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-              <Text style={[styles.h2, { marginTop: 4 }]}>Upcoming</Text>
+              {mine.length > 0 && (
+                <>
+                  <SectionHeader title="Your Events" onViewAll={() => router.push("/my-events")} />
+                  <EventList events={mine.slice(0, 3)} variant="mine" />
+                </>
+              )}
+              <SectionHeader title="Browse by Category" />
+              <CategoryChips active={filters.categories} onToggle={toggleCategory} />
+              {cities.length > 0 && (
+                <>
+                  <SectionHeader title="Cities" onViewAll={() => router.push("/cities")} />
+                  <CityCards cities={cities} />
+                </>
+              )}
+              <SectionHeader title="Picked for You" subtitle="Around the World" />
             </>
           )}
 
-          {error && <ErrorBox message={error} onRetry={load} />}
+          {!browsing && events && events.length > 0 && (
+            <Text style={styles.muted}>
+              {events.length} {events.length === 1 ? "event" : "events"}
+              {filters.city ? ` in ${filters.city}` : ""}
+            </Text>
+          )}
           {events === null && !error && <Loading label="Loading events…" />}
           {events && events.length === 0 && !error && empty}
           {events && events.length > 0 && <EventTimeline events={events} />}

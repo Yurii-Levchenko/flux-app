@@ -22,6 +22,12 @@ class Event(StrEnum):
     PORTFOLIO_ITEM_REMOVED = "portfolio_item_removed"
     DATA_EXPORTED = "data_exported"
     ACCOUNT_DELETED = "account_deleted"
+    CARD_MARKED = "card_marked"
+    FRIEND_REQUESTED = "friend_requested"
+    FRIEND_ACCEPTED = "friend_accepted"
+    EVENT_CREATED = "event_created"
+    EVENT_RSVP = "event_rsvp"
+    EVENT_INVITES_SENT = "event_invites_sent"
 
 
 Props = dict[str, str | int | float | bool | None]

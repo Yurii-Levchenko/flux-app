@@ -33,7 +33,17 @@ from sqlalchemy.pool import NullPool
 from alembic import command
 from app.api import deps
 from app.core.config import settings
-from app.db.models import ActivityEvent, PortfolioItem, ScanLog, User
+from app.db.models import (
+    ActivityEvent,
+    CardMark,
+    Event,
+    EventAttendee,
+    Friendship,
+    PortfolioItem,
+    Profile,
+    ScanLog,
+    User,
+)
 from app.db.session import make_engine
 from app.main import create_app
 from tests.fakes import FakeCatalog, FakePrices, FakeRecognizer
@@ -52,7 +62,7 @@ def migrated_db() -> None:
 async def _wipe() -> None:
     engine = create_async_engine(settings.database_url, poolclass=NullPool)
     async with engine.begin() as conn:
-        for model in (ActivityEvent, ScanLog, PortfolioItem, User):
+        for model in (EventAttendee, Event, Friendship, Profile, CardMark, ActivityEvent, ScanLog, PortfolioItem, User):
             await conn.execute(delete(model))
     await engine.dispose()
 

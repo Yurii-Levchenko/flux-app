@@ -13,6 +13,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    UniqueConstraint,
     false,
     func,
 )
@@ -114,3 +115,121 @@ class ActivityEvent(Base):
     name: Mapped[str] = mapped_column(String(50))
     props: Mapped[dict[str, object] | None] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
+
+
+class CardMark(Base):
+    """Вішліст і теги картки: «шукаю», «продаю», «обміняю», «щойно отримав», «на грейд».
+    Теги видно друзям у профілі (так знаходять, з ким обмінятися); «збережено» бачить лише власник."""
+
+    __tablename__ = "card_marks"
+    __table_args__ = (UniqueConstraint("user_id", "card_id", name="uq_card_marks_user_card"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    card_id: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(String(200))
+    set_name: Mapped[str | None] = mapped_column(String(200))
+    image: Mapped[str | None] = mapped_column(String(500))
+    saved: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    tags: Mapped[list[str]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, server_default=func.now(), onupdate=_now
+    )
+
+
+class Profile(Base):
+    """Публічний профіль для друзів та івентів. Створюється, лише коли людина користується соцфункціями.
+    Нік та ім'я людина обирає сама: це не дані з Supabase Auth."""
+
+    __tablename__ = "profiles"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    handle: Mapped[str] = mapped_column(String(30), unique=True)
+    display_name: Mapped[str] = mapped_column(String(60))
+    city: Mapped[str | None] = mapped_column(String(80))
+    bio: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, server_default=func.now(), onupdate=_now
+    )
+
+
+class Friendship(Base):
+    """Запит у друзі (pending) або дружба (accepted). Одна пара — один рядок, напрямок = хто запросив."""
+
+    __tablename__ = "friendships"
+    __table_args__ = (
+        UniqueConstraint("requester_id", "addressee_id", name="uq_friendships_pair"),
+        CheckConstraint("requester_id <> addressee_id", name="not_self"),
+        CheckConstraint("status IN ('pending', 'accepted')", name="status_valid"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    requester_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    addressee_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
+    responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+EVENT_CATEGORIES = ("tournament", "trade_night", "meetup", "card_show", "release", "other")
+EVENT_VISIBILITY = ("public", "friends", "private")
+ATTENDEE_STATUSES = ("going", "interested", "invited", "declined")
+
+
+def _in(column: str, values: tuple[str, ...]) -> str:
+    return f"{column} IN ({', '.join(repr(v) for v in values)})"
+
+
+class Event(Base):
+    """Івент спільноти: турнір, вечір обміну, зустріч, виставка. Видимість: усім, друзям хоста або за запрошенням."""
+
+    __tablename__ = "events"
+    __table_args__ = (
+        CheckConstraint(_in("category", EVENT_CATEGORIES), name="category_valid"),
+        CheckConstraint(_in("visibility", EVENT_VISIBILITY), name="visibility_valid"),
+        Index("ix_events_city_starts_at", "city", "starts_at"),
+        Index("ix_events_starts_at", "starts_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    host_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str | None] = mapped_column(String(2000))
+    category: Mapped[str] = mapped_column(String(20), default="meetup")
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    city: Mapped[str] = mapped_column(String(80))
+    venue: Mapped[str | None] = mapped_column(String(120))
+    address: Mapped[str | None] = mapped_column(String(200))
+    lat: Mapped[float] = mapped_column(Float)
+    lng: Mapped[float] = mapped_column(Float)
+    capacity: Mapped[int | None] = mapped_column(Integer)
+    entry_fee: Mapped[float | None] = mapped_column(Money)
+    visibility: Mapped[str] = mapped_column(String(10), default="public")
+    cover: Mapped[str] = mapped_column(String(20), default="navy")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, server_default=func.now(), onupdate=_now
+    )
+
+
+class EventAttendee(Base):
+    """Хто йде, цікавиться, запрошений або відмовився. Один рядок на людину й івент."""
+
+    __tablename__ = "event_attendees"
+    __table_args__ = (
+        UniqueConstraint("event_id", "user_id", name="uq_event_attendees_event_user"),
+        CheckConstraint(_in("status", ATTENDEE_STATUSES), name="status_valid"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(12))
+    invited_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, server_default=func.now(), onupdate=_now
+    )

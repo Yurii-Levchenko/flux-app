@@ -14,19 +14,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.principal import USER_ID_PATTERN, Principal, device_principal, parse_device_id
 from app.container import Container
 from app.core.config import Settings
-from app.core.errors import AuthenticationError, LimitExceededError, ServiceUnavailableError
+from app.core.errors import AuthenticationError, ForbiddenError, LimitExceededError, ServiceUnavailableError
 from app.core.rate_limit import RateLimiter
 from app.db.session import get_session
 from app.observability import metrics
 from app.observability.context import user_ref, user_ref_var
+from app.repositories.events import EventRepository
 from app.repositories.portfolio import PortfolioRepository
 from app.repositories.scans import ScanLogRepository
+from app.repositories.social import CardMarkRepository, FriendshipRepository, ProfileRepository
 from app.repositories.users import UserRepository
 from app.services.account import AccountService
 from app.services.activity import DbActivityTracker, Event
+from app.services.events import EventService
 from app.services.portfolio import PortfolioService
 from app.services.ports import CardCatalog, CardRecognizer, PriceProvider
 from app.services.scan import ScanService
+from app.services.social import SocialService
 
 log = logging.getLogger("flux.auth")
 
@@ -150,6 +154,24 @@ async def current_user_id(principal: PrincipalDep) -> str:
 UserDep = Annotated[str, Depends(current_user_id)]
 
 
+async def account_user_id(principal: PrincipalDep) -> str:
+    """Соцфункції (друзі, створення івентів, RSVP) — лише з акаунтом: людину мають знаходити за профілем,
+    а ID пристрою зникає разом із застосунком."""
+    if principal.is_anonymous:
+        raise ForbiddenError("Увійди в акаунт, щоб користуватися цією функцією", code="account_required")
+    return principal.user_id
+
+
+AccountDep = Annotated[str, Depends(account_user_id)]
+
+
+async def optional_user_id(principal: OptionalPrincipalDep) -> str | None:
+    return principal.user_id if principal else None
+
+
+ViewerDep = Annotated[str | None, Depends(optional_user_id)]
+
+
 # ---------- Обмеження частоти ----------
 def rate_limited(pick: Callable[[Container], RateLimiter], bucket: str) -> Callable[..., Awaitable[None]]:
     """Ключ — користувач, а для запитів без входу — IP. 429 з Retry-After."""
@@ -194,10 +216,35 @@ def get_portfolio_service(session: SessionDep, prices: PricesDep) -> PortfolioSe
 
 def get_account_service(session: SessionDep) -> AccountService:
     return AccountService(
-        UserRepository(session), PortfolioRepository(session), ScanLogRepository(session), DbActivityTracker(session)
+        UserRepository(session),
+        PortfolioRepository(session),
+        ScanLogRepository(session),
+        DbActivityTracker(session),
+        marks=CardMarkRepository(session),
+        profiles=ProfileRepository(session),
+    )
+
+
+def get_event_service(session: SessionDep) -> EventService:
+    return EventService(
+        EventRepository(session), ProfileRepository(session), FriendshipRepository(session), DbActivityTracker(session)
+    )
+
+
+def get_social_service(
+    session: SessionDep, events: Annotated[EventService, Depends(get_event_service)]
+) -> SocialService:
+    return SocialService(
+        ProfileRepository(session),
+        FriendshipRepository(session),
+        CardMarkRepository(session),
+        events,
+        DbActivityTracker(session),
     )
 
 
 ScanServiceDep = Annotated[ScanService, Depends(get_scan_service)]
 PortfolioServiceDep = Annotated[PortfolioService, Depends(get_portfolio_service)]
 AccountServiceDep = Annotated[AccountService, Depends(get_account_service)]
+EventServiceDep = Annotated[EventService, Depends(get_event_service)]
+SocialServiceDep = Annotated[SocialService, Depends(get_social_service)]

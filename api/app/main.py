@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from opentelemetry.sdk.trace.export import SpanExporter
 
-from app.api.routes import account, grading, health, metrics, portfolio, prices, scan
+from app.api.routes import account, events, grading, health, metrics, portfolio, prices, scan, social
 from app.container import Container, build_container
 from app.core.config import Settings, settings
 from app.core.error_handlers import register_error_handlers
@@ -83,7 +83,7 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=app_settings.cors_origin_list,
-        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-User-Id", "X-Device-Id"],
         expose_headers=["X-Request-ID", "Retry-After"],
     )
@@ -91,7 +91,7 @@ def create_app(
     app.add_middleware(RequestContextMiddleware)
     register_error_handlers(app)
 
-    for module in (health, metrics, scan, prices, grading, portfolio, account):
+    for module in (health, metrics, scan, prices, grading, portfolio, account, social, events):
         app.include_router(module.router)
 
     tracer_provider = setup_tracing(app, engine, app_settings, exporter=span_exporter)

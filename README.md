@@ -16,6 +16,7 @@ Genesis Warsaw IT School 5.0, Final Project, команда **Flux**. Захис
 | База даних | ✅ Postgres у Supabase, міграції Alembic, RLS |
 | Скан картки | ⏳ Mock-режим: завжди повертає Charizard. Справжнє розпізнавання (Claude Vision) вмикається ключем `ANTHROPIC_API_KEY` |
 | Ціни | ✅ TCGdex (ціни TCGplayer і Cardmarket для карток без грейду). PSA 9 / 10 — PokemonPriceTracker (продажі eBay), потрібен ключ `POKEMONPRICETRACKER_API_KEY` |
+| Інші ігри й спорт | ✅ One Piece, Magic, Yu-Gi-Oh!, Lorcana — JustTCG (`JUSTTCG_API_KEY`, ціни raw); спортивні картки — CardSight AI (`CARDSIGHT_API_KEY`, raw і PSA 9/10). ADR-0014 |
 | Моніторинг | ✅ Health-ендпоінти, JSON-логи, метрики Prometheus, трейсинг OpenTelemetry, алерти в Telegram |
 | Соцфункції | ✅ Публічний профіль (@нік), друзі (запити, прийняти, пошук), вішліст і теги карток («шукаю», «продаю», «обміняю»…) |
 | Івенти | ✅ Як у Luma: стрічка за днями, карта з мітками, пошук, фільтри за категорією й містом, списки за містами, створення й редагування, RSVP, запрошення друзів, видимість (усім / друзям / за запрошенням) |
@@ -34,6 +35,8 @@ flowchart LR
     API -- "розпізнавання фото" --> CLAUDE[Claude Vision]
     API -- "каталог і ціни" --> TCGDEX[TCGdex]
     API -- "ціни PSA 9/10" --> PPT[PokemonPriceTracker]
+    API -- "One Piece, Magic, Yu-Gi-Oh!, Lorcana" --> JT[JustTCG]
+    API -- "спортивні картки" --> CS[CardSight AI]
     API -- "помилки" --> TG[Telegram-алерти]
 ```
 

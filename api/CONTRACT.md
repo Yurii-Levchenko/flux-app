@@ -1,4 +1,4 @@
-# Контракт API Flux (v0.6.0)
+# Контракт API Flux (v0.7.0)
 
 Для розробки застосунку. Інтерактивна версія з кнопкою «Try it out» — `/docs` (Swagger), машинна — `/openapi.json`. Якщо змінюєш відповіді бекенду, онови цей файл і попередь розробника застосунку.
 
@@ -20,6 +20,7 @@
   | `validation_error` | 422 | `detail` — список полів `{loc, msg, type}` |
   | `prices_unavailable` | 422 | `/grade-advice` не зміг сам узяти ціни: попросити користувача ввести їх вручну (`detail` каже які) |
   | `not_found` | 404 | картки чи позиції немає |
+  | `source_not_configured` | 503 | категорія (One Piece, Magic, Yu-Gi-Oh!, Lorcana, спорт) недоступна: на сервері немає ключа джерела. Показати `detail`, без кнопки «Повторити» |
   | `unsupported_media_type`, `payload_too_large` | 415, 413 | попросити інше фото |
   | `upstream_error`, `service_unavailable`, `database_unavailable` | 502, 503 | тимчасово: повторити пізніше (є `Retry-After`) |
   | `conflict` | 409 | оновити дані й повторити |
@@ -75,6 +76,52 @@
 2. `GET /price/{card_id}` → ціни.
 3. `POST /grade-advice` → чи варто грейдити.
 4. `POST /portfolio` → додати в колекцію; `GET /portfolio` → колекція і її загальна вартість; `DELETE /portfolio/{item_id}` → прибрати.
+
+## Каталог за категоріями
+
+Категорії: `pokemon` (TCGdex), `onepiece`, `magic`, `yugioh`, `lorcana` (JustTCG), `sports` (CardSight AI). Рішення й ліміти — ADR-0014. Застосунок поки бере Pokémon-сети напряму з TCGdex; решта категорій — лише через ці ендпоінти. Відповіді кешуються щонайменше на добу.
+
+Помилки однакові для всіх ендпоінтів каталогу: `422` — невідома категорія; `503 source_not_configured` — немає ключа джерела; `502 upstream_error` — джерело недоступне або вичерпано ліміт (показати «Повторити»); `404` — сету чи картки немає.
+
+### GET /sets?category=…
+
+```bash
+curl "http://127.0.0.1:8000/sets?category=onepiece"
+```
+```json
+{
+  "category": "onepiece",
+  "source": "JustTCG",
+  "sets": [
+    {"id": "op01-romance-dawn-one-piece-card-game", "name": "OP01: Romance Dawn", "category": "onepiece", "series": null, "release_date": "2022-12-02", "year": "2022", "card_count": 161, "logo": null}
+  ]
+}
+```
+- Нові сети першими. `logo` є лише для Pokémon.
+- Для `sports` «сет» — реліз (напр. `Panini Prizm Draft Picks`, `year: "2023"`), `series` — вид спорту (`Baseball`, `Basketball`, `Football`, `Hockey`, `Soccer`). Показуємо релізи за останні два роки.
+
+### GET /sets/{set_id}/cards?category=…&offset=0
+
+```json
+{
+  "category": "onepiece",
+  "source": "JustTCG",
+  "set_id": "op01-romance-dawn-one-piece-card-game",
+  "cards": [
+    {"id": "8fa6bdbf-b92f-58ce-8702-6c07185c5345", "name": "Shanks (Parallel) (Manga) (Alternate Art)", "category": "onepiece", "number": "OP01-120", "set_id": "op01-romance-dawn-one-piece-card-game", "set_name": "OP01: Romance Dawn", "rarity": "Secret Rare", "image": null, "price": 3998.74}
+  ],
+  "offset": 0,
+  "next_offset": 20
+}
+```
+- Сторінками: наступна — з `offset=next_offset`; `next_offset: null` — остання. Сторінка може бути коротшою за ліміт (запечатані товари відкидаємо).
+- `price` — ринкова ціна raw у USD, якщо джерело дає її в списку (JustTCG — так; спорт — `null`, ціна на екрані картки).
+- `image`: у JustTCG зображень немає (`null`). Для спорту — шлях `/images/sports/{card_id}`: **відносний, клеїмо до адреси API**.
+- `rarity` для спорту — підсет релізу (`Base Set`, `Autographs`…).
+
+### GET /images/sports/{card_id}
+
+JPEG спортивної картки (CardSight AI) через наш бекенд — ключ джерела в застосунок не потрапляє. `Cache-Control: public, max-age=86400`. `404` — зображення немає, `503 source_not_configured` — немає ключа.
 
 ---
 
@@ -149,6 +196,8 @@ curl -X POST http://127.0.0.1:8000/scan -H "Authorization: Bearer $TOKEN" -F "im
 
 Ціни картки: без грейду (`raw`) і PSA 9 / PSA 10 (`graded`). Кеш на добу.
 
+Параметр `category` (за замовчуванням `pokemon`) — з якого каталогу картка, див. «Каталог за категоріями». Для `onepiece`, `magic`, `yugioh`, `lorcana` ціни лише raw (JustTCG), `graded: null`; для `sports` — raw і PSA 9/10 з CardSight AI. Нові поля відповіді: `category`, `graded_source` (звідки PSA-ціни: `PokemonPriceTracker`, `CardSight AI` або `null`).
+
 ```bash
 curl http://127.0.0.1:8000/price/base1-4
 ```
@@ -194,6 +243,7 @@ curl http://127.0.0.1:8000/price/base1-4
 |---|---|
 | 404 | картки немає в каталозі |
 | 502 | джерело цін недоступне |
+| 503 `source_not_configured` | категорія без ключа джерела |
 
 ## POST /grade-advice
 
@@ -232,9 +282,10 @@ curl -X POST http://127.0.0.1:8000/grade-advice -H "Content-Type: application/js
   "notes": ["PSA 9 / PSA 10: оцінка PokemonPriceTracker за проданими лотами eBay (і Fanatics), USD, оновлено 2026-12-03. Це не гарантована ціна продажу.", "Оцінка PSA 10 спирається на мало продажів — може бути неточною."]
 }
 ```
-- Вхід: `card_id` (ID з каталогу) і/або ціни `raw_price`, `psa9_price`, `psa10_price` > 0. **Ціни, передані вручну, мають пріоритет**; яких немає — сервер бере за `card_id`. Без `card_id` потрібні всі три ціни. `p10`, `p9` від 0 до 1 і разом ≤ 1; `grading_fee` ≥ 0; необов'язково `shipping_and_other` (доставка, страховка).
+- Вхід: `card_id` (ID з каталогу), `category` (за замовчуванням `pokemon`; для спорту — `sports`) і/або ціни `raw_price`, `psa9_price`, `psa10_price` > 0. **Ціни, передані вручну, мають пріоритет**; яких немає — сервер бере за `card_id`. Без `card_id` потрібні всі три ціни. `p10`, `p9` від 0 до 1 і разом ≤ 1; `grading_fee` ≥ 0; необов'язково `shipping_and_other` (доставка, страховка).
 - Відповідь: ще `raw_price`, `psa9_price`, `psa10_price` — за якими цінами рахували; `price_sources` — звідки кожна (`"user"` — від користувача); `notes` — застереження до цін PSA з джерела.
 - `recommendation`: `grade` (прибуток > 20% від ціни raw) | `borderline` | `dont_grade` (у мінус).
+- Для ігор без цін з грейдом (`onepiece`, `magic`, `yugioh`, `lorcana`) автоматично відповідь буде `422 prices_unavailable`: у застосунку пораду там не показуємо (показуємо лише, коли в `/price` є `graded` з `PSA 9` і `PSA 10`).
 - Сценарій у застосунку: спершу запит лише з `card_id`. Якщо `422` з `code: "prices_unavailable"` — показати поля для ручного вводу цін, які назвав `detail`, і повторити запит з ними.
 
 | Код | Коли |
@@ -254,7 +305,8 @@ curl -X POST http://127.0.0.1:8000/grade-advice -H "Content-Type: application/js
 | Поле | Тип | Опис |
 |---|---|---|
 | `id` | int | ID позиції в портфелі |
-| `card_id` | string | ID картки з каталогу (з `/scan` → `candidates[].id`) |
+| `card_id` | string | ID картки з каталогу (з `/scan` → `candidates[].id` або `/sets/{id}/cards`) |
+| `category` | string | `pokemon` (за замовчуванням) \| `onepiece` \| `magic` \| `yugioh` \| `lorcana` \| `sports`; ціну беремо в джерела цієї категорії |
 | `name`, `set_name`, `image` | string | з каталогу, заповнюються автоматично |
 | `quantity` | int | кількість, 1–10 000 |
 | `purchase_price` | float \| null | ціна купівлі за 1 шт., USD; округлюється до центів |
@@ -298,7 +350,7 @@ curl -X POST http://127.0.0.1:8000/portfolio \
   "price_updated": "2026-11-29T05:47:42.617Z"
 }
 ```
-Обов'язкове лише `card_id`; решта має значення за замовчуванням (`quantity: 1`, `condition: "raw"`). Грейдована картка: `{"card_id":"base1-4","condition":"graded","grade_company":"PSA","grade":"10"}`.
+Обов'язкове лише `card_id`; решта має значення за замовчуванням (`category: "pokemon"`). Спортивна картка: `{"card_id":"2d14868b-f060-4830-85c8-44e1e9560b15","category":"sports"}`. Решта (`quantity: 1`, `condition: "raw"`). Грейдована картка: `{"card_id":"base1-4","condition":"graded","grade_company":"PSA","grade":"10"}`.
 
 | Код | Коли |
 |---|---|
@@ -350,6 +402,7 @@ curl http://127.0.0.1:8000/portfolio -H "X-Device-Id: $DEVICE_ID"
   "notes": []
 }
 ```
+- `GET /portfolio?category=sports` — лише картки цієї категорії (і підсумки лише по них); без параметра — усі.
 - Позиції — від нових до старих.
 - `total_value` — сума по позиціях, де є ціна; `unpriced_items` — скільки позицій без ціни.
 - `total_cost` і `pnl` рахуються лише по позиціях, де вказано `purchase_price`; якщо таких немає — `null`.
@@ -481,5 +534,6 @@ curl -X DELETE http://127.0.0.1:8000/portfolio/2 -H "X-Device-Id: $DEVICE_ID"
 
 - Дані зберігаються в Postgres на сервері (локально — SQLite). Якщо сервер запущено без `DATABASE_URL`, використовується SQLite у контейнері, і дані зникають після редеплою.
 - Безпека й захист даних — [../docs/security.md](../docs/security.md).
-- Каталог спортивних карток ще не підключено.
+- One Piece, Magic, Yu-Gi-Oh!, Lorcana (JustTCG): безкоштовний ключ — 100 запитів на добу і лише некомерційне використання; для запуску потрібен платний тариф. Цін з грейдом немає.
+- Спортивні картки (CardSight AI): безкоштовний ключ — 750 запитів на місяць; PSA-ціни лише для карток із продажами з грейдом за 90 днів.
 - Ціни PSA 9/10: безкоштовний ключ PokemonPriceTracker дає ≈ 50 нових карток на добу (кожна — 2 кредити, далі кеш на добу). Портфель грейдовані картки поки оцінює за ціною raw.

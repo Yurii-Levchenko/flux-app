@@ -98,6 +98,9 @@ class Settings(BaseSettings):
     cardsight_api_key: SecretStr | None = None
     cardsight_base_url: str = "https://api.cardsight.ai"
     cardsight_page_size: int = Field(default=50, ge=1, le=100)
+    # Фото карток і обкладинки сетів, яких немає в JustTCG (ADR-0014). Без ключів.
+    scryfall_base_url: str = "https://api.scryfall.com"
+    optcgapi_base_url: str = "https://optcgapi.com"
     # Не менше доби: ліміти безкоштовних ключів малі (JustTCG — 100 запитів на добу, CardSight — 750 на місяць).
     catalog_cache_ttl_seconds: int = Field(default=86400, ge=86400)
 

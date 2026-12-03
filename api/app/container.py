@@ -16,9 +16,12 @@ from app.integrations.cardsight import CardSightClient
 from app.integrations.claude import ClaudeRecognizer
 from app.integrations.justtcg import JustTcgClient
 from app.integrations.mock import MockRecognizer, StaticCatalog
+from app.integrations.optcgapi import OptcgClient
 from app.integrations.pokemonpricetracker import PokemonPriceTrackerClient
+from app.integrations.scryfall import ScryfallClient
 from app.integrations.tcgdex import Card, TcgdexClient
 from app.schemas import TcgCategory
+from app.services.card_images import CardImageProvider, MagicImages, OnePieceImages
 from app.services.catalog import TcgdexCatalog
 from app.services.graded_prices import PokemonPriceTrackerGradedProvider
 from app.services.ports import (
@@ -115,7 +118,9 @@ def _catalogs(
         # Один клієнт і один ключ на всі ігри; кеш — окремий для кожної гри.
         client = JustTcgClient(http, settings.justtcg_api_key.get_secret_value(), settings.justtcg_base_url)
         for category in JUSTTCG_GAMES:
-            catalogs[category] = JustTcgCatalog(client, category, settings.justtcg_page_size, ttl, size)
+            catalogs[category] = JustTcgCatalog(
+                client, category, settings.justtcg_page_size, ttl, size, images=_images(category, settings, http)
+            )
     sports = None
     if settings.cardsight_api_key is not None:
         cs = CardSightClient(http, settings.cardsight_api_key.get_secret_value(), settings.cardsight_base_url)
@@ -137,3 +142,13 @@ def _token_verifier(settings: Settings, http: httpx.AsyncClient) -> SupabaseJwtV
         leeway_seconds=settings.jwt_leeway_seconds,
         jwks_cache_seconds=settings.jwks_cache_seconds,
     )
+
+
+def _images(category: TcgCategory, settings: Settings, http: httpx.AsyncClient) -> CardImageProvider | None:
+    """Фото для ігор, яких немає в JustTCG: One Piece — optcgapi.com, Magic — Scryfall; Yu-Gi-Oh!, Lorcana — ні."""
+    ttl, size = settings.catalog_cache_ttl_seconds, settings.card_cache_max_entries
+    if category == "onepiece":
+        return OnePieceImages(OptcgClient(http, settings.optcgapi_base_url), ttl, size)
+    if category == "magic":
+        return MagicImages(ScryfallClient(http, settings.scryfall_base_url), ttl, size)
+    return None

@@ -15,6 +15,7 @@ from app.integrations.justtcg import SOURCE as JUSTTCG
 from app.integrations.justtcg import JtItem, JustTcgClient
 from app.integrations.tcgdex import TcgdexClient
 from app.schemas import CardBrief, PricePoint, PriceResponse, SetBrief, TcgCategory
+from app.services.card_images import CardImage, CardImageProvider, ImageQuery, safely
 from app.services.ports import CardPage
 from app.services.pricing import TcgdexPriceProvider, card_image
 
@@ -93,9 +94,17 @@ class JustTcgCatalog:
     source = JUSTTCG
 
     def __init__(
-        self, client: JustTcgClient, category: TcgCategory, page_size: int, ttl_seconds: float, max_entries: int
+        self,
+        client: JustTcgClient,
+        category: TcgCategory,
+        page_size: int,
+        ttl_seconds: float,
+        max_entries: int,
+        *,
+        images: CardImageProvider | None = None,
     ) -> None:
         self._client = client
+        self._images = images  # фото й обкладинки з іншого джерела (One Piece, Magic); JustTCG їх не дає
         self._category = category
         self._game = JUSTTCG_GAMES[category]
         self._page_size = page_size
@@ -104,7 +113,12 @@ class JustTcgCatalog:
         self._prices: TTLCache[PriceResponse | None] = TTLCache(ttl_seconds, max_entries)
 
     async def list_sets(self) -> list[SetBrief]:
-        return await self._sets.get_or_load(SETS_KEY, self._load_sets)
+        sets = await self._sets.get_or_load(SETS_KEY, self._load_sets)
+        if self._images is None:
+            return sets
+        no_covers: dict[str, str] = {}
+        covers = await safely(f"{self._images.source} covers", self._images.covers(sets), no_covers)
+        return [s.model_copy(update={"logo": covers[s.id]}) if s.id in covers else s for s in sets]
 
     async def _load_sets(self) -> list[SetBrief]:
         sets = [
@@ -119,12 +133,13 @@ class JustTcgCatalog:
 
     async def _load_page(self, set_id: str, offset: int) -> CardPage:
         items, has_more = await self._client.cards(self._game, set_id, offset, self._page_size)
+        items = [i for i in items if (i.get("uuid") or i.get("id")) and not is_sealed(i)]
+        photos = await self._photos(items)  # один запит до джерела фото на сторінку
         cards = []
         for item in items:
-            card_id = item.get("uuid") or item.get("id")
-            if not card_id or is_sealed(item):
-                continue
-            price = parse_justtcg_price(str(card_id), item, self._category)
+            price = with_photo(
+                parse_justtcg_price(str(item.get("uuid") or item.get("id")), item, self._category), photos
+            )
             self._prices.set(price.card_id, price)  # ціни приходять разом з карткою — екран картки без запиту
             point = pick_price(price, None)
             cards.append(
@@ -136,6 +151,7 @@ class JustTcgCatalog:
                     set_id=set_id,
                     set_name=price.set_name,
                     rarity=item.get("rarity"),
+                    image=price.image,
                     price=point.market if point else None,
                 )
             )
@@ -149,7 +165,30 @@ class JustTcgCatalog:
 
     async def _load_price(self, card_id: str) -> PriceResponse | None:
         item = await self._client.card(card_id)
-        return parse_justtcg_price(card_id, item, self._category) if item else None
+        if not item:
+            return None
+        return with_photo(parse_justtcg_price(card_id, item, self._category), await self._photos([item]))
+
+    async def _photos(self, items: list[JtItem]) -> dict[str, CardImage]:
+        if self._images is None or not items:
+            return {}
+        queries = [
+            ImageQuery(
+                card_id=str(i.get("uuid") or i.get("id")),
+                name=str(i.get("name") or ""),
+                number=i.get("number") if i.get("number") not in (None, "N/A") else None,
+                set_name=i.get("set_name"),
+                scryfall_id=i.get("scryfallId"),
+            )
+            for i in items
+        ]
+        nothing: dict[str, CardImage] = {}
+        return await safely(f"{self._images.source} images", self._images.images(queries), nothing)
+
+
+def with_photo(price: PriceResponse, photos: dict[str, CardImage]) -> PriceResponse:
+    photo = photos.get(price.card_id)
+    return price.model_copy(update={"image": photo.url, "image_source": photo.source}) if photo else price
 
 
 def justtcg_set(s: dict[str, Any], category: TcgCategory) -> SetBrief:

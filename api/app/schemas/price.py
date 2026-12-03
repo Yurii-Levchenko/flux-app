@@ -24,6 +24,9 @@ class PriceResponse(BaseModel):
     image: str | None = Field(
         default=None, description="URL зображення. Шлях, що починається з '/', — відносно адреси API"
     )
+    image_source: str | None = Field(
+        default=None, description="Звідки фото, якщо не з джерела цін: Scryfall (Magic), optcgapi.com (One Piece)"
+    )
     raw: list[PricePoint]
     graded: dict[str, float] | None = Field(
         default=None, description="PSA 9 / PSA 10, USD. None — для картки або гри немає цін з грейдом"

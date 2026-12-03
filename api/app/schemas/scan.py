@@ -14,6 +14,7 @@ class CardReading(BaseModel):
     name: str = Field(description="Назва картки або ім'я гравця")
     set_name: str | None = Field(default=None, description="Назва сету / серії")
     number: str | None = Field(default=None, description="Номер картки, як надруковано, напр. '4/102'")
+    hp: int | None = Field(default=None, description="HP, надруковане вгорі праворуч (Pokémon)")
     language: str | None = Field(default=None, description="Мова картки, напр. 'en', 'ja'")
     year: int | None = None
     variant: str | None = Field(default=None, description="Holo, reverse holo, 1st edition, parallel тощо")

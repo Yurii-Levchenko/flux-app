@@ -23,10 +23,12 @@ class TcgdexClient:
         """Повна картка з цінами; None — такої картки немає. Кешується (і відсутність теж)."""
         return await self._cache.get_or_load(card_id, lambda: self._fetch_card(card_id))
 
-    async def search(self, name: str, local_id: str | None = None) -> list[Card]:
+    async def search(self, name: str, local_id: str | None = None, hp: int | None = None) -> list[Card]:
         params = {"name": name}
         if local_id:
             params["localId"] = local_id
+        if hp:
+            params["hp"] = f"eq:{hp}"
         data = await self._request("/cards", params=params)
         return data if isinstance(data, list) else []
 

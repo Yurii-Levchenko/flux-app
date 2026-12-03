@@ -17,7 +17,8 @@ PROMPT = """You are reading a photo of a single collectible trading card (Pokém
 Extract only what is printed or clearly visible on the card:
 - category: "pokemon", "sports" or "other";
 - name: the card name (Pokémon cards) or the player's name (sports cards);
-- set_name, number (exactly as printed, e.g. "4/102"), language, year if printed;
+- hp: the HP number printed at the top right (Pokémon cards);
+- set_name, number (exactly as printed at the bottom, e.g. "4/102" or "037/128"), language, year if printed;
 - variant (holo, reverse holo, 1st edition, parallel, refractor, etc.);
 - is_graded / grade_company / grade if the card is in a grading slab.
 Leave a field null if you cannot read it. Do not guess values that are not visible.

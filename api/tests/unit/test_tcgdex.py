@@ -47,6 +47,9 @@ SEARCH = [
 ]
 
 SETS = [
+    {"id": "base1", "name": "Base Set"},
+    {"id": "base2", "name": "Base Set 2"},
+    {"id": "ecard", "name": "Expedition Base Set"},
     {"id": "30th", "name": "30th Celebration"},
     {"id": "30th-c", "name": "30th Classic Collection"},
     {"id": "cel25", "name": "Celebrations"},
@@ -66,6 +69,12 @@ SET_30TH = {
 Handler = Callable[[httpx.Request], httpx.Response]
 
 
+def search_results(params: httpx.QueryParams) -> list[dict[str, Any]]:
+    if params.get("localId") == "999" or params.get("hp") == "eq:999":
+        return []
+    return SEARCH[2:] if params.get("hp") else SEARCH
+
+
 def sets_response(path: str) -> httpx.Response:
     found = {"/sets": SETS, "/sets/30th": SET_30TH}.get(path)
     return httpx.Response(200, json=found) if found is not None else httpx.Response(404, json={"error": "not found"})
@@ -78,9 +87,7 @@ def tcgdex_handler(requests: list[httpx.Request]) -> Handler:
         if path.startswith("/sets"):
             return sets_response(path)
         if path == "/cards":
-            if request.url.params.get("localId") == "999":
-                return httpx.Response(200, json=[])
-            return httpx.Response(200, json=SEARCH)
+            return httpx.Response(200, json=search_results(request.url.params))
         card_id = path.rsplit("/", 1)[-1]
         if card_id in CARDS:
             return httpx.Response(200, json=CARDS[card_id])
@@ -185,7 +192,7 @@ class TestCatalog:
     async def test_exact_set_ranked_first(self, tcgdex: TcgdexClient) -> None:
         reading = CardReading(category="pokemon", name="Charizard", set_name="Base Set", number="4/102", confidence=1)
         candidates = await TcgdexCatalog(tcgdex).find_candidates(reading)
-        assert [c.id for c in candidates] == ["base1-4", "base2-4", "ecard-6"]
+        assert [c.id for c in candidates] == ["base1-4", "ecard-6", "base2-4"]  # точний сет, далі новіші
         assert candidates[0].set_name == "Base Set"
         assert candidates[0].image == "https://img/base1/4/high.webp"
 
@@ -234,7 +241,8 @@ class TestCatalog:
 
         reading = CardReading(category="pokemon", name="Charizard", set_name="Base Set", confidence=1)
         candidates = await TcgdexCatalog(make_client(handle)).find_candidates(reading)
-        assert candidates[0].id == "base1-4"
+        assert [c.id for c in candidates] == [i["id"] for i in SEARCH]  # без сетів — порядок пошуку
+        assert candidates[0].set_name is None
 
     @pytest.mark.parametrize(
         ("wanted", "ids"),
@@ -261,11 +269,29 @@ class TestCatalog:
         assert normalize("  Pokémon   GO! ") == "pokémon go"
 
     @pytest.mark.anyio
-    async def test_without_set_keeps_search_order(self, tcgdex: TcgdexClient, requests: list[httpx.Request]) -> None:
+    async def test_without_set_newest_sets_first(self, tcgdex: TcgdexClient, requests: list[httpx.Request]) -> None:
         reading = CardReading(category="pokemon", name="Charizard", confidence=1)
         candidates = await TcgdexCatalog(tcgdex).find_candidates(reading, limit=2)
-        assert [c.id for c in candidates] == ["base2-4", "ecard-6"]
-        assert len(requests) == 1  # без сету деталі карток не потрібні
+        assert [c.id for c in candidates] == ["ecard-6", "base2-4", "base1-4"]  # без номера — до 15, не до limit
+        assert [c.set_name for c in candidates] == ["Expedition Base Set", "Base Set 2", "Base Set"]
+        assert [r.url.path for r in requests] == ["/cards", "/sets"]  # деталі кожної картки не потрібні
+
+    @pytest.mark.anyio
+    async def test_hp_narrows_search_without_number(self, tcgdex: TcgdexClient, requests: list[httpx.Request]) -> None:
+        reading = CardReading(category="pokemon", name="Charizard", hp=120, confidence=1)
+        candidates = await TcgdexCatalog(tcgdex).find_candidates(reading)
+        assert [c.id for c in candidates] == ["base1-4"]
+        assert dict(requests[0].url.params) == {"name": "Charizard", "hp": "eq:120"}
+
+    @pytest.mark.anyio
+    async def test_hp_finds_nothing_falls_back_to_name(self, tcgdex: TcgdexClient) -> None:
+        reading = CardReading(category="pokemon", name="Charizard", hp=999, confidence=1)
+        assert len(await TcgdexCatalog(tcgdex).find_candidates(reading)) == len(SEARCH)
+
+    @pytest.mark.anyio
+    async def test_number_found_keeps_short_list(self, tcgdex: TcgdexClient) -> None:
+        reading = CardReading(category="pokemon", name="Charizard", number="4/102", confidence=1)
+        assert len(await TcgdexCatalog(tcgdex).find_candidates(reading, limit=2)) == 2
 
     @pytest.mark.anyio
     async def test_retries_by_name_when_number_finds_nothing(
@@ -273,7 +299,7 @@ class TestCatalog:
     ) -> None:
         reading = CardReading(category="pokemon", name="Charizard", number="999/102", confidence=1)
         assert await TcgdexCatalog(tcgdex).find_candidates(reading)
-        assert [dict(r.url.params) for r in requests] == [
+        assert [dict(r.url.params) for r in requests if r.url.path == "/cards"] == [
             {"name": "Charizard", "localId": "999"},
             {"name": "Charizard"},
         ]

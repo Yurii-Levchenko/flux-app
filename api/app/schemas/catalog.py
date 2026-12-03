@@ -18,7 +18,12 @@ class SetBrief(BaseModel):
     release_date: str | None = Field(default=None, description="YYYY-MM-DD, якщо джерело його дає")
     year: str | None = None
     card_count: int | None = None
-    logo: str | None = None
+    logo: str | None = Field(
+        default=None,
+        description="Обкладинка: логотип сету (Pokémon) або фото першої картки (спорт, коли сет уже відкривали). "
+        "Шлях, що починається з '/', — відносно адреси API",
+    )
+    code: str = Field(description="Короткий код для плитки без обкладинки: OP01, EB05, PRIZM WNBA")
 
 
 class SetsResponse(BaseModel):

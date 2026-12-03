@@ -41,6 +41,7 @@ def parse_price(card_id: str, card: Card) -> PriceResponse:
     return PriceResponse(
         card_id=card_id,
         name=card.get("name", card_id),
+        number=card.get("localId"),
         set_name=(card.get("set") or {}).get("name"),
         image=card_image(card),
         raw=raw,

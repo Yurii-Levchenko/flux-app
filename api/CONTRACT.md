@@ -93,11 +93,13 @@ curl "http://127.0.0.1:8000/sets?category=onepiece"
   "category": "onepiece",
   "source": "JustTCG",
   "sets": [
-    {"id": "op01-romance-dawn-one-piece-card-game", "name": "OP01: Romance Dawn", "category": "onepiece", "series": null, "release_date": "2022-12-02", "year": "2022", "card_count": 161, "logo": null}
+    {"id": "op01-romance-dawn-one-piece-card-game", "name": "OP01: Romance Dawn", "category": "onepiece", "series": null, "release_date": "2022-12-02", "year": "2022", "card_count": 161, "logo": null, "code": "OP01"}
   ]
 }
 ```
-- Нові сети першими. `logo` є лише для Pokémon.
+- Нові сети першими.
+- `logo` — обкладинка плитки: логотип сету (Pokémon, TCGdex) або для `sports` фото першої картки базового підсету (`/images/sports/{card_id}`; шлях з `/` — відносно адреси API). Для спорту обкладинка з'являється, коли реліз уже відкривали (з кешу першої сторінки, без окремих запитів до CardSight). У JustTCG зображень немає — `logo: null`.
+- `code` — завжди є: короткий код для плитки без обкладинки, великим текстом, як у Pokémon (MEP, MEE). Код з назви (`OP01`, `EB05`, `OP14-EB04`), інакше ініціали (`Adventure on Kami's Island` → `AKI`); для спорту — назва лінійки без виробника (`Panini Prizm WNBA` → `PRIZM WNBA`).
 - Для `sports` «сет» — реліз (напр. `Panini Prizm Draft Picks`, `year: "2023"`), `series` — вид спорту (`Baseball`, `Basketball`, `Football`, `Hockey`, `Soccer`). Показуємо релізи за останні два роки.
 
 ### GET /sets/{set_id}/cards?category=…&offset=0
@@ -205,6 +207,7 @@ curl http://127.0.0.1:8000/price/base1-4
 {
   "card_id": "base1-4",
   "name": "Charizard",
+  "number": "4",
   "set_name": "Base Set",
   "image": "https://assets.tcgdex.net/en/base/base1/4/high.webp",
   "raw": [
@@ -235,6 +238,7 @@ curl http://127.0.0.1:8000/price/base1-4
 }
 ```
 - На екрані показуємо `market` і джерело (`source`) — «чесна ціна з джерелом».
+- `number` — номер картки в сеті, як надрукований (`4`, `OP01-120`), або `null`. `image: null` (One Piece, Magic, Yu-Gi-Oh!, Lorcana — JustTCG не дає фото): застосунок показує заглушку з назвою й номером.
 - `graded` — ціни грейдованої картки, USD: ключі `"PSA 9"`, `"PSA 10"` (може бути лише один). Джерело — PokemonPriceTracker, оцінка за продажами eBay; оновлюється раз на добу, кеш на добу. Значення `graded` з прикладу — з тестового запиту 03.12.2026.
 - `graded: null` — цін з грейдом немає. Причина — у `notes`: джерело не налаштоване (немає ключа), тимчасово недоступне (ліміт, збій) або для картки замало продажів. Відповідь однаково `200`, raw-ціни на місці.
 - Показуємо `notes` під цінами PSA: «оцінка, а не гарантована ціна», застереження про мало продажів.

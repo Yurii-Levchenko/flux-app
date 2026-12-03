@@ -9,6 +9,7 @@ from typing import Any
 
 from app.core.cache import TTLCache
 from app.core.errors import NotFoundError
+from app.domain.set_codes import set_code
 from app.domain.valuation import pick_price
 from app.integrations.justtcg import SOURCE as JUSTTCG
 from app.integrations.justtcg import JtItem, JustTcgClient
@@ -84,6 +85,7 @@ def tcgdex_set(s: dict[str, Any]) -> SetBrief:
         category="pokemon",
         card_count=count.get("total") or count.get("official"),
         logo=f"{s['logo']}.webp" if s.get("logo") else None,
+        code=str(s["id"]).upper(),  # як у застосунку для сетів без логотипа (MEP, MEE)
     )
 
 
@@ -159,6 +161,7 @@ def justtcg_set(s: dict[str, Any], category: TcgCategory) -> SetBrief:
         release_date=released,
         year=released[:4] if released else None,
         card_count=s.get("cards_count"),
+        code=set_code(s["name"]),  # у JustTCG немає ні логотипів сетів, ні фото карток
     )
 
 
@@ -196,6 +199,7 @@ def parse_justtcg_price(card_id: str, item: JtItem, category: TcgCategory) -> Pr
         card_id=card_id,
         category=category,
         name=item.get("name") or card_id,
+        number=item.get("number") if item.get("number") not in (None, "N/A") else None,
         set_name=item.get("set_name"),
         raw=points,
         notes=notes,

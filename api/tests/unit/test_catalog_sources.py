@@ -17,6 +17,7 @@ from app.container import _catalogs
 from app.core.cache import TTLCache
 from app.core.config import Settings
 from app.core.errors import NotFoundError, UpstreamError
+from app.domain.set_codes import SPORTS_MAKERS, set_code
 from app.integrations.cardsight import CardSightClient
 from app.integrations.justtcg import JustTcgClient
 from app.integrations.tcgdex import TcgdexClient
@@ -178,7 +179,9 @@ class TestJustTcgClient:
 # ---------- CardSight AI ----------
 def cardsight(routes: dict[str, Any], requests: list[httpx.Request]) -> CardSightCatalog:
     client = CardSightClient(http(recorder(routes, requests)), "cs-key", "https://cs.test/")
-    return CardSightCatalog(client, page_size=2, ttl_seconds=DAY, max_entries=100, today=lambda: date(2026, 12, 3))
+    return CardSightCatalog(
+        client, page_size=2, ttl_seconds=DAY, max_entries=100, today=lambda: date(2026, 12, 3), request_gap=0
+    )
 
 
 class TestCardSight:
@@ -207,7 +210,7 @@ class TestCardSight:
                     "setName": "Base Set",
                     "releaseName": "Clearly Donruss",
                     "releaseYear": "2023",
-                },  # noqa: E501
+                },
                 {"id": "c-2", "name": "Kyler Murray", "number": "2", "setName": "Base Set"},
                 {"name": "no id"},
             ],
@@ -293,7 +296,7 @@ class TestCardSight:
             return httpx.Response(200, content=b"\xff\xd8\xffjpeg")
 
         client = CardSightClient(http(handle), "k", "https://cs.test")
-        catalog = CardSightCatalog(client, page_size=2, ttl_seconds=DAY, max_entries=10)
+        catalog = CardSightCatalog(client, page_size=2, ttl_seconds=DAY, max_entries=10, request_gap=0)
         assert await catalog.image("c-1") == b"\xff\xd8\xffjpeg"
         assert await catalog.image("c-1") == b"\xff\xd8\xffjpeg"
         assert len(requests) == 1
@@ -349,7 +352,7 @@ class TestTcgdexSets:
                     "name": "Base Set",
                     "logo": "https://assets.tcgdex.net/en/base/base1/logo",
                     "cardCount": {"total": 102},
-                },  # noqa: E501
+                },
                 {"id": "sv01", "name": "Scarlet & Violet", "cardCount": {"official": 198}},
                 {"name": "no id"},
             ],
@@ -396,3 +399,69 @@ class TestContainer:
     def test_cache_ttl_at_least_a_day(self) -> None:
         with pytest.raises(ValueError, match="86400"):
             Settings(catalog_cache_ttl_seconds=3600)
+
+
+# ---------- Обкладинки й коди сетів ----------
+class TestSetCovers:
+    @pytest.mark.parametrize(
+        ("name", "code"),
+        [
+            ("OP01: Romance Dawn", "OP01"),
+            ("EB05: Extra Booster One Piece Heroines Edition Vol. 2", "EB05"),
+            ("OP14-EB04: The Azure Sea's Seven", "OP14-EB04"),
+            ("ST-31 Starter Deck", "ST-31"),
+            ("Adventure on Kami's Island", "AKI"),
+            ("One Piece Promotion Cards", "OPPC"),
+            ("Foundations", "F"),
+            ("", ""),
+        ],
+    )
+    def test_tcg_codes(self, name: str, code: str) -> None:
+        assert set_code(name) == code
+
+    @pytest.mark.parametrize(
+        ("name", "code"),
+        [
+            ("Panini Prizm WNBA", "PRIZM WNBA"),
+            ("Upper Deck MVP", "MVP"),
+            ("Topps Flagship Basketball", "FLAGSHIP"),
+            ("NBA Hoops", "NBA HOOPS"),
+            ("Panini", "PANINI"),
+        ],
+    )
+    def test_sports_codes(self, name: str, code: str) -> None:
+        assert set_code(name, SPORTS_MAKERS) == code
+
+    @pytest.mark.anyio
+    async def test_sports_cover_from_opened_release_without_extra_requests(self) -> None:
+        requests: list[httpx.Request] = []
+        routes = {
+            "/v1/catalog/releases": {"releases": [{"id": "r-1", "name": "Panini Prizm", "year": "2025"}]},
+            "/v1/catalog/releases/r-1/cards": {
+                "cards": [
+                    {"id": "c-0", "name": "Redemption Card", "setName": "2026 NHL Draft"},
+                    {"id": "c-1", "name": "A", "setName": "Base Set"},
+                ],
+                "total_count": 2,
+            },
+        }
+        catalog = cardsight(routes, requests)
+        before = await catalog.list_sets()
+        assert before[0].logo is None
+        assert before[0].code == "PRIZM"
+        await catalog.set_cards("r-1")
+        after = await catalog.list_sets()
+        assert {s.logo for s in after} == {"/images/sports/c-1"}
+        assert len(requests) == 6  # 5 видів спорту + сторінка релізу; обкладинка — без окремого запиту
+
+    @pytest.mark.anyio
+    async def test_justtcg_sets_have_codes_and_no_logo(self) -> None:
+        sets = await justtcg({"/v1/sets": JT_SETS}, []).list_sets()
+        assert [(s.code, s.logo) for s in sets] == [("AS", None), ("RD", None)]
+
+    @pytest.mark.anyio
+    async def test_card_number_in_price(self) -> None:
+        catalog = justtcg({"/v1/cards": {"data": JT_CARDS["data"][1:2]}}, [])
+        assert (await catalog.get_price(SHANKS)).number == "OP01-120"
+        sports = cardsight({f"/v1/pricing/{WEMBY}": CS_PRICE}, [])
+        assert (await sports.get_price(WEMBY)).number == "2"

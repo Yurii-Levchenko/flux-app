@@ -149,7 +149,7 @@ class FakeSetCatalog:
         return cls(
             category="pokemon",
             source="TCGdex",
-            sets=[SetBrief(id="base1", name="Base Set", category="pokemon", card_count=102)],
+            sets=[SetBrief(id="base1", name="Base Set", category="pokemon", card_count=102, code="BASE1")],
             cards={"base1": [CardBrief(id="base1-4", name="Charizard", category="pokemon", set_id="base1")]},
             prices={"base1-4": CATALOG["base1-4"]},
         )
@@ -171,7 +171,9 @@ class FakeSetCatalog:
         return cls(
             category="onepiece",
             source="JustTCG",
-            sets=[SetBrief(id="op01", name="Romance Dawn", category="onepiece", release_date="2022-12-02")],
+            sets=[
+                SetBrief(id="op01", name="Romance Dawn", category="onepiece", release_date="2022-12-02", code="OP01")
+            ],
             cards={"op01": cards},
             prices={"op-shanks": shanks},
         )
@@ -194,7 +196,13 @@ class FakeSetCatalog:
             category="sports",
             source="CardSight AI",
             sets=[
-                SetBrief(id="prizm-dp-2023", name="Panini Prizm Draft Picks", category="sports", series="Basketball")
+                SetBrief(
+                    id="prizm-dp-2023",
+                    name="Panini Prizm Draft Picks",
+                    category="sports",
+                    series="Basketball",
+                    code="PRIZM DRAFT",
+                )
             ],
             cards={"prizm-dp-2023": [CardBrief(id="wemby-2", name="Victor Wembanyama", category="sports", set_id="x")]},
             prices={"wemby-2": wemby, "conner-1": no_graded},

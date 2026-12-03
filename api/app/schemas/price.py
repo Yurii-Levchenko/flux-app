@@ -19,6 +19,7 @@ class PriceResponse(BaseModel):
     card_id: str
     category: TcgCategory = DEFAULT_CATEGORY
     name: str
+    number: str | None = Field(default=None, description="Номер картки в сеті, як надруковано")
     set_name: str | None = None
     image: str | None = Field(
         default=None, description="URL зображення. Шлях, що починається з '/', — відносно адреси API"

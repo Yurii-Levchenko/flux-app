@@ -31,6 +31,7 @@ def test_sets_by_category(client: TestClient, fake_catalogs: Fakes) -> None:
             "year": None,
             "card_count": None,
             "logo": None,
+            "code": "PRIZM DRAFT",
         }
     ]
 

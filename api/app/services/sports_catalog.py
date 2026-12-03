@@ -7,6 +7,7 @@
 - Кеш на добу: безкоштовний ключ — 750 запитів на місяць. Умови CardSight дозволяють лише короткостроковий кеш.
 """
 
+import asyncio
 import statistics
 from collections.abc import Callable
 from datetime import date
@@ -14,6 +15,7 @@ from typing import Any
 
 from app.core.cache import TTLCache
 from app.core.errors import NotFoundError
+from app.domain.set_codes import SPORTS_MAKERS, set_code
 from app.integrations.cardsight import SOURCE as CARDSIGHT
 from app.integrations.cardsight import CardSightClient, CsItem
 from app.schemas import CardBrief, PricePoint, PriceResponse, SetBrief
@@ -33,6 +35,8 @@ SEGMENTS = {
 RELEASES_PER_SPORT = 20
 # Скільки років назад показуємо релізи: нові продажі є переважно для свіжих лінійок.
 RECENT_YEARS = 2
+# Пауза між запитами списку: 5 запитів поспіль без паузи перевищують ліміт 4 на секунду (429, перевірено 03.12.2026).
+REQUEST_GAP_SECONDS = 0.3
 GRADED_COMPANY = "PSA"
 GRADES = {"9": "PSA 9", "10": "PSA 10"}
 # Менше продажів — показуємо застереження.
@@ -54,27 +58,45 @@ class CardSightCatalog:
         page_size: int,
         ttl_seconds: float,
         max_entries: int,
+        *,
         today: Callable[[], date] = date.today,
+        request_gap: float = REQUEST_GAP_SECONDS,
     ) -> None:
         self._client = client
+        self._gap = request_gap
         self._page_size = page_size
         self._today = today
         self._sets: TTLCache[list[SetBrief]] = TTLCache(ttl_seconds, 1)
         self._pages: TTLCache[CardPage] = TTLCache(ttl_seconds, max_entries)
         self._prices: TTLCache[PriceResponse | None] = TTLCache(ttl_seconds, max_entries)
         self._images: TTLCache[bytes | None] = TTLCache(ttl_seconds, IMAGE_CACHE_ENTRIES)
+        # Реліз → перша картка: обкладинка плитки. Беремо з першої сторінки карток, коли реліз уже відкривали,
+        # без окремих запитів (100 релізів = 100 запитів, а ліміт — 750 на місяць).
+        self._covers: TTLCache[str] = TTLCache(ttl_seconds, max_entries)
 
     async def list_sets(self) -> list[SetBrief]:
-        return await self._sets.get_or_load(SETS_KEY, self._load_sets)
+        sets = await self._sets.get_or_load(SETS_KEY, self._load_sets)
+        return [
+            s.model_copy(update={"logo": image_path(cover)}) if (cover := self._covers.get(s.id)) else s for s in sets
+        ]
 
     async def _load_sets(self) -> list[SetBrief]:
         min_year = self._today().year - RECENT_YEARS
         sets: list[SetBrief] = []
         # Послідовно, а не разом: ліміт безкоштовного ключа — 4 запити на секунду.
-        for segment, label in SEGMENTS.items():
+        for i, (segment, label) in enumerate(SEGMENTS.items()):
+            if i:
+                await asyncio.sleep(self._gap)
             releases = await self._client.releases(segment, min_year, RELEASES_PER_SPORT)
             sets.extend(
-                SetBrief(id=r["id"], name=r["name"], category="sports", series=label, year=r.get("year"))
+                SetBrief(
+                    id=r["id"],
+                    name=r["name"],
+                    category="sports",
+                    series=label,
+                    year=r.get("year"),
+                    code=set_code(r["name"], SPORTS_MAKERS),
+                )
                 for r in releases
                 if r.get("id") and r.get("name")
             )
@@ -99,6 +121,10 @@ class CardSightCatalog:
             for c in items
             if c.get("id")
         ]
+        if offset == 0 and cards:
+            # Обкладинка — гравець з базового підсету, а не «Redemption Card» з логотипом ліги.
+            cover = next((c for c in cards if (c.rarity or "").lower() == "base set"), cards[0])
+            self._covers.set(set_id, cover.id)
         end = offset + len(items)
         return CardPage(cards, end if items and end < total else None)
 
@@ -185,6 +211,7 @@ def parse_cardsight_price(card_id: str, data: CsItem) -> PriceResponse:
         card_id=card_id,
         category="sports",
         name=card.get("name") or card_id,
+        number=card.get("number"),
         set_name=release_name(card_set.get("year"), card_set.get("release")) or card_set.get("name"),
         image=image_path(card_id),
         raw=raw,

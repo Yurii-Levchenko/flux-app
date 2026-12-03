@@ -22,7 +22,6 @@ from app.services.card_images import (
     MagicImages,
     OnePieceImages,
     mtg_names,
-    op_code,
     pick_variant,
     qualifiers,
     scryfall_image,
@@ -70,14 +69,7 @@ def op_set(set_id: str, code: str) -> SetBrief:
 
 # ---------- One Piece ----------
 class TestOnePiece:
-    def test_codes_and_qualifiers(self) -> None:
-        assert [op_code(c) for c in ("OP-17", "OP14-EB04", "EB05", "ST-31", "WSW")] == [
-            "OP17",
-            "OP14",
-            "EB05",
-            "ST31",
-            None,
-        ]
+    def test_qualifiers(self) -> None:
         assert qualifiers("Shanks (022) (Parallel) (Manga)") == {"parallel", "manga"}
 
     def test_pick_variant(self) -> None:
@@ -112,20 +104,11 @@ class TestOnePiece:
         assert requests[0].headers["User-Agent"].startswith("FluxApp/")
 
     @pytest.mark.anyio
-    async def test_covers_most_expensive_card_warmed_in_background(self) -> None:
+    async def test_no_set_covers_without_requests(self) -> None:
         requests: list[httpx.Request] = []
         images = optcg(OP_ROUTES, requests)
-        sets = [op_set("op01", "OP01"), op_set("st01", "ST-01"), op_set("op14", "OP14-EB04"), op_set("x", "WSW")]
-        assert await images.covers(sets) == {}  # перший виклик не чекає на завантаження
-        await images.wait_warm()
-        covers = await images.covers(sets)
-        assert covers == {"op01": f"{IMG}/OP01-120_p2.jpg", "st01": f"{IMG}/ST01-001.jpg"}
-        paths = [r.url.path for r in requests]
-        assert paths.count("/api/sets/OP-01/") == 1
-        assert "/api/sets/OP14-EB04/" in paths  # сету немає (404) — кешуємо порожній, без повторів
-        await images.covers(sets)
-        await images.wait_warm()
-        assert len(requests) == len(paths)
+        assert await images.covers([op_set("op01", "OP01")]) == {}  # плитка показує код, а не фото картки
+        assert requests == []
 
     @pytest.mark.anyio
     async def test_client_errors(self) -> None:
@@ -299,12 +282,9 @@ class TestCatalogPhotos:
         assert price.image_source == "optcgapi.com"
 
     @pytest.mark.anyio
-    async def test_covers_on_sets(self) -> None:
-        images = optcg(OP_ROUTES, [])
-        catalog = catalog_with(images, [])
-        await catalog.list_sets()
-        await images.wait_warm()
-        assert [s.logo for s in await catalog.list_sets()] == [f"{IMG}/OP01-120_p2.jpg"]
+    async def test_sets_keep_codes(self) -> None:
+        catalog = catalog_with(optcg(OP_ROUTES, []), [])
+        assert [(s.code, s.logo) for s in await catalog.list_sets()] == [("OP01", None)]
 
     @pytest.mark.anyio
     async def test_photo_source_down_keeps_data(self) -> None:

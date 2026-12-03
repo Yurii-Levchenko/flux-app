@@ -1,14 +1,13 @@
 """Фото карток і обкладинки сетів для ігор, де JustTCG зображень не дає (ADR-0014).
 
-- One Piece — optcgapi.com: картку шукаємо за кодом (OP18-031); обкладинка сету — фото найдорожчої картки.
+- One Piece — optcgapi.com: картку шукаємо за кодом (OP18-031); зображень сетів немає — плитка показує код.
 - Magic — Scryfall: картку шукаємо за кодом сету + collector number; обкладинка сету — іконка сету (SVG).
 
 Не знайшли — повертаємо нічого, і застосунок показує наявну заглушку (код сету, назва й номер картки).
 Помилка джерела фото не ламає ні список, ні ціну: фото — прикраса, а не дані.
-Усе кешуємо на 24 години: обкладинки беремо з кешу, без запиту на кожну плитку.
+Усе кешуємо на 24 години.
 """
 
-import asyncio
 import logging
 import re
 from dataclasses import dataclass
@@ -67,12 +66,6 @@ async def safely[T](what: str, call: Any, default: T) -> T:
 
 
 # ---------- One Piece: optcgapi.com ----------
-def op_code(text: str) -> str | None:
-    """OP-17 → OP17; OP14-EB04 → OP14; EB05: … → EB05."""
-    m = OP_SET_CODE.match(text.strip().upper())
-    return f"{m.group(1)}{int(m.group(2)):02d}" if m else None
-
-
 def qualifiers(name: str) -> frozenset[str]:
     """«Shanks (022) (Parallel)» → {"parallel"}: позначки варіанта без номера в дужках."""
     return frozenset(q.strip().lower() for q in _PAREN.findall(name) if q.strip() and not q.strip().isdigit())
@@ -95,7 +88,6 @@ class OnePieceImages:
         self._client = client
         self._ids: TTLCache[dict[str, str]] = TTLCache(ttl_seconds, 1)
         self._sets: TTLCache[list[OpItem]] = TTLCache(ttl_seconds, max_entries)
-        self._warming: asyncio.Task[None] | None = None
 
     async def _set_ids(self) -> dict[str, str]:
         """Код сету (OP17, OP14, EB04) → ID в optcgapi (OP-17, OP14-EB04). Стартові колоди — ST-NN."""
@@ -131,36 +123,9 @@ class OnePieceImages:
                 found[q.card_id] = CardImage(str(pick_variant(q.name, entries)["card_image"]), OPTCG)
         return found
 
-    async def covers(self, sets: list[SetBrief]) -> dict[str, str]:
-        """Найдорожча картка сету — з того, що вже в кеші. Решту довантажуємо у фоні: запит на сет раз на добу."""
-        ids = await self._set_ids()
-        wanted: dict[str, str] = {}
-        for s in sets:
-            code = op_code(s.code)
-            optcg_id = (f"ST-{code[2:]}" if code.startswith("ST") else ids.get(code)) if code else None
-            if optcg_id:
-                wanted[s.id] = optcg_id
-        covers: dict[str, str] = {}
-        missing: list[str] = []
-        for set_id, optcg_id in wanted.items():
-            cards = self._sets.get(optcg_id)
-            if cards is None:
-                missing.append(optcg_id)
-            elif priced := [c for c in cards if c.get("card_image")]:
-                top = max(priced, key=lambda c: float(c.get("market_price") or 0))
-                covers[set_id] = str(top["card_image"])
-        if missing and (self._warming is None or self._warming.done()):
-            self._warming = asyncio.create_task(self._warm(list(dict.fromkeys(missing))))
-        return covers
-
-    async def _warm(self, optcg_ids: list[str]) -> None:
-        for optcg_id in optcg_ids:  # по черзі: клієнт і так робить паузу між запитами
-            await safely(f"{OPTCG} {optcg_id}", self._cards(optcg_id), [])
-
-    async def wait_warm(self) -> None:
-        """Для тестів і скрипта прогріву: дочекатися фонового завантаження обкладинок."""
-        if self._warming is not None:
-            await self._warming
+    async def covers(self, sets: list[SetBrief]) -> dict[str, str]:  # noqa: ARG002 — так вимагає протокол
+        """Зображень сетів в optcgapi немає, а фото карток як обкладинку не беремо: плитка показує код (OP17, EB05)."""
+        return {}
 
 
 # ---------- Magic: Scryfall ----------

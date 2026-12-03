@@ -433,44 +433,17 @@ class TestSetCovers:
         assert set_code(name, SPORTS_MAKERS) == code
 
     @pytest.mark.anyio
-    async def test_sports_cover_is_first_base_card_with_photo(self) -> None:
+    async def test_sports_sets_have_codes_and_no_covers(self) -> None:
         requests: list[httpx.Request] = []
-        jpeg = httpx.Response(200, content=b"\xff\xd8\xff\xe0jpeg")
-        routes = {
-            "/v1/catalog/releases": {"releases": [{"id": "r-1", "name": "Panini Prizm", "year": "2025"}]},
-            "/v1/catalog/releases/r-1/cards": {
-                "cards": [
-                    {"id": "c-0", "name": "Redemption Card", "setName": "2026 NHL Draft"},
-                    {"id": "c-1", "name": "No photo", "setName": "Base Set"},
-                    {"id": "c-2", "name": "Player", "setName": "Base Set"},
-                ],
-                "total_count": 3,
-            },
-            "/v1/images/cards/c-0": jpeg,
-            "/v1/images/cards/c-2": jpeg,
-        }
-        catalog = cardsight(routes, requests)
-        before = await catalog.list_sets()
-        assert before[0].logo is None
-        assert before[0].code == "PRIZM"
-        await catalog.set_cards("r-1")
-        after = await catalog.list_sets()
-        assert {s.logo for s in after} == {"/images/sports/c-2"}
-        paths = [r.url.path for r in requests]
-        # 5 видів спорту + сторінка релізу; далі лише фото (у ліміт CardSight не рахуються), до першого наявного.
-        assert paths[6:] == ["/v1/images/cards/c-1", "/v1/images/cards/c-2"]
-
-    @pytest.mark.anyio
-    async def test_sports_cover_skipped_when_photos_fail(self) -> None:
         routes = {
             "/v1/catalog/releases": {"releases": [{"id": "r-1", "name": "Panini Prizm", "year": "2025"}]},
             "/v1/catalog/releases/r-1/cards": {"cards": [{"id": "c-1", "name": "A"}], "total_count": 1},
-            "/v1/images/cards/c-1": httpx.Response(500),
         }
-        catalog = cardsight(routes, [])
-        page = await catalog.set_cards("r-1")
-        assert [c.id for c in page.cards] == ["c-1"]
-        assert {s.logo for s in await catalog.list_sets()} == {None}
+        catalog = cardsight(routes, requests)
+        await catalog.set_cards("r-1")
+        sets = await catalog.list_sets()
+        assert {(s.code, s.logo) for s in sets} == {("PRIZM", None)}
+        assert len(requests) == 6  # 5 видів спорту + сторінка релізу; жодних запитів фото для обкладинок
 
     @pytest.mark.anyio
     async def test_justtcg_sets_have_codes_and_no_logo(self) -> None:

@@ -14,7 +14,7 @@ from datetime import date
 from typing import Any
 
 from app.core.cache import TTLCache
-from app.core.errors import AppError, NotFoundError
+from app.core.errors import NotFoundError
 from app.domain.set_codes import SPORTS_MAKERS, set_code
 from app.integrations.cardsight import SOURCE as CARDSIGHT
 from app.integrations.cardsight import CardSightClient, CsItem
@@ -37,7 +37,6 @@ RELEASES_PER_SPORT = 20
 RECENT_YEARS = 2
 # Пауза між запитами списку: 5 запитів поспіль без паузи перевищують ліміт 4 на секунду (429, перевірено 03.12.2026).
 REQUEST_GAP_SECONDS = 0.3
-COVER_TRIES = 5  # скільки карток релізу перевірити на наявність фото для обкладинки
 GRADED_COMPANY = "PSA"
 GRADES = {"9": "PSA 9", "10": "PSA 10"}
 # Менше продажів — показуємо застереження.
@@ -71,15 +70,10 @@ class CardSightCatalog:
         self._pages: TTLCache[CardPage] = TTLCache(ttl_seconds, max_entries)
         self._prices: TTLCache[PriceResponse | None] = TTLCache(ttl_seconds, max_entries)
         self._images: TTLCache[bytes | None] = TTLCache(ttl_seconds, IMAGE_CACHE_ENTRIES)
-        # Реліз → перша картка: обкладинка плитки. Беремо з першої сторінки карток, коли реліз уже відкривали,
-        # без окремих запитів (100 релізів = 100 запитів, а ліміт — 750 на місяць).
-        self._covers: TTLCache[str] = TTLCache(ttl_seconds, max_entries)
 
     async def list_sets(self) -> list[SetBrief]:
-        sets = await self._sets.get_or_load(SETS_KEY, self._load_sets)
-        return [
-            s.model_copy(update={"logo": image_path(cover)}) if (cover := self._covers.get(s.id)) else s for s in sets
-        ]
+        # Зображень релізів у CardSight немає: плитка показує код (фото карток як обкладинку не беремо).
+        return await self._sets.get_or_load(SETS_KEY, self._load_sets)
 
     async def _load_sets(self) -> list[SetBrief]:
         min_year = self._today().year - RECENT_YEARS
@@ -122,8 +116,6 @@ class CardSightCatalog:
             for c in items
             if c.get("id")
         ]
-        if offset == 0 and cards:
-            await self._pick_cover(set_id, cards)
         end = offset + len(items)
         return CardPage(cards, end if items and end < total else None)
 
@@ -136,20 +128,6 @@ class CardSightCatalog:
     async def _load_price(self, card_id: str) -> PriceResponse | None:
         data = await self._client.pricing(card_id, PERIOD)
         return parse_cardsight_price(card_id, data) if data else None
-
-    async def _pick_cover(self, set_id: str, cards: list[CardBrief]) -> None:
-        """Обкладинка — перша картка, в якої CardSight справді має фото (у багатьох його немає — 404).
-        Спершу гравці з базового підсету, а не «Redemption Card» з логотипом ліги. Запити зображень у ліміт
-        CardSight не рахуються, а фото однаково кешуються для екрана сету."""
-        base = [c for c in cards if (c.rarity or "").lower() == "base set"]
-        for card in (base + [c for c in cards if c not in base])[:COVER_TRIES]:
-            try:
-                has_photo = await self.image(card.id) is not None
-            except AppError:
-                return  # джерело фото збоїть — без обкладинки, плитка покаже код
-            if has_photo:
-                self._covers.set(set_id, card.id)
-                return
 
     async def image(self, card_id: str) -> bytes | None:
         return await self._images.get_or_load(card_id, lambda: self._client.image(card_id))

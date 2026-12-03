@@ -101,9 +101,7 @@ curl "http://127.0.0.1:8000/sets?category=onepiece"
 - `logo` — обкладинка плитки або `null`:
   - Pokémon — логотип сету (TCGdex);
   - Magic — іконка сету, SVG зі Scryfall (чорна, у застосунку фарбуємо в колір тексту);
-  - One Piece — фото найдорожчої картки сету з optcgapi.com; дані сетів довантажуються у фоні, тож у перші хвилини після старту сервера частина обкладинок ще `null`;
-  - спорт — фото першої картки базового підсету, для якої CardSight має фото (`/images/sports/{card_id}`; шлях з `/` — відносно адреси API), коли реліз уже відкривали (див. `app/scripts/warm_sports_covers.py`). У багатьох свіжих релізах фото в CardSight немає зовсім — тоді `null`;
-  - Yu-Gi-Oh!, Lorcana — `null` (у JustTCG зображень немає).
+  - One Piece, спорт, Yu-Gi-Oh!, Lorcana — `null`: зображень сетів у джерелах немає, а фото карток як обкладинку не беремо. Плитка показує `code`.
 - `code` — завжди є: короткий код для плитки без обкладинки, великим текстом, як у Pokémon (MEP, MEE). Код з назви (`OP01`, `EB05`, `OP14-EB04`), інакше ініціали (`Adventure on Kami's Island` → `AKI`); для спорту — назва лінійки без виробника (`Panini Prizm WNBA` → `PRIZM WNBA`).
 - Для `sports` «сет» — реліз (напр. `Panini Prizm Draft Picks`, `year: "2023"`), `series` — вид спорту (`Baseball`, `Basketball`, `Football`, `Hockey`, `Soccer`). Показуємо релізи за останні два роки.
 

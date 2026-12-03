@@ -2,7 +2,17 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 
-export type Viewed = { cardId: string; name: string; image?: string | null; setName?: string | null; lang?: "en" | "ja"; viewedAt: string };
+import type { Category } from "./types";
+
+export type Viewed = {
+  cardId: string;
+  name: string;
+  image?: string | null;
+  setName?: string | null;
+  lang?: "en" | "ja";
+  category?: Category;
+  viewedAt: string;
+};
 
 const KEY = "mintbinder.history";
 const MAX = 60;
@@ -58,4 +68,5 @@ export const viewedTile = (v: Viewed) => ({
   image: v.image ? v.image.replace(/\/high\.webp$/, "/low.webp") : undefined,
   subtitle: v.setName ?? undefined,
   lang: v.lang,
+  category: v.category,
 });

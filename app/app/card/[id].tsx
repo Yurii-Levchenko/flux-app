@@ -1,23 +1,25 @@
-// Картка: велике фото, ринкова ціна з джерелом, ціни за джерелами, порада «грейдити чи ні», додати в колекцію (raw або слаб),
-// зберегти у вішліст, теги («шукаю», «продаю», «обміняю»…). Кожен перегляд потрапляє в історію.
+// Картка: велике фото, ринкова ціна з джерелом, ціни за джерелами, ціни PSA 9/10 і порада «грейдити чи ні» (лише де є
+// PSA-ціни), додати в колекцію (raw або слаб), зберегти у вішліст, теги. Кожен перегляд потрапляє в історію.
+// category: Pokémon — як раніше; One Piece, Magic, Yu-Gi-Oh!, Lorcana — ціни raw (JustTCG); спорт — raw і PSA (CardSight AI).
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, Text, View } from "react-native";
 
-import { ApiError, addToPortfolio, getGradeAdvice, getPrice, removeFromPortfolio } from "../../src/api";
+import { ApiError, addToPortfolio, apiImage, getGradeAdvice, getPrice, removeFromPortfolio } from "../../src/api";
+import { asCategory, catalogError, sourceLabel } from "../../src/categories";
 import { refreshCollection, useCollection } from "../../src/collection";
 import { recordView } from "../../src/history";
 import { t, tk } from "../../src/i18n";
 import { TAGS, toggleSaved, toggleTag, useMarks, type CardInfo } from "../../src/marks";
 import { usePrefs } from "../../src/prefs";
 import { comingSoon, toast } from "../../src/toast";
-import type { GradeAdvice, PricePoint, PriceResponse } from "../../src/types";
+import type { Category, GradeAdvice, PricePoint, PriceResponse } from "../../src/types";
 import { Button, Card, Chip, ErrorBox, HeaderAction, IconButton, Loading, Pill, colors, fonts, money, shortDate, styles } from "../../src/ui";
 
-// Поки ціни PSA 9/10 не підключені на бекенді, беремо їх від користувача (див. CONTRACT.md).
-// Імовірності й вартість грейдингу — типові значення [гіпотеза], користувач може змінити ціни.
+// Ціни PSA 9/10 бекенд бере сам (Pokémon — PokemonPriceTracker, спорт — CardSight AI).
+// Імовірності й вартість грейдингу — типові значення [гіпотеза].
 const P10 = 0.3;
 const P9 = 0.5;
 const GRADING_FEE = 25;
@@ -34,18 +36,17 @@ const GRADES = ["10", "9.5", "9", "8"];
 type JaCard = { id: string; name: string; image?: string; set?: { name: string }; localId: string };
 
 export default function CardScreen() {
-  const { id, lang } = useLocalSearchParams<{ id: string; lang?: string }>();
+  const { id, lang, category } = useLocalSearchParams<{ id: string; lang?: string; category?: string }>();
   if (lang === "ja") return <JapaneseCard id={id} />;
-  return <CardDetail id={id} />;
+  return <CardDetail id={id} category={asCategory(category)} />;
 }
 
-function CardDetail({ id }: { id: string }) {
+function CardDetail({ id, category }: { id: string; category: Category }) {
   const prefs = usePrefs();
   const { data: collection } = useCollection();
   const [price, setPrice] = useState<PriceResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [psa9, setPsa9] = useState("");
-  const [psa10, setPsa10] = useState("");
+  const [loadError, setLoadError] = useState<{ message: string; retry: boolean } | null>(null);
   const [advice, setAdvice] = useState<GradeAdvice | null>(null);
   const [adviceBusy, setAdviceBusy] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -54,43 +55,45 @@ function CardDetail({ id }: { id: string }) {
   const [grade, setGrade] = useState("10");
 
   const load = useCallback(async () => {
-    setError(null);
+    setLoadError(null);
     try {
-      setPrice(await getPrice(id));
+      setPrice(await getPrice(id, category));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t("Could not load the price."));
+      setLoadError(catalogError(e, t("Could not load the price.")));
     }
-  }, [id]);
+  }, [id, category]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   useEffect(() => {
-    if (price) recordView({ cardId: id, name: price.name, image: price.image, setName: price.set_name, lang: "en" });
-  }, [price, id]);
+    if (price) recordView({ cardId: id, name: price.name, image: apiImage(price.image), setName: price.set_name, lang: "en", category });
+  }, [price, id, category]);
 
-  const info: CardInfo | null = price ? { cardId: id, name: price.name, setName: price.set_name, image: price.image } : null;
+  const image = apiImage(price?.image);
+  const info: CardInfo | null = price ? { cardId: id, name: price.name, setName: price.set_name, image: image ?? null } : null;
 
-  const mine = useMemo(() => collection?.items.filter((i) => i.card_id === id) ?? [], [collection, id]);
+  const mine = useMemo(
+    () => collection?.items.filter((i) => i.card_id === id && (i.category ?? "pokemon") === category) ?? [],
+    [collection, id, category],
+  );
   const usd = price?.raw.find((p) => p.currency === "USD" && p.market !== null);
   const eur = price?.raw.find((p) => p.currency === "EUR" && p.market !== null);
   // Головна ціна — у валюті з налаштувань; якщо такої немає, показуємо іншу.
   const headline: PricePoint | undefined = prefs.currency === "EUR" ? eur ?? usd : usd ?? eur;
   const sources = price?.raw.filter((p) => p.market !== null) ?? [];
+  // Порада «грейдити чи ні» — лише якщо є і raw, і обидві ціни PSA (для One Piece, Magic… їх немає).
+  const psa9 = price?.graded?.["PSA 9"];
+  const psa10 = price?.graded?.["PSA 10"];
+  const canAdvise = !!usd?.market && !!psa9 && !!psa10;
 
   async function checkGrading() {
-    if (!usd?.market) return;
-    const p9 = Number(psa9);
-    const p10 = Number(psa10);
-    if (!(p9 > 0 && p10 > 0)) {
-      setError(t("Enter PSA 9 and PSA 10 prices to get a grading tip."));
-      return;
-    }
+    if (!canAdvise) return;
     setError(null);
     setAdviceBusy(true);
     try {
-      setAdvice(await getGradeAdvice({ raw_price: usd.market, psa9_price: p9, psa10_price: p10, p10: P10, p9: P9, grading_fee: GRADING_FEE }));
+      setAdvice(await getGradeAdvice({ card_id: id, category, p10: P10, p9: P9, grading_fee: GRADING_FEE }));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t("Could not get a grading tip."));
     } finally {
@@ -101,7 +104,7 @@ function CardDetail({ id }: { id: string }) {
   async function add() {
     setAdding(true);
     try {
-      await addToPortfolio(id, slab ? { grade: { company, grade } } : {});
+      await addToPortfolio(id, slab ? { grade: { company, grade }, category } : { category });
       await refreshCollection();
       toast(slab ? t("Fresh Catch! Added as {company} {grade}.", { company, grade }) : t("Fresh Catch! Added to your collection."));
       setSlab(false);
@@ -133,25 +136,35 @@ function CardDetail({ id }: { id: string }) {
     }
   }
 
-  if (!price && !error) return <Loading label={t("Loading prices…")} />;
+  if (!price && !loadError) return <Loading label={t("Loading prices…")} />;
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Stack.Screen options={{ title: price?.name ?? t("Card"), headerRight: () => (info ? <HeaderAction><SaveButton card={info} /></HeaderAction> : null) }} />
-      {error && <ErrorBox message={error} onRetry={price ? undefined : load} />}
+      {loadError && <ErrorBox message={loadError.message} onRetry={loadError.retry ? load : undefined} />}
+      {error && <ErrorBox message={error} />}
 
       {price && (
         <>
           <View style={{ alignItems: "center", paddingVertical: 8 }}>
-            {price.image ? (
-              <Image source={{ uri: price.image }} style={[{ width: 230, height: 321, borderRadius: 14 }, styles.shadow]} contentFit="cover" transition={200} />
+            {image ? (
+              <Image source={{ uri: image }} style={[{ width: 230, height: 321, borderRadius: 14 }, styles.shadow]} contentFit={category === "pokemon" ? "cover" : "contain"} transition={200} />
             ) : (
-              <View style={{ width: 230, height: 321, borderRadius: 14, backgroundColor: colors.surfaceAlt }} />
+              // Джерело без фото (One Piece, Magic, Yu-Gi-Oh!, Lorcana — JustTCG): заглушка з назвою і номером.
+              <View
+                style={{ width: 230, height: 321, borderRadius: 14, backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", padding: 18, gap: 10 }}
+              >
+                <Text style={[styles.h2, { textAlign: "center", color: colors.steel }]} numberOfLines={5}>
+                  {price.name}
+                </Text>
+                {price.number && <Text style={{ fontFamily: fonts.black, fontSize: 18, color: colors.faint }}>#{price.number}</Text>}
+                <Text style={[styles.muted, { fontSize: 11 }]}>{t("No photo from the source")}</Text>
+              </View>
             )}
           </View>
           <View style={{ alignItems: "center", gap: 4 }}>
             <Text style={[styles.h1, { fontSize: 26, textAlign: "center" }]}>{price.name}</Text>
-            <Text style={styles.muted}>{[price.set_name, id.toUpperCase()].filter(Boolean).join(" · ")}</Text>
+            <Text style={styles.muted}>{[price.set_name, category === "pokemon" ? id.toUpperCase() : null].filter(Boolean).join(" · ")}</Text>
             {mine.length > 0 && <Pill label={t("In your collection ×{n}", { n: mine.reduce((n, i) => n + i.quantity, 0) })} tone="up" />}
           </View>
 
@@ -160,8 +173,9 @@ function CardDetail({ id }: { id: string }) {
             <Text style={[styles.big, { fontSize: 38, color: colors.navy }]}>{money(headline?.market, headline?.currency)}</Text>
             {headline ? (
               <Text style={styles.muted}>
-                {headline.source.replace(" (via TCGdex)", "")}
+                {t("Source: {source}", { source: sourceLabel(headline.source) })}
                 {headline.updated ? ` · ${t("updated {date}", { date: shortDate(headline.updated) })}` : ""}
+                {price.image && price.image_source ? ` · ${t("Photo: {source}", { source: price.image_source })}` : ""}
               </Text>
             ) : (
               <Text style={styles.muted}>{t("No market sales for this card yet.")}</Text>
@@ -174,7 +188,7 @@ function CardDetail({ id }: { id: string }) {
               {sources.map((p) => (
                 <View key={`${p.source}-${p.variant}`} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 4, gap: 8 }}>
                   <Text style={[styles.body, { flexShrink: 1 }]}>
-                    {p.source.replace(" (via TCGdex)", "")}
+                    {sourceLabel(p.source)}
                     {p.variant && p.variant !== "normal" ? <Text style={styles.muted}> · {p.variant}</Text> : null}
                   </Text>
                   <Text style={styles.body}>
@@ -184,6 +198,21 @@ function CardDetail({ id }: { id: string }) {
                 </View>
               ))}
               <Text style={[styles.muted, { fontSize: 11 }]}>{t("Low – market. Updated daily.")}</Text>
+            </Card>
+          )}
+
+          {price.graded && Object.keys(price.graded).length > 0 && (
+            <Card>
+              <Text style={styles.h3}>{t("Graded prices")}</Text>
+              {Object.entries(price.graded).map(([g, value]) => (
+                <View key={g} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 4 }}>
+                  <Text style={styles.body}>{g}</Text>
+                  <Text style={[styles.body, { fontFamily: fonts.extrabold }]}>{money(value)}</Text>
+                </View>
+              ))}
+              {price.graded_source && (
+                <Text style={[styles.muted, { fontSize: 11 }]}>{t("Source: {source} · based on eBay sales", { source: price.graded_source })}</Text>
+              )}
             </Card>
           )}
 
@@ -232,35 +261,17 @@ function CardDetail({ id }: { id: string }) {
             </Card>
           )}
 
+          {canAdvise && (
           <Card style={{ gap: 10 }}>
             <Text style={styles.h3}>{t("Should I grade it?")}</Text>
             <Text style={styles.muted}>
-              {t("Enter recent PSA 9 and PSA 10 sale prices. We assume a ${fee} fee and typical odds: PSA 10 — {p10}%, PSA 9 — {p9}%.", {
+              {t("We use the PSA 9 and PSA 10 prices above, a ${fee} fee and typical odds: PSA 10 — {p10}%, PSA 9 — {p9}%.", {
                 fee: GRADING_FEE,
                 p10: P10 * 100,
                 p9: P9 * 100,
               })}
             </Text>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              {/* minWidth: 0 — у вебі поле має природну ширину і без цього вилазить за край картки */}
-              <TextInput
-                style={[styles.input, { flex: 1, minWidth: 0 }]}
-                placeholderTextColor={colors.faint}
-                placeholder="PSA 9, $"
-                keyboardType="decimal-pad"
-                value={psa9}
-                onChangeText={setPsa9}
-              />
-              <TextInput
-                style={[styles.input, { flex: 1, minWidth: 0 }]}
-                placeholderTextColor={colors.faint}
-                placeholder="PSA 10, $"
-                keyboardType="decimal-pad"
-                value={psa10}
-                onChangeText={setPsa10}
-              />
-            </View>
-            <Button title={t("Check")} variant="secondary" icon="calculator-outline" onPress={checkGrading} loading={adviceBusy} disabled={!usd?.market} />
+            <Button title={t("Check")} variant="secondary" icon="calculator-outline" onPress={checkGrading} loading={adviceBusy} />
             {advice && (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: colors.surfaceAlt, borderRadius: 14, padding: 12 }}>
                 <Ionicons name={VERDICT[advice.recommendation].icon} size={28} color={VERDICT[advice.recommendation].color} />
@@ -273,6 +284,7 @@ function CardDetail({ id }: { id: string }) {
               </View>
             )}
           </Card>
+          )}
           {/* price.notes — службові примітки бекенду (українською, для розробників), користувачу не показуємо. */}
         </>
       )}

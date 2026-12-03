@@ -26,6 +26,7 @@
 | F5 | Портфель: CRUD, вартість, P&L | `/portfolio…` |
 | F6 | Ліміт безкоштовних сканів (пейвол) | `FREE_SCANS_PER_MONTH`, код помилки `free_scan_limit` |
 | F7 | Експорт і видалення даних | `/me/export`, `DELETE /me` |
+| F8 | Каталог за категоріями: Pokémon, One Piece, Magic, Yu-Gi-Oh!, Lorcana, спорт | `GET /sets?category=`, `GET /sets/{id}/cards` → TCGdex / JustTCG / CardSight AI (ADR-0014) |
 
 **Нефункціональні**
 
@@ -72,6 +73,8 @@ flowchart LR
     REPO -- "SQL (TLS, pooler)" --> PG
     ADP -- "фото → структурований JSON" --> CLAUDE[Anthropic Claude API]
     ADP -- "каталог і ціни" --> TCG[TCGdex API]
+    ADP -- "інші ігри (ціни raw)" --> JT[JustTCG API]
+    ADP -- "спорт (raw, PSA)" --> CS[CardSight AI API]
 
     API -. "/metrics" .-> PROM[Prometheus / Grafana]
     API -. "OTLP трейси" .-> TEMPO[Grafana Tempo]
@@ -83,7 +86,7 @@ flowchart LR
 - `routes` — лише HTTP;
 - `services` — сценарії, залежать від інтерфейсів (`ports`);
 - `domain` — чисті правила без IO;
-- `integrations` — адаптери Claude, TCGdex, mock;
+- `integrations` — адаптери Claude, TCGdex, PokemonPriceTracker, JustTCG, CardSight AI, mock;
 - `repositories` — SQL;
 - `container.py` — збирання залежностей.
 
@@ -191,7 +194,8 @@ erDiagram
     portfolio_items {
         int id PK
         varchar64 user_id FK "індекс"
-        varchar64 card_id "ID TCGdex"
+        varchar64 card_id "ID картки джерела"
+        varchar16 category "CHECK pokemon, onepiece, magic, yugioh, lorcana, sports"
         varchar200 name
         varchar200 set_name
         varchar500 image

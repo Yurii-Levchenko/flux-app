@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.catalog import DEFAULT_CATEGORY, TcgCategory
 from app.schemas.portfolio import CARD_ID_PATTERN
 
 PriceField = Literal["raw_price", "psa9_price", "psa10_price"]
@@ -14,8 +15,9 @@ class GradeAdviceRequest(BaseModel):
         default=None,
         pattern=CARD_ID_PATTERN,
         max_length=64,
-        description="ID картки з каталогу. Ціни, яких немає в запиті, беремо з джерел (TCGdex, PokemonPriceTracker)",
+        description="ID картки з каталогу. Ціни, яких немає в запиті, беремо з джерел категорії",
     )
+    category: TcgCategory = Field(default=DEFAULT_CATEGORY, description="Каталог картки card_id")
     raw_price: float | None = Field(default=None, gt=0, description="Ціна без грейду, USD. Має пріоритет над джерелом")
     psa9_price: float | None = Field(default=None, gt=0, description="Ціна PSA 9, USD. Має пріоритет над джерелом")
     psa10_price: float | None = Field(default=None, gt=0, description="Ціна PSA 10, USD. Має пріоритет над джерелом")

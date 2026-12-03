@@ -1,0 +1,76 @@
+{
+ "data": [
+  {
+   "id": "one-piece-card-game-romance-dawn-romance-dawn-booster-box-wave-1-blue",
+   "uuid": "b6d2b753-f369-55cf-b49b-97d1db965e6a",
+   "name": "Romance Dawn - Booster Box (Wave 1 - Blue)",
+   "game": "One Piece Card Game",
+   "set": "op01-romance-dawn-one-piece-card-game",
+   "set_name": "OP01: Romance Dawn",
+   "number": "N/A",
+   "rarity": "None",
+   "tcgplayerId": "450086",
+   "variants": [
+    {
+     "condition": "Sealed",
+     "printing": "Normal",
+     "language": "English",
+     "price": 4298.93,
+     "lastUpdated": 1796301159,
+     "minPrice30d": 4298.93,
+     "maxPrice30d": 4298.93
+    }
+   ]
+  },
+  {
+   "id": "one-piece-card-game-romance-dawn-shanks-parallel-manga-alternate-art-secret-rare",
+   "uuid": "8fa6bdbf-b92f-58ce-8702-6c07185c5345",
+   "name": "Shanks (Parallel) (Manga) (Alternate Art)",
+   "game": "One Piece Card Game",
+   "set": "op01-romance-dawn-one-piece-card-game",
+   "set_name": "OP01: Romance Dawn",
+   "number": "OP01-120",
+   "rarity": "Secret Rare",
+   "tcgplayerId": "454666",
+   "variants": [
+    {
+     "condition": "Near Mint",
+     "printing": "Foil",
+     "language": "English",
+     "price": 3998.74,
+     "lastUpdated": 1796301159,
+     "minPrice30d": 3998.74,
+     "maxPrice30d": 3998.74
+    }
+   ]
+  },
+  {
+   "id": "one-piece-card-game-romance-dawn-romance-dawn-booster-box-wave-2-white",
+   "uuid": "8c09ef42-ba03-57b8-9e7f-1dccacf1dd70",
+   "name": "Romance Dawn - Booster Box (Wave 2 - White)",
+   "game": "One Piece Card Game",
+   "set": "op01-romance-dawn-one-piece-card-game",
+   "set_name": "OP01: Romance Dawn",
+   "number": "N/A",
+   "rarity": "None",
+   "tcgplayerId": "557280",
+   "variants": [
+    {
+     "condition": "Sealed",
+     "printing": "Normal",
+     "language": "English",
+     "price": 1312.46,
+     "lastUpdated": 1796301159,
+     "minPrice30d": 1312.46,
+     "maxPrice30d": 1332.47
+    }
+   ]
+  }
+ ],
+ "meta": {
+  "total": 161,
+  "limit": 3,
+  "offset": 0,
+  "hasMore": true
+ }
+}

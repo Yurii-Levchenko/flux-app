@@ -7,7 +7,7 @@ import { CardGrid } from "./cards";
 import { cardImage } from "./catalog";
 import { t, tn } from "./i18n";
 import { TAGS, tagLabel, useMarks } from "./marks";
-import { useSavedSets } from "./savedSets";
+import { setKey, useSavedSets } from "./savedSets";
 import { SavedSetTile } from "./sets";
 import type { CardMark, CardTag } from "./types";
 import { Button, Chip, EmptyState, ErrorBox, Loading, styles } from "./ui";
@@ -54,7 +54,7 @@ export function SavedList() {
             <Text style={styles.muted}>{tn(setList.length, "{n} set", "{n} sets")}</Text>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, justifyContent: "space-between" }}>
               {setList.map((s) => (
-                <SavedSetTile key={`${s.lang}:${s.set_id}`} set={s} />
+                <SavedSetTile key={setKey(s.lang, s.set_id, s.category)} set={s} />
               ))}
             </View>
           </>

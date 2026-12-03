@@ -1,4 +1,4 @@
-// Collection: Cards / Slabs / Saved / Sealed. Слаби — грейдовані картки з портфеля; Saved — вішліст і теги.
+// Collection: зверху категорія (Pokémon, One Piece, Magic, Yu-Gi-Oh!, Lorcana, спорт), далі Cards / Slabs / Saved / Sealed. Слаби — грейдовані картки з портфеля; Saved — вішліст і теги.
 // Для Cards і Slabs: пошук (назва або сет) і фільтри в шторці — сортування, сети, теги, грейдингова компанія.
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
@@ -8,13 +8,14 @@ import { FilterButton, TagChips } from "../../src/CardFilters";
 import { SavedList } from "../../src/SavedList";
 import { CardGrid, type Layout } from "../../src/cards";
 import { savedTabLabel } from "../../src/catalog";
+import { CategoryChips, categoryLabel } from "../../src/categories";
 import { useCollection } from "../../src/collection";
 import { t, tk, tn } from "../../src/i18n";
 import { tagLabel, useMarks } from "../../src/marks";
 import { portfolioTile } from "../../src/portfolioTiles";
 import { Sheet } from "../../src/Sheet";
 import { comingSoon } from "../../src/toast";
-import type { CardTag, PortfolioItem } from "../../src/types";
+import type { CardTag, Category, PortfolioItem } from "../../src/types";
 import { Button, Card, Chip, EmptyState, ErrorBox, IconButton, LargeHeader, Loading, Pill, SearchField, SectionLabel, Segmented, colors, money, styles } from "../../src/ui";
 
 type Kind = "cards" | "slabs" | "saved" | "sealed";
@@ -48,6 +49,7 @@ function sortItems(items: PortfolioItem[], sort: Sort): PortfolioItem[] {
 export default function Collection() {
   const { data, error, loading, refresh } = useCollection();
   const marks = useMarks().items;
+  const [category, setCategory] = useState<Category>("pokemon");
   const [kind, setKind] = useState<Kind>("cards");
   const [layout, setLayout] = useState<Layout>("3");
   const [query, setQuery] = useState("");
@@ -55,8 +57,10 @@ export default function Collection() {
   const [draft, setDraft] = useState<Filters>(NONE);
   const [sheet, setSheet] = useState(false);
 
-  const raw = data?.items.filter((i) => i.condition === "raw") ?? [];
-  const slabs = data?.items.filter((i) => i.condition === "graded") ?? [];
+  // Позиції без category — зі старих версій бекенду, це Pokémon.
+  const inCategory = data?.items.filter((i) => (i.category ?? "pokemon") === category) ?? [];
+  const raw = inCategory.filter((i) => i.condition === "raw");
+  const slabs = inCategory.filter((i) => i.condition === "graded");
   const all = kind === "cards" ? raw : slabs;
 
   // Варіанти для шторки — лише те, що справді є в цій частині колекції.
@@ -85,6 +89,13 @@ export default function Collection() {
   const qty = shown.reduce((n, i) => n + i.quantity, 0);
   const n = activeCount(filters);
   const narrowed = n > 0 || query.trim().length > 0;
+  const unpriced = all.filter((i) => i.unit_value === null).length;
+
+  function switchCategory(c: Category) {
+    setCategory(c);
+    setQuery("");
+    setFilters(NONE); // сети й компанії в різних категоріях різні
+  }
 
   function switchKind(k: Kind) {
     setKind(k);
@@ -108,6 +119,7 @@ export default function Collection() {
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={refresh} tintColor={colors.navy} />}
       >
+        <CategoryChips value={category} onChange={switchCategory} />
         <Segmented<Kind>
           value={kind}
           onChange={switchKind}
@@ -189,7 +201,7 @@ export default function Collection() {
               </View>
               <View style={{ alignItems: "flex-end", gap: 4 }}>
                 <Pill label={tn(qty, "{n} card", "{n} cards")} />
-                {!narrowed && data.unpriced_items > 0 && <Text style={[styles.muted, { fontSize: 11 }]}>{t("{n} without price", { n: data.unpriced_items })}</Text>}
+                {!narrowed && unpriced > 0 && <Text style={[styles.muted, { fontSize: 11 }]}>{t("{n} without price", { n: unpriced })}</Text>}
               </View>
             </Card>
             {shown.length === 0 ? (
@@ -209,7 +221,16 @@ export default function Collection() {
           </>
         )}
 
-        {data && kind === "cards" && raw.length === 0 && (
+        {data && kind === "cards" && raw.length === 0 && category !== "pokemon" && (
+          <EmptyState
+            art="cards"
+            title={t("No {category} cards yet", { category: categoryLabel(category) })}
+            text={t("Open a set in Sets, pick a card and add it — it lands here with its price.")}
+          >
+            <Button title={t("Browse sets")} icon="grid-outline" variant="gold" onPress={() => router.push("/sets")} />
+          </EmptyState>
+        )}
+        {data && kind === "cards" && raw.length === 0 && category === "pokemon" && (
           <EmptyState art="cards" title={t("No cards yet")} text={t("Scan a card or find it in search — it lands here with its price.")}>
             <Button title={t("Scan cards")} icon="scan" variant="gold" onPress={() => router.push("/scan")} />
             <Button title={t("Search & add")} icon="search" variant="secondary" onPress={() => router.push("/search")} />

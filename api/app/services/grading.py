@@ -1,7 +1,8 @@
 """«Чи варто грейдити» з автоматичними цінами.
 
 Ціни, передані користувачем, мають пріоритет. Яких немає — беремо за card_id:
-raw — ринкова ціна TCGplayer (USD) з TCGdex, PSA 9 / PSA 10 — з провайдера graded-цін (ADR-0013).
+Pokémon: raw — TCGplayer (USD) з TCGdex, PSA 9 / PSA 10 — PokemonPriceTracker (ADR-0013).
+Спорт: raw і PSA — CardSight AI (ADR-0014). Для ігор без цін з грейдом порада недоступна (422).
 """
 
 from app.core.errors import UnprocessableError
@@ -33,7 +34,7 @@ class GradeAdviceService:
                 raise UnprocessableError(
                     "Вкажи card_id або всі ціни: raw_price, psa9_price, psa10_price", code=PRICES_UNAVAILABLE_CODE
                 )
-            price = await self._card_prices.get_price(req.card_id)
+            price = await self._card_prices.get_price(req.card_id, req.category)
             found = auto_prices(price)
             still_missing = [f for f in missing if f not in found]
             if still_missing:
@@ -62,5 +63,5 @@ def auto_prices(price: PriceResponse) -> dict[PriceField, tuple[float, str]]:
     graded = price.graded or {}
     for field, key in GRADE_KEYS.items():
         if graded.get(key):
-            found[field] = (graded[key], "PokemonPriceTracker")
+            found[field] = (graded[key], price.graded_source or "PokemonPriceTracker")
     return found

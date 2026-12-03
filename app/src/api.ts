@@ -6,6 +6,7 @@ import { t } from "./i18n";
 import { accessToken } from "./supabase";
 import type {
   CardMark,
+  Category,
   CardTag,
   CityCount,
   EventDetail,
@@ -24,6 +25,8 @@ import type {
   PublicProfile,
   SavedSet,
   ScanResponse,
+  SetCardsResponse,
+  SetsResponse,
   UserOut,
 } from "./types";
 
@@ -99,14 +102,28 @@ export async function scanCard(asset: PhotoAsset): Promise<ScanResponse> {
   return request<ScanResponse>("/scan", { method: "POST", body: form });
 }
 
-export const getPrice = (cardId: string) => request<PriceResponse>(`/price/${encodeURIComponent(cardId)}`);
+/** Pokémon — без параметра (як було); інші категорії — ?category=. */
+const categoryQuery = (category: Category = "pokemon") => (category === "pokemon" ? "" : `?category=${category}`);
+
+export const getPrice = (cardId: string, category?: Category) =>
+  request<PriceResponse>(`/price/${encodeURIComponent(cardId)}${categoryQuery(category)}`);
+
+/** Зображення з бекенду (спортивні картки) приходять відносним шляхом — клеїмо до адреси API. */
+export const apiImage = (image: string | null | undefined): string | undefined =>
+  image ? (image.startsWith("/") ? `${API_URL}${image}` : image) : undefined;
+
+// ---------- Каталог за категоріями ----------
+export const listCatalogSets = (category: Category) => request<SetsResponse>(`/sets?category=${category}`);
+
+export const getSetCards = (category: Category, setId: string, offset = 0) =>
+  request<SetCardsResponse>(`/sets/${encodeURIComponent(setId)}/cards?category=${category}&offset=${offset}`);
 
 export const getGradeAdvice = (data: GradeAdviceRequest) =>
   request<GradeAdvice>("/grade-advice", { method: "POST", ...json(data) });
 
 export const getPortfolio = () => request<PortfolioResponse>("/portfolio");
 
-export type AddOptions = { purchasePrice?: number; grade?: { company: string; grade: string } };
+export type AddOptions = { purchasePrice?: number; grade?: { company: string; grade: string }; category?: Category };
 
 /** Додати картку: raw або слаб (грейдована, напр. PSA 10). */
 export const addToPortfolio = (cardId: string, opts: AddOptions = {}) =>
@@ -114,6 +131,7 @@ export const addToPortfolio = (cardId: string, opts: AddOptions = {}) =>
     method: "POST",
     ...json({
       card_id: cardId,
+      category: opts.category ?? "pokemon",
       quantity: 1,
       condition: opts.grade ? "graded" : "raw",
       grade_company: opts.grade?.company ?? null,
@@ -145,10 +163,12 @@ export const putMark = (cardId: string, data: MarkInput) =>
 
 // ---------- Збережені сети ----------
 export const getSavedSets = () => request<{ items: SavedSet[] }>("/saved-sets");
-export const putSavedSet = (lang: string, setId: string, data: { name: string; logo: string | null }) =>
-  request<SavedSet>(`/saved-sets/${lang}/${encodeURIComponent(setId)}`, { method: "PUT", ...json(data) });
-export const deleteSavedSet = (lang: string, setId: string) =>
-  request<void>(`/saved-sets/${lang}/${encodeURIComponent(setId)}`, { method: "DELETE" });
+const savedSetPath = (lang: string, setId: string, category: Category) =>
+  `/saved-sets/${lang}/${encodeURIComponent(setId)}${category === "pokemon" ? "" : `?category=${category}`}`;
+export const putSavedSet = (lang: string, setId: string, data: { name: string; logo: string | null }, category: Category = "pokemon") =>
+  request<SavedSet>(savedSetPath(lang, setId, category), { method: "PUT", ...json(data) });
+export const deleteSavedSet = (lang: string, setId: string, category: Category = "pokemon") =>
+  request<void>(savedSetPath(lang, setId, category), { method: "DELETE" });
 
 // ---------- Профіль і друзі ----------
 export const getMyProfile = () => request<Profile>("/me/profile");

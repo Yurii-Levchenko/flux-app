@@ -20,6 +20,9 @@ os.environ["CLAUDE_INPUT_PRICE_PER_MTOK"] = "5"
 os.environ["CLAUDE_OUTPUT_PRICE_PER_MTOK"] = "25"
 # Не справжній ключ з .env: тести ніколи не витрачають кредити PokemonPriceTracker.
 os.environ["POKEMONPRICETRACKER_API_KEY"] = "test-key-not-real"
+# Так само для каталогів (ADR-0014): у тестах замість них фейки, запитів до JustTCG і CardSight немає.
+os.environ["JUSTTCG_API_KEY"] = "test-key-not-real"
+os.environ["CARDSIGHT_API_KEY"] = "test-key-not-real"
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or (
     "sqlite+aiosqlite:///" + Path(tempfile.mkdtemp(), "test.db").as_posix()
 )
@@ -48,7 +51,7 @@ from app.db.models import (
 )
 from app.db.session import make_engine
 from app.main import create_app
-from tests.fakes import FakeCatalog, FakeGradedPrices, FakePrices, FakeRecognizer
+from tests.fakes import FakeCatalog, FakeGradedPrices, FakePrices, FakeRecognizer, FakeSetCatalog
 
 API_DIR = Path(__file__).resolve().parents[1]
 
@@ -96,6 +99,26 @@ def client(app: FastAPI, _session_client: TestClient) -> Iterator[TestClient]:
 def no_graded_source(app: FastAPI) -> None:
     """За замовчуванням джерела graded-цін немає (як без ключа). Мережі в тестах немає."""
     app.dependency_overrides[deps.get_graded_prices] = lambda: None
+
+
+@pytest.fixture(autouse=True)
+def no_external_catalogs(app: FastAPI) -> None:
+    """За замовчуванням каталогів категорій немає (як без ключів). Мережі в тестах немає."""
+    app.dependency_overrides[deps.get_catalogs] = lambda: {}
+    app.dependency_overrides[deps.get_sports_catalog] = lambda: None
+
+
+@pytest.fixture
+def fake_catalogs(app: FastAPI) -> dict[str, FakeSetCatalog]:
+    """Pokémon, One Piece і спорт — фейки; решти категорій немає (503 source_not_configured)."""
+    fakes = {
+        "pokemon": FakeSetCatalog.pokemon(),
+        "onepiece": FakeSetCatalog.onepiece(),
+        "sports": FakeSetCatalog.sports(),
+    }
+    app.dependency_overrides[deps.get_catalogs] = lambda: fakes
+    app.dependency_overrides[deps.get_sports_catalog] = lambda: fakes["sports"]
+    return fakes
 
 
 @pytest.fixture

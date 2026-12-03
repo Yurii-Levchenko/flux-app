@@ -54,6 +54,11 @@ services:
       # Ціни PSA 9 / PSA 10 (ADR-0013). Ключ вводиться в панелі Render.
       - key: POKEMONPRICETRACKER_API_KEY
         sync: false
+      # Каталоги One Piece / Magic / Yu-Gi-Oh! / Lorcana і спортивних карток (ADR-0014). Ключі — в панелі Render.
+      - key: JUSTTCG_API_KEY
+        sync: false
+      - key: CARDSIGHT_API_KEY
+        sync: false
 
   # Веб-версія застосунку (app/): статичний сайт, QR-код для суддів. Кожен коміт у main збирає її заново.
   - type: web

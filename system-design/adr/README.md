@@ -17,6 +17,7 @@
 | [ADR-0011](0011-privacy-by-design.md) | Приватність за замовчуванням: мінімізація даних і права користувача | прийнято |
 | [ADR-0012](0012-consistency-and-transactions.md) | Модель узгодженості: CP для даних користувача, AP для довідкових даних | прийнято |
 | [ADR-0013](0013-pokemonpricetracker-graded-prices.md) | Ціни PSA 9 / PSA 10: PokemonPriceTracker | прийнято |
+| [ADR-0014](0014-multi-tcg-and-sports-catalogs.md) | Каталоги за категоріями: JustTCG (One Piece, Magic, Yu-Gi-Oh!, Lorcana) і CardSight AI (спорт) | прийнято |
 
 ## Шаблон
 

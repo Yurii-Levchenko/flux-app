@@ -182,9 +182,14 @@ class SavedSetRepository:
         )
         return (await self._session.scalars(stmt)).all()
 
-    async def get(self, user_id: str, lang: str, set_id: str) -> SavedSet | None:
+    async def get(self, user_id: str, lang: str, set_id: str, category: str = "pokemon") -> SavedSet | None:
         row: SavedSet | None = await self._session.scalar(
-            select(SavedSet).where(SavedSet.user_id == user_id, SavedSet.lang == lang, SavedSet.set_id == set_id)
+            select(SavedSet).where(
+                SavedSet.user_id == user_id,
+                SavedSet.category == category,
+                SavedSet.lang == lang,
+                SavedSet.set_id == set_id,
+            )
         )
         return row
 
@@ -194,18 +199,23 @@ class SavedSetRepository:
         await self._session.refresh(row)
         return row
 
-    async def remove(self, user_id: str, lang: str, set_id: str) -> None:
+    async def remove(self, user_id: str, lang: str, set_id: str, category: str = "pokemon") -> None:
         await self._session.execute(
-            delete(SavedSet).where(SavedSet.user_id == user_id, SavedSet.lang == lang, SavedSet.set_id == set_id)
+            delete(SavedSet).where(
+                SavedSet.user_id == user_id,
+                SavedSet.category == category,
+                SavedSet.lang == lang,
+                SavedSet.set_id == set_id,
+            )
         )
         await self._session.commit()
 
     async def move_all(self, from_user_id: str, to_user_id: str) -> int:
         """Збережені сети з пристрою → в акаунт. Якщо сет уже збережено в акаунті — дубль прибираємо."""
         source = await self.list_for_user(from_user_id)
-        existing = {(r.lang, r.set_id) for r in await self.list_for_user(to_user_id)}
+        existing = {(r.category, r.lang, r.set_id) for r in await self.list_for_user(to_user_id)}
         for row in source:
-            if (row.lang, row.set_id) in existing:
+            if (row.category, row.lang, row.set_id) in existing:
                 await self._session.delete(row)
             else:
                 row.user_id = to_user_id

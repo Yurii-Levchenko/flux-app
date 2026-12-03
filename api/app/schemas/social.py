@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, field_validator, model_validator
 
+from app.schemas.catalog import DEFAULT_CATEGORY, TcgCategory
 from app.schemas.portfolio import CARD_ID_PATTERN, Money
 
 # ---------- Профіль ----------
@@ -101,7 +102,7 @@ class CardMarkUpdate(BaseModel):
     @field_validator("image")
     @classmethod
     def _image(cls, v: str | None) -> str | None:
-        if v is not None and not v.startswith(IMAGE_PREFIX):
+        if v is not None and not v.startswith((IMAGE_PREFIX, SET_ICON_PREFIX)):
             raise ValueError("Картинка — лише з каталогу карток")
         return v
 
@@ -122,23 +123,29 @@ class CardMarksResponse(BaseModel):
 
 # ---------- Збережені сети ----------
 SetLang = Literal["en", "ja"]
-SET_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
+SET_ICON_PREFIX = "https://svgs.scryfall.io/"
+SET_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"  # ID сетів JustTCG довгі (до ~80 символів)
 
 
 class SavedSetUpdate(BaseModel):
     name: str = Field(min_length=1, max_length=200, description="Назва сету з каталогу застосунку")
-    logo: str | None = Field(default=None, max_length=500, description="Лого або символ сету з assets.tcgdex.net")
+    logo: str | None = Field(
+        default=None,
+        max_length=500,
+        description="Лого сету з assets.tcgdex.net (Pokémon) або іконка з svgs.scryfall.io (Magic)",
+    )
 
     @field_validator("logo")
     @classmethod
     def _logo(cls, v: str | None) -> str | None:
-        if v is not None and not v.startswith(IMAGE_PREFIX):
+        if v is not None and not v.startswith((IMAGE_PREFIX, SET_ICON_PREFIX)):
             raise ValueError("Лого — лише з каталогу карток")
         return v
 
 
 class SavedSetOut(BaseModel):
     set_id: str
+    category: TcgCategory = DEFAULT_CATEGORY
     lang: SetLang
     name: str
     logo: str | None = None

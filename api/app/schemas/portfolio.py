@@ -4,8 +4,11 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field
 
+from app.schemas.catalog import DEFAULT_CATEGORY, TcgCategory
+
 Condition = Literal["raw", "graded"]
-# ID картки TCGdex, напр. base1-4, sv03.5-001. Жорсткий формат: ID потрапляє в URL зовнішнього API.
+# ID картки джерела: TCGdex (base1-4, sv03.5-001), JustTCG і CardSight (UUID).
+# Жорсткий формат: ID потрапляє в URL зовнішнього API.
 CARD_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"
 MONEY_DECIMALS = 2
 
@@ -18,8 +21,9 @@ class PortfolioItemCreate(BaseModel):
     card_id: str = Field(
         pattern=CARD_ID_PATTERN,
         max_length=64,
-        description="ID картки з каталогу (TCGdex), напр. 'base1-4' — береться з /scan → candidates",
+        description="ID картки з каталогу, напр. 'base1-4' — з /scan → candidates або /sets/{id}/cards",
     )
+    category: TcgCategory = Field(default=DEFAULT_CATEGORY, description="З якого каталогу картка")
     quantity: int = Field(default=1, ge=1, le=10_000)
     purchase_price: Money | None = Field(default=None, description="Ціна купівлі за 1 шт., USD")
     condition: Condition = "raw"
@@ -35,6 +39,7 @@ class PortfolioItemCreate(BaseModel):
 class PortfolioItem(BaseModel):
     id: int
     card_id: str
+    category: TcgCategory = DEFAULT_CATEGORY
     name: str
     set_name: str | None = None
     image: str | None = None

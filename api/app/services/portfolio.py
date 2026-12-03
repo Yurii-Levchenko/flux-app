@@ -1,7 +1,7 @@
 """Портфель: картки користувача і їхня вартість за поточними цінами."""
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from app.core.errors import AppError, NotFoundError
 from app.core.time import iso
@@ -13,33 +13,48 @@ from app.schemas import (
     PortfolioItemCreate,
     PortfolioResponse,
     PriceResponse,
+    TcgCategory,
 )
 from app.services.activity import ActivityTracker, Event, NullTracker
-from app.services.ports import PriceProvider
+from app.services.ports import PriceProvider, SetCatalog
+from app.services.sets import require_catalog
 
 ITEM_NOT_FOUND = "Позицію не знайдено"
 # Скільки цін одночасно запитуємо для великої колекції.
 PRICE_CONCURRENCY = 10
+PriceKey = tuple[str, str]  # (категорія, card_id)
 
 
 class PortfolioService:
     def __init__(
-        self, repo: PortfolioRepository, prices: PriceProvider, activity: ActivityTracker | None = None
+        self,
+        repo: PortfolioRepository,
+        prices: PriceProvider,
+        activity: ActivityTracker | None = None,
+        catalogs: Mapping[TcgCategory, SetCatalog] | None = None,
     ) -> None:
         self._repo = repo
-        self._prices = prices
+        self._prices = prices  # Pokémon: лише raw з TCGdex — без кредитів джерела PSA-цін
         self._activity = activity or NullTracker()
+        self._catalogs = catalogs or {}
+
+    async def _price(self, category: str, card_id: str) -> PriceResponse:
+        if category == "pokemon":
+            return await self._prices.get_price(card_id)
+        return await require_catalog(self._catalogs, category).get_price(card_id)  # type: ignore[arg-type]
 
     async def add_item(self, user_id: str, data: PortfolioItemCreate) -> PortfolioItem:
-        # Перевіряємо, що картка існує, і беремо назву, сет і зображення з каталогу.
+        # Перевіряємо, що картка існує, і беремо назву, сет і зображення з каталогу її категорії.
         try:
-            price = await self._prices.get_price(data.card_id)
+            price = await self._price(data.category, data.card_id)
         except NotFoundError as e:
             raise NotFoundError(f"Картку {data.card_id} не знайдено в каталозі") from e
         row = PortfolioRow(
             user_id=user_id, name=price.name, set_name=price.set_name, image=price.image, **data.model_dump()
         )
-        self._activity.track(Event.PORTFOLIO_ITEM_ADDED, user_id, {"condition": data.condition})
+        self._activity.track(
+            Event.PORTFOLIO_ITEM_ADDED, user_id, {"condition": data.condition, "category": data.category}
+        )
         return to_schema(await self._repo.add(row), price)  # один commit: позиція + подія
 
     async def delete_item(self, user_id: str, item_id: int) -> None:
@@ -47,10 +62,10 @@ class PortfolioService:
         if not await self._repo.remove(user_id, item_id):
             raise NotFoundError(ITEM_NOT_FOUND)
 
-    async def get_portfolio(self, user_id: str) -> PortfolioResponse:
-        rows = await self._repo.list_for_user(user_id)
-        prices = await self._prices_for(r.card_id for r in rows)
-        items = [to_schema(r, prices.get(r.card_id)) for r in rows]
+    async def get_portfolio(self, user_id: str, category: TcgCategory | None = None) -> PortfolioResponse:
+        rows = await self._repo.list_for_user(user_id, category)
+        prices = await self._prices_for((r.category, r.card_id) for r in rows)
+        items = [to_schema(r, prices.get((r.category, r.card_id))) for r in rows]
         totals = summarize(
             [
                 Position(
@@ -73,20 +88,20 @@ class PortfolioService:
             notes=totals.notes,
         )
 
-    async def _prices_for(self, card_ids: Iterable[str]) -> dict[str, PriceResponse | None]:
-        unique = sorted(set(card_ids))
+    async def _prices_for(self, keys: Iterable[PriceKey]) -> dict[PriceKey, PriceResponse | None]:
+        unique = sorted(set(keys))
         semaphore = asyncio.Semaphore(PRICE_CONCURRENCY)
 
-        async def one(card_id: str) -> PriceResponse | None:
+        async def one(key: PriceKey) -> PriceResponse | None:
             async with semaphore:
-                return await self._safe_price(card_id)
+                return await self._safe_price(*key)
 
-        return dict(zip(unique, await asyncio.gather(*(one(c) for c in unique)), strict=True))
+        return dict(zip(unique, await asyncio.gather(*(one(k) for k in unique)), strict=True))
 
-    async def _safe_price(self, card_id: str) -> PriceResponse | None:
+    async def _safe_price(self, category: str, card_id: str) -> PriceResponse | None:
         """Під час перегляду портфеля недоступне джерело цін не повинно ламати весь список."""
         try:
-            return await self._prices.get_price(card_id)
+            return await self._price(category, card_id)
         except AppError:
             return None
 
@@ -95,6 +110,7 @@ def to_schema(row: PortfolioRow, price: PriceResponse | None) -> PortfolioItem:
     item = PortfolioItem(
         id=row.id,
         card_id=row.card_id,
+        category=row.category,  # type: ignore[arg-type]  # check-обмеження в БД гарантує допустиме значення
         name=row.name,
         set_name=row.set_name,
         image=row.image,

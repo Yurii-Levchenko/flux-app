@@ -1,0 +1,84 @@
+{
+ "card": {
+  "card_id": "2d14868b-f060-4830-85c8-44e1e9560b15",
+  "name": "Victor Wembanyama",
+  "number": "2",
+  "set": {
+   "set_id": "e6c6557a-abe6-4d62-8938-4d2d544bd391",
+   "name": "Base Set",
+   "year": "2023",
+   "release": "Panini Prizm Draft Picks"
+  }
+ },
+ "query": {
+  "period": "90d",
+  "listing_type": "both",
+  "as_of_date": "2026-12-03"
+ },
+ "raw": {
+  "period_days": 90,
+  "count": 3,
+  "records": [
+   {
+    "price": 59.99,
+    "date": "2026-12-03T11:09:42.721872Z",
+    "source": "ebay",
+    "listing_type": "fixed",
+    "parallel_id": "149ab77e-adc7-40f0-9cb4-acf19cf22190",
+    "parallel_name": "Green"
+   },
+   {
+    "price": 18.5,
+    "date": "2026-12-03T03:54:41Z",
+    "source": "ebay",
+    "listing_type": "auction"
+   },
+   {
+    "price": 13.99,
+    "date": "2026-12-02T11:19:02.612982Z",
+    "source": "ebay",
+    "listing_type": "fixed"
+   }
+  ]
+ },
+ "graded": [
+  {
+   "company_name": "PSA",
+   "company_id": "7acc6827-3794-4205-bc73-08a9060d5af7",
+   "grades": [
+    {
+     "grade_value": "10",
+     "grade_id": "4c004b81-2c7d-4d29-b69a-dc8d2f477aeb",
+     "period_days": 90,
+     "count": 2,
+     "records": [
+      {
+       "price": 106.63,
+       "date": "2026-12-03T11:09:42.721872Z",
+       "source": "ebay",
+       "listing_type": "fixed"
+      },
+      {
+       "price": 265,
+       "date": "2026-12-02T11:19:02.612982Z",
+       "source": "ebay",
+       "listing_type": "fixed",
+       "parallel_id": "49fb8df9-6b2e-4641-a471-7b0bc5242c71",
+       "parallel_name": "Red"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "meta": {
+  "sources": [
+   {
+    "source": "ebay",
+    "count": 5
+   }
+  ],
+  "last_sale_date": "2026-12-03T11:09:42.721872Z",
+  "total_records": 5
+ }
+}

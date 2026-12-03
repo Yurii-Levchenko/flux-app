@@ -1,15 +1,19 @@
-// Sets: усі сети Pokémon TCG (англійські або японські), прогрес збору, фільтри за серією, сортування, приховування промо.
+// Sets: ряд категорій (Pokémon, One Piece, Magic, Yu-Gi-Oh!, Lorcana, спорт). Pokémon — усі сети TCGdex (англійські або
+// японські), прогрес збору, фільтри за серією, сортування, приховування промо. Інші категорії — з нашого бекенду (CatalogSets).
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
-import { cardLangLabel, isSpecialSet, listSets, seriesIndex, setIdOf, type Lang, type Serie, type SetBrief } from "../../src/catalog";
+import { CatalogSets } from "../../src/CatalogSets";
+import { CategoryChips } from "../../src/categories";
+import { cardLangLabel, isSpecialSet, listSets, seriesIndex, setIdOf, setLogo, type Lang, type Serie, type SetBrief } from "../../src/catalog";
 import { useCollection } from "../../src/collection";
 import { lang as uiLang, t, tc, tk, tn } from "../../src/i18n";
 import { SetTile } from "../../src/sets";
 import { FilterButton } from "../../src/CardFilters";
 import { Sheet } from "../../src/Sheet";
 import { setKey, useSavedSets } from "../../src/savedSets";
+import type { Category } from "../../src/types";
 import { Button, Chip, EmptyState, ErrorBox, LargeHeader, Loading, SearchField, SectionLabel, Segmented, colors, fonts, styles } from "../../src/ui";
 
 type Tab = "saved" | "progress" | "all" | "done";
@@ -28,6 +32,7 @@ const activeCount = (f: Filters) => f.series.length + (f.sort !== "newest" ? 1 :
 
 export default function Sets() {
   const { data } = useCollection();
+  const [category, setCategory] = useState<Category>("pokemon");
   const [lang, setLang] = useState<Lang>("en");
   const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");
@@ -57,7 +62,7 @@ export default function Sets() {
   const owned = useMemo(() => {
     const m = new Map<string, number>();
     if (lang !== "en") return m;
-    new Set(data?.items.map((i) => i.card_id)).forEach((id) => m.set(setIdOf(id), (m.get(setIdOf(id)) ?? 0) + 1));
+    new Set(data?.items.filter((i) => (i.category ?? "pokemon") === "pokemon").map((i) => i.card_id)).forEach((id) => m.set(setIdOf(id), (m.get(setIdOf(id)) ?? 0) + 1));
     return m;
   }, [data, lang]);
 
@@ -81,7 +86,8 @@ export default function Sets() {
     if (filters.sort === "oldest") list = [...list].reverse();
     const cmp = by[filters.sort];
     if (cmp) list = [...list].sort(cmp);
-    return list;
+    // Спершу сети з лого, потім ті, що показують лише код; порядок усередині груп — як обрано вище (sort стабільний).
+    return [...list].sort((a, b) => Number(!setLogo(a)) - Number(!setLogo(b)));
   }, [sets, query, tab, owned, filters, series, savedSets, lang]);
   const nFilters = activeCount(filters);
   const serieName = (id: string) => series?.series.find((s) => s.id === id)?.name ?? id;
@@ -91,6 +97,7 @@ export default function Sets() {
       <LargeHeader
         title={t("Sets")}
         right={
+          category === "pokemon" && (
           <Segmented<Lang>
             value={lang}
             onChange={setLang}
@@ -100,9 +107,14 @@ export default function Sets() {
               { value: "ja", label: cardLangLabel("ja") },
             ]}
           />
+          )
         }
       />
+      {category !== "pokemon" ? (
+        <CatalogSets category={category} chips={<CategoryChips value={category} onChange={setCategory} />} />
+      ) : (
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <CategoryChips value={category} onChange={setCategory} />
         <SearchField
           value={query}
           onChangeText={setQuery}
@@ -174,6 +186,7 @@ export default function Sets() {
         </View>
         {filtered.length > limit && <Button title={t("Show more sets")} variant="secondary" onPress={() => setLimit((l) => l + PAGE)} />}
       </ScrollView>
+      )}
 
       <Sheet
         visible={sheet}

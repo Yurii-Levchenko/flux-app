@@ -1,12 +1,15 @@
-"""Ціни картки: raw — TCGdex (TCGplayer USD і Cardmarket EUR); PSA 9 / PSA 10 — окремий провайдер (ADR-0013)."""
+"""Ціни картки. Pokémon: raw — TCGdex (TCGplayer USD і Cardmarket EUR), PSA 9 / PSA 10 — окремий провайдер (ADR-0013).
+Інші категорії — каталог категорії (JustTCG, CardSight AI; ADR-0014)."""
 
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 from app.core.errors import AppError, NotFoundError
 from app.integrations.tcgdex import Card, TcgdexClient
-from app.schemas import PricePoint, PriceResponse
-from app.services.ports import GradedPriceProvider, GradedPrices, PriceProvider
+from app.schemas import PricePoint, PriceResponse, TcgCategory
+from app.services.ports import GradedPriceProvider, GradedPrices, PriceProvider, SetCatalog
+from app.services.sets import require_catalog
 
 log = logging.getLogger("flux.pricing")
 
@@ -38,6 +41,7 @@ def parse_price(card_id: str, card: Card) -> PriceResponse:
     return PriceResponse(
         card_id=card_id,
         name=card.get("name", card_id),
+        number=card.get("localId"),
         set_name=(card.get("set") or {}).get("name"),
         image=card_image(card),
         raw=raw,
@@ -86,14 +90,29 @@ class CardPriceService:
     Graded — необов'язкова частина: без ключа або коли джерело впало, `graded = None` і пояснення в `notes`.
     """
 
-    def __init__(self, prices: PriceProvider, graded: GradedPriceProvider | None) -> None:
+    def __init__(
+        self,
+        prices: PriceProvider,
+        graded: GradedPriceProvider | None,
+        catalogs: Mapping[TcgCategory, SetCatalog] | None = None,
+    ) -> None:
         self._prices = prices
         self._graded = graded
+        self._catalogs = catalogs or {}
 
-    async def get_price(self, card_id: str) -> PriceResponse:
+    async def get_price(self, card_id: str, category: TcgCategory = "pokemon") -> PriceResponse:
+        if category != "pokemon":
+            # Інші ігри й спорт: raw (і PSA для спорту) дає сам каталог категорії.
+            return await require_catalog(self._catalogs, category).get_price(card_id)
         price = await self._prices.get_price(card_id)
         graded, notes = await self._graded_for(price)
-        return price.model_copy(update={"graded": graded.prices if graded else None, "notes": price.notes + notes})
+        return price.model_copy(
+            update={
+                "graded": graded.prices if graded else None,
+                "graded_source": graded.source if graded else None,
+                "notes": price.notes + notes,
+            }
+        )
 
     async def _graded_for(self, price: PriceResponse) -> tuple[GradedPrices | None, list[str]]:
         if self._graded is None:

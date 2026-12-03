@@ -11,12 +11,14 @@ class PortfolioRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def list_for_user(self, user_id: str) -> Sequence[PortfolioItem]:
+    async def list_for_user(self, user_id: str, category: str | None = None) -> Sequence[PortfolioItem]:
         stmt = (
             select(PortfolioItem)
             .where(PortfolioItem.user_id == user_id)
             .order_by(PortfolioItem.created_at.desc(), PortfolioItem.id.desc())
         )
+        if category is not None:
+            stmt = stmt.where(PortfolioItem.category == category)
         return (await self._session.scalars(stmt)).all()
 
     async def add(self, item: PortfolioItem) -> PortfolioItem:

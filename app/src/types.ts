@@ -1,4 +1,7 @@
-// Типи відповідей API — за api/CONTRACT.md (v0.6.0).
+// Типи відповідей API — за api/CONTRACT.md (v0.7.0).
+
+/** Категорія каталогу (ADR-0014): Pokémon — TCGdex, ігри — JustTCG, спорт — CardSight AI. */
+export type Category = "pokemon" | "onepiece" | "magic" | "yugioh" | "lorcana" | "sports";
 
 export type Reading = {
   category: "pokemon" | "sports" | "other";
@@ -41,18 +44,26 @@ export type PricePoint = {
 
 export type PriceResponse = {
   card_id: string;
+  category?: Category;
   name: string;
+  number?: string | null;
   set_name: string | null;
   image: string | null;
+  /** Звідки фото, якщо не з джерела цін: Scryfall (Magic), optcgapi.com (One Piece). */
+  image_source?: string | null;
   raw: PricePoint[];
-  graded: unknown | null;
+  /** Ключі "PSA 9", "PSA 10", USD. null — цін з грейдом немає. */
+  graded: Record<string, number> | null;
+  graded_source?: string | null;
   notes: string[];
 };
 
 export type GradeAdviceRequest = {
-  raw_price: number;
-  psa9_price: number;
-  psa10_price: number;
+  card_id?: string;
+  category?: Category;
+  raw_price?: number;
+  psa9_price?: number;
+  psa10_price?: number;
   p10: number;
   p9: number;
   grading_fee: number;
@@ -69,6 +80,7 @@ export type GradeAdvice = {
 export type PortfolioItem = {
   id: number;
   card_id: string;
+  category?: Category;
   name: string;
   set_name: string | null;
   image: string | null;
@@ -124,7 +136,7 @@ export type CardMark = {
 };
 
 /** Збережений сет (GET /saved-sets). */
-export type SavedSet = { set_id: string; lang: "en" | "ja"; name: string; logo: string | null; saved_at: string };
+export type SavedSet = { set_id: string; category?: Category; lang: "en" | "ja"; name: string; logo: string | null; saved_at: string };
 
 export type EventCategory = "tournament" | "trade_night" | "meetup" | "card_show" | "release" | "other";
 export type Visibility = "public" | "friends" | "private";
@@ -182,3 +194,41 @@ export type EventInput = {
 export type CityCount = { city: string; count: number; lat: number; lng: number };
 
 export type PublicProfile = UserOut & { friends_count: number; tagged_cards: CardMark[]; hosting: EventSummary[] };
+
+// ---------- Каталог за категоріями (GET /sets, GET /sets/{id}/cards) ----------
+export type CatalogSet = {
+  id: string;
+  name: string;
+  category: Category;
+  series: string | null;
+  release_date: string | null;
+  year: string | null;
+  card_count: number | null;
+  /** Обкладинка (логотип або фото першої картки); шлях з "/" — відносно адреси API. */
+  logo: string | null;
+  /** Код для плитки без обкладинки: OP01, EB05, PRIZM WNBA. */
+  code: string;
+};
+
+export type CatalogCard = {
+  id: string;
+  name: string;
+  category: Category;
+  number: string | null;
+  set_id: string;
+  set_name: string | null;
+  rarity: string | null;
+  /** Шлях, що починається з "/", — відносно адреси API (див. apiImage). */
+  image: string | null;
+  price: number | null;
+};
+
+export type SetsResponse = { category: Category; source: string; sets: CatalogSet[] };
+export type SetCardsResponse = {
+  category: Category;
+  source: string;
+  set_id: string;
+  cards: CatalogCard[];
+  offset: number;
+  next_offset: number | null;
+};

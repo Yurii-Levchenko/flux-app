@@ -36,7 +36,14 @@ def profile_out(p: Profile) -> ProfileOut:
 
 
 def saved_set_out(r: SavedSet) -> SavedSetOut:
-    return SavedSetOut(set_id=r.set_id, lang=r.lang, name=r.name, logo=r.logo, saved_at=iso(r.created_at))  # type: ignore[arg-type]
+    return SavedSetOut(
+        set_id=r.set_id,
+        category=r.category,  # type: ignore[arg-type]
+        lang=r.lang,  # type: ignore[arg-type]
+        name=r.name,
+        logo=r.logo,
+        saved_at=iso(r.created_at),
+    )
 
 
 def mark_out(m: CardMark) -> CardMarkOut:
@@ -243,18 +250,20 @@ class SocialService:
     async def saved_sets(self, user_id: str) -> SavedSetsResponse:
         return SavedSetsResponse(items=[saved_set_out(r) for r in await self._sets().list_for_user(user_id)])
 
-    async def save_set(self, user_id: str, lang: str, set_id: str, data: SavedSetUpdate) -> SavedSetOut:
+    async def save_set(
+        self, user_id: str, lang: str, set_id: str, data: SavedSetUpdate, category: str = "pokemon"
+    ) -> SavedSetOut:
         """Зберегти сет (повторне збереження оновлює назву й лого, дату не чіпає)."""
-        row = await self._sets().get(user_id, lang, set_id)
+        row = await self._sets().get(user_id, lang, set_id, category)
         if row is None:
-            row = SavedSet(user_id=user_id, lang=lang, set_id=set_id, name=data.name, logo=data.logo)
-            self._activity.track(Event.SET_SAVED, user_id, {"lang": lang})
+            row = SavedSet(user_id=user_id, category=category, lang=lang, set_id=set_id, name=data.name, logo=data.logo)
+            self._activity.track(Event.SET_SAVED, user_id, {"lang": lang, "category": category})
         else:
             row.name, row.logo = data.name, data.logo
         return saved_set_out(await self._sets().save(row))
 
-    async def remove_set(self, user_id: str, lang: str, set_id: str) -> None:
-        await self._sets().remove(user_id, lang, set_id)
+    async def remove_set(self, user_id: str, lang: str, set_id: str, category: str = "pokemon") -> None:
+        await self._sets().remove(user_id, lang, set_id, category)
 
     @staticmethod
     async def _card_info(card_id: str, data: CardMarkUpdate, prices: PriceProvider) -> dict[str, str | None]:

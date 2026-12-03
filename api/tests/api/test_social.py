@@ -189,6 +189,30 @@ def test_saved_sets_validate_input(client: TestClient) -> None:
     assert client.put("/saved-sets/en/sv1", json={"name": ""}, headers=ALICE).status_code == 422
     evil = {"name": "X", "logo": "https://evil.example/logo.png"}
     assert client.put("/saved-sets/en/sv1", json=evil, headers=ALICE).status_code == 422
+    assert client.put("/saved-sets/en/sv1?category=digimon", json={"name": "X"}, headers=ALICE).status_code == 422
+
+
+def test_saved_sets_by_category(client: TestClient) -> None:
+    """Той самий ID сету в різних категоріях — різні записи (ADR-0014); довгі ID JustTCG проходять."""
+    long_id = "one-piece-card-game-" + "x" * 60
+    assert client.put("/saved-sets/en/sv1", json={"name": "Scarlet & Violet"}, headers=ALICE).status_code == 200
+    r = client.put(f"/saved-sets/en/{long_id}?category=onepiece", json={"name": "Romance Dawn"}, headers=ALICE)
+    icon = {"name": "Bloomburrow", "logo": "https://svgs.scryfall.io/sets/blb.svg"}
+    assert client.put("/saved-sets/en/blb?category=magic", json=icon, headers=ALICE).status_code == 200
+    client.delete("/saved-sets/en/blb?category=magic", headers=ALICE)
+    assert (r.status_code, r.json()["category"]) == (200, "onepiece")
+    client.put("/saved-sets/en/sv1?category=magic", json={"name": "Magic sv1"}, headers=ALICE)
+    items = client.get("/saved-sets", headers=ALICE).json()["items"]
+    assert sorted((i["category"], i["set_id"]) for i in items) == [
+        ("magic", "sv1"),
+        ("onepiece", long_id),
+        ("pokemon", "sv1"),
+    ]
+    assert client.delete("/saved-sets/en/sv1?category=magic", headers=ALICE).status_code == 204
+    left = {(i["category"], i["set_id"]) for i in client.get("/saved-sets", headers=ALICE).json()["items"]}
+    assert left == {("onepiece", long_id), ("pokemon", "sv1")}  # Pokémon sv1 лишився
+    client.delete(f"/saved-sets/en/{long_id}?category=onepiece", headers=ALICE)
+    client.delete("/saved-sets/en/sv1", headers=ALICE)
 
 
 def test_claim_device_moves_saved_sets(client: TestClient) -> None:

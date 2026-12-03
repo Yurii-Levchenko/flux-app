@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Query, Response, status
 
 from app.api.deps import AccountDep, PricesDep, SocialServiceDep, UserDep, ViewerDep, write_rate_limit
+from app.schemas.catalog import DEFAULT_CATEGORY, TcgCategory
 from app.schemas.portfolio import CARD_ID_PATTERN
 from app.schemas.social import (
     SET_ID_PATTERN,
@@ -25,7 +26,8 @@ from app.schemas.social import (
 
 router = APIRouter(tags=["social"])
 CardId = Annotated[str, Path(pattern=CARD_ID_PATTERN, max_length=64)]
-SetId = Annotated[str, Path(pattern=SET_ID_PATTERN, max_length=64)]
+SetId = Annotated[str, Path(pattern=SET_ID_PATTERN, max_length=128)]
+SetCategory = Annotated[TcgCategory, Query(description="Категорія сету; для всіх, крім Pokémon, lang — en")]
 
 
 # ---------- Профіль ----------
@@ -140,10 +142,15 @@ async def saved_sets(service: SocialServiceDep, user_id: UserDep) -> SavedSetsRe
     dependencies=[write_rate_limit],
     summary="Зберегти сет",
 )
-async def save_set(
-    lang: SetLang, set_id: SetId, data: SavedSetUpdate, service: SocialServiceDep, user_id: UserDep
+async def save_set(  # noqa: PLR0917 — параметри шляху, запиту й залежності FastAPI
+    lang: SetLang,
+    set_id: SetId,
+    data: SavedSetUpdate,
+    service: SocialServiceDep,
+    user_id: UserDep,
+    category: SetCategory = DEFAULT_CATEGORY,
 ) -> SavedSetOut:
-    return await service.save_set(user_id, lang, set_id, data)
+    return await service.save_set(user_id, lang, set_id, data, category)
 
 
 @router.delete(
@@ -152,6 +159,8 @@ async def save_set(
     dependencies=[write_rate_limit],
     summary="Прибрати сет зі збережених",
 )
-async def remove_set(lang: SetLang, set_id: SetId, service: SocialServiceDep, user_id: UserDep) -> Response:
-    await service.remove_set(user_id, lang, set_id)
+async def remove_set(
+    lang: SetLang, set_id: SetId, service: SocialServiceDep, user_id: UserDep, category: SetCategory = DEFAULT_CATEGORY
+) -> Response:
+    await service.remove_set(user_id, lang, set_id, category)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

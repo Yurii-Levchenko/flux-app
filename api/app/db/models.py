@@ -148,12 +148,18 @@ class SavedSet(Base):
     Видно лише власнику. Назву й лого зберігаємо, щоб список показувався без запиту до каталогу."""
 
     __tablename__ = "saved_sets"
-    __table_args__ = (UniqueConstraint("user_id", "lang", "set_id", name="uq_saved_sets_user_lang_set"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", "category", "lang", "set_id", name="uq_saved_sets_user_category_lang_set"),
+        CheckConstraint(
+            "category IN ('pokemon', 'onepiece', 'magic', 'yugioh', 'lorcana', 'sports')", name="category_valid"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    lang: Mapped[str] = mapped_column(String(2))
-    set_id: Mapped[str] = mapped_column(String(64))
+    category: Mapped[str] = mapped_column(String(16), default="pokemon", server_default="pokemon")
+    lang: Mapped[str] = mapped_column(String(2))  # для категорій, крім Pokémon, — завжди "en"
+    set_id: Mapped[str] = mapped_column(String(128))
     name: Mapped[str] = mapped_column(String(200))
     logo: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())

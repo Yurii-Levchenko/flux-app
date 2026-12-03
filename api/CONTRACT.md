@@ -476,15 +476,15 @@ curl -X DELETE http://127.0.0.1:8000/portfolio/2 -H "X-Device-Id: $DEVICE_ID"
 
 ## Збережені сети
 
-Працює і без реєстрації (`X-Device-Id`), і з акаунтом; список бачить лише власник. Сет визначає пара `lang` (`en` | `ja`) + `set_id` з каталогу TCGdex. При вході в акаунт переносяться разом із портфелем (`/me/claim-device` → `moved_sets`).
+Працює і без реєстрації (`X-Device-Id`), і з акаунтом; список бачить лише власник. Сет визначають `category` + `lang` (`en` | `ja`) + `set_id`. Query-параметр `?category=` (`pokemon` за замовчуванням, `onepiece`, `magic`, `yugioh`, `lorcana`, `sports`) — у PUT і DELETE; для всіх категорій, крім Pokémon, `lang` = `en`, а `set_id` — ID сету з `/sets?category=…` (до 128 символів). При вході в акаунт переносяться разом із портфелем (`/me/claim-device` → `moved_sets`).
 
 ### GET /saved-sets
 
-`{"items": [{"set_id": "sv10.5b", "lang": "en", "name": "Black Bolt", "logo": "https://assets.tcgdex.net/en/sv/sv10.5b/logo", "saved_at": "..."}]}` — новіші першими.
+`{"items": [{"set_id": "sv10.5b", "category": "pokemon", "lang": "en", "name": "Black Bolt", "logo": "https://assets.tcgdex.net/en/sv/sv10.5b/logo", "saved_at": "..."}]}` — новіші першими.
 
 ### PUT /saved-sets/{lang}/{set_id}
 
-Тіло: `{"name": "Black Bolt", "logo": "https://assets.tcgdex.net/..."}` (`logo` необов'язкове, лише з `assets.tcgdex.net`). Повторний запит не створює дубль, а оновлює назву й лого. Відповідь — збережений сет.
+Тіло: `{"name": "Black Bolt", "logo": "https://assets.tcgdex.net/..."}` (`logo` необов'язкове: лише з `assets.tcgdex.net` або іконка сету Magic з `svgs.scryfall.io`). Повторний запит не створює дубль, а оновлює назву й лого. Відповідь — збережений сет.
 
 ### DELETE /saved-sets/{lang}/{set_id} — `204`.
 

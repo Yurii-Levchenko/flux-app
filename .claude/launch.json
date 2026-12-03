@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "api",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "--directory", "api", "--no-sync", "python", "-m", "uvicorn", "app.main:app", "--port", "8000"],
+      "port": 8000,
+      "url": "http://localhost:8000"
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["app/node_modules/expo/bin/cli", "start", "app", "--web", "--port", "8081"],
+      "env": {
+        "CI": "1",
+        "BROWSER": "none",
+        "EXPO_PUBLIC_API_URL": "http://127.0.0.1:8000"
+      },
+      "port": 8081
+    }
+  ]
+}

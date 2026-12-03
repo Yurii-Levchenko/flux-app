@@ -2,10 +2,10 @@
 
 Спершу шукаємо в сеті, який прочитала модель: пошук лише за назвою дає сотні карток (Pikachu — 150+),
 і потрібна могла не потрапити в перші результати. Сет не знайшли або в ньому немає такої назви —
-шукаємо за назвою й номером по всьому каталогу і ранжуємо за схожістю назви сету.
+шукаємо по всьому каталогу за назвою й номером, далі за назвою й HP (його видно навіть на обрізаному фото),
+далі лише за назвою; новіші сети — вище (свіжі картки сканують частіше).
 """
 
-import asyncio
 import logging
 import re
 import time
@@ -15,10 +15,8 @@ from app.integrations.tcgdex import Card, TcgdexClient
 from app.schemas import CardReading, CatalogCandidate
 from app.services.pricing import card_image
 
-# Скільки сирих результатів беремо з пошуку на один кандидат у відповіді (з запасом для ранжування).
-SEARCH_OVERFETCH = 3
-# Скільки карток одночасно догружаємо, щоб дізнатися назву сету (ввічливо до TCGdex).
-DETAILS_CONCURRENCY = 5
+# Номер не прочитався — показуємо більше варіантів, щоб людина вибрала за картинкою.
+UNSURE_CANDIDATES = 15
 # Скільки карток сету показуємо, якщо номер не прочитався: у 30th Celebration, наприклад, 34 різні Pikachu.
 SET_CANDIDATES = 40
 # Список сетів змінюється раз на кілька тижнів — тримаємо в пам'яті.
@@ -45,19 +43,43 @@ class TcgdexCatalog:
             if in_set:
                 return in_set
 
-        items = await self._tcgdex.search(reading.name, local_id)
-        if not items and local_id:
-            # Номер міг бути прочитаний неточно — шукаємо лише за назвою.
-            items = await self._tcgdex.search(reading.name)
+        items = await self._search(reading.name, local_id, reading.hp)
+        sets = await self._sets_or_empty()
+        names = {s["id"]: s.get("name") for s in sets if "id" in s}
+        age = {s["id"]: i for i, s in enumerate(sets) if "id" in s}  # TCGdex віддає сети від старих до нових
 
         candidates = [
-            CatalogCandidate(id=i["id"], name=i["name"], number=i.get("localId"), image=card_image(i))
-            for i in items[: limit * SEARCH_OVERFETCH]
+            CatalogCandidate(
+                id=i["id"],
+                name=i["name"],
+                number=i.get("localId"),
+                set_name=names.get(set_of(i["id"])),
+                image=card_image(i),
+            )
+            for i in items
         ]
-        if reading.set_name:
-            await self._attach_set_names(candidates[: limit * 2])
-            candidates.sort(key=lambda c: set_match_rank(c.set_name, reading.set_name))
-        return candidates[:limit]
+        candidates.sort(
+            key=lambda c: (
+                set_match_rank(c.set_name, reading.set_name) if reading.set_name else 0,
+                -age.get(set_of(c.id), -1),
+            )
+        )
+        return candidates[: limit if local_id else max(limit, UNSURE_CANDIDATES)]
+
+    async def _search(self, name: str, local_id: str | None, hp: int | None) -> list[Card]:
+        """Назва + номер → назва + HP → лише назва: номер часто не видно або прочитано неточно."""
+        if local_id and (items := await self._tcgdex.search(name, local_id)):
+            return items
+        if hp and (items := await self._tcgdex.search(name, hp=hp)):
+            return items
+        return await self._tcgdex.search(name)
+
+    async def _sets_or_empty(self) -> list[Card]:
+        try:
+            return await self._all_sets()
+        except UpstreamError:
+            log.warning("Сети TCGdex недоступні, кандидати без назв сетів", exc_info=True)
+            return []
 
     async def _from_set(self, name: str, set_name: str, local_id: str | None) -> list[CatalogCandidate]:
         """Картки з такою назвою в прочитаному сеті: спершу з тим самим номером, далі за номером."""
@@ -101,15 +123,10 @@ class TcgdexCatalog:
             self._sets_loaded_at = now
         return self._sets
 
-    async def _attach_set_names(self, candidates: list[CatalogCandidate]) -> None:
-        semaphore = asyncio.Semaphore(DETAILS_CONCURRENCY)
 
-        async def attach(c: CatalogCandidate) -> None:
-            async with semaphore:
-                card = await self._tcgdex.get_card(c.id)
-            c.set_name = (card.get("set") or {}).get("name") if card else None
-
-        await asyncio.gather(*(attach(c) for c in candidates))
+def set_of(card_id: str) -> str:
+    """'30th-037' → '30th', '30th-c-014' → '30th-c': ID сету — усе до останнього дефіса."""
+    return card_id.rsplit("-", 1)[0]
 
 
 def local_number(number: str | None) -> str | None:

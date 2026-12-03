@@ -14,9 +14,11 @@ from app.core.config import Settings
 from app.core.rate_limit import RateLimiter, SlidingWindowLimiter
 from app.integrations.claude import ClaudeRecognizer
 from app.integrations.mock import MockRecognizer, StaticCatalog
+from app.integrations.pokemonpricetracker import PokemonPriceTrackerClient
 from app.integrations.tcgdex import Card, TcgdexClient
 from app.services.catalog import TcgdexCatalog
-from app.services.ports import CardCatalog, CardRecognizer, PriceProvider
+from app.services.graded_prices import PokemonPriceTrackerGradedProvider
+from app.services.ports import CardCatalog, CardRecognizer, GradedPriceProvider, GradedPrices, PriceProvider
 from app.services.pricing import TcgdexPriceProvider
 from app.services.scan import ScanCostCalculator
 
@@ -26,6 +28,7 @@ class Container:
     settings: Settings
     http: httpx.AsyncClient
     prices: PriceProvider
+    graded_prices: GradedPriceProvider | None
     catalog: CardCatalog
     recognizer: CardRecognizer
     scan_costs: ScanCostCalculator
@@ -62,6 +65,7 @@ def build_container(settings: Settings, transport: httpx.AsyncBaseTransport | No
         settings=settings,
         http=http,
         prices=TcgdexPriceProvider(tcgdex),
+        graded_prices=_graded_prices(settings, http),
         catalog=catalog,
         recognizer=recognizer,
         scan_costs=ScanCostCalculator(settings.claude_input_price_per_mtok, settings.claude_output_price_per_mtok),
@@ -69,6 +73,19 @@ def build_container(settings: Settings, transport: httpx.AsyncBaseTransport | No
         scan_limiter=SlidingWindowLimiter(settings.rate_limit_scan_per_minute),
         write_limiter=SlidingWindowLimiter(settings.rate_limit_write_per_minute),
     )
+
+
+def _graded_prices(settings: Settings, http: httpx.AsyncClient) -> GradedPriceProvider | None:
+    """PSA 9 / PSA 10 — лише з ключем PokemonPriceTracker; без нього /price працює з graded = null."""
+    if settings.pokemonpricetracker_api_key is None:
+        return None
+    client = PokemonPriceTrackerClient(
+        http, settings.pokemonpricetracker_api_key.get_secret_value(), settings.pokemonpricetracker_base_url
+    )
+    cache: TTLCache[GradedPrices | None] = TTLCache(
+        settings.graded_price_cache_ttl_seconds, settings.card_cache_max_entries
+    )
+    return PokemonPriceTrackerGradedProvider(client, cache)
 
 
 def _token_verifier(settings: Settings, http: httpx.AsyncClient) -> SupabaseJwtVerifier | None:

@@ -8,7 +8,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 API_DIR = Path(__file__).resolve().parents[2]
@@ -83,6 +83,11 @@ class Settings(BaseSettings):
     tcgdex_base_url: str = "https://api.tcgdex.net/v2/en"
     price_cache_ttl_seconds: int = 86400
     card_cache_max_entries: int = 10_000
+    # Ціни PSA 9 / PSA 10 (ADR-0013). Без ключа — graded = null з поясненням у notes.
+    pokemonpricetracker_api_key: SecretStr | None = None
+    pokemonpricetracker_base_url: str = "https://www.pokemonpricetracker.com/api/v2"
+    # Не менше доби: ліміт кредитів малий, а джерело оновлює дані раз на добу.
+    graded_price_cache_ttl_seconds: int = Field(default=86400, ge=86400)
 
     # --- Вихідні HTTP-запити (один спільний клієнт із пулом з'єднань) ---
     http_timeout_seconds: float = 10.0

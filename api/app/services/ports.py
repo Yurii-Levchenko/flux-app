@@ -32,3 +32,20 @@ class PriceProvider(Protocol):
     async def get_price(self, card_id: str) -> PriceResponse:
         """Ціни картки. NotFoundError — картки немає; UpstreamError — джерело недоступне."""
         ...
+
+
+@dataclass(frozen=True)
+class GradedPrices:
+    """Ціни грейдованої картки, USD. Ключі — «PSA 9», «PSA 10»."""
+
+    prices: dict[str, float]
+    source: str
+    updated: str | None = None
+    # Грейди, де оцінка спирається на мало продажів (показуємо застереження).
+    low_confidence: tuple[str, ...] = ()
+
+
+class GradedPriceProvider(Protocol):
+    async def get_graded(self, card_id: str, name: str, set_name: str | None) -> GradedPrices | None:
+        """None — для картки немає цін з грейдом. UpstreamError — джерело недоступне."""
+        ...

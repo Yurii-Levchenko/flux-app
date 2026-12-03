@@ -11,7 +11,7 @@ from app.core.errors import NotFoundError, UpstreamError
 from app.integrations.tcgdex import Card, TcgdexClient
 from app.schemas import CardReading
 from app.services.catalog import TcgdexCatalog, local_number, set_match_rank
-from app.services.pricing import GRADED_TODO_NOTE, NO_PRICES_NOTE, TcgdexPriceProvider, parse_price
+from app.services.pricing import NO_PRICES_NOTE, TcgdexPriceProvider, parse_price
 
 CHARIZARD: dict[str, Any] = {
     "id": "base1-4",
@@ -126,13 +126,14 @@ class TestPricing:
             "holofoil",
         )
         assert (cm.currency, cm.market, cm.low) == ("EUR", 400, 50)
-        assert p.notes == [GRADED_TODO_NOTE]
+        assert p.notes == []
+        assert p.graded is None  # graded додає CardPriceService
 
     def test_parse_card_without_prices(self) -> None:
         p = parse_price("x", {"name": "X"})
         assert p.raw == []
         assert p.image is None
-        assert p.notes == [NO_PRICES_NOTE, GRADED_TODO_NOTE]
+        assert p.notes == [NO_PRICES_NOTE]
 
     def test_mid_price_fallback(self) -> None:
         p = parse_price("x", {"pricing": {"tcgplayer": {"normal": {"midPrice": 3}}}})

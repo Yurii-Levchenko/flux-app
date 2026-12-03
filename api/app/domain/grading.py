@@ -11,19 +11,27 @@ Recommendation = Literal["grade", "dont_grade", "borderline"]
 GRADE_THRESHOLD = 0.20
 
 
-def advise(req: GradeAdviceRequest) -> GradeAdviceResponse:
+def check_probabilities(req: GradeAdviceRequest) -> None:
     if req.p10 + req.p9 > 1:
         raise UnprocessableError("p10 + p9 не може перевищувати 1")
 
+
+def advise(req: GradeAdviceRequest) -> GradeAdviceResponse:
+    """Усі три ціни мають бути відомі: пропущені заповнює сервіс (`services/grading.py`) з джерел цін."""
+    check_probabilities(req)
+    raw, psa9, psa10 = req.raw_price, req.psa9_price, req.psa10_price
+    if raw is None or psa9 is None or psa10 is None:
+        raise UnprocessableError("Потрібні ціни raw_price, psa9_price і psa10_price або card_id")
+
     p_lower = 1 - req.p10 - req.p9
     # Нижчі грейди консервативно оцінюємо як ціну raw.
-    ev_graded = req.p10 * req.psa10_price + req.p9 * req.psa9_price + p_lower * req.raw_price
+    ev_graded = req.p10 * psa10 + req.p9 * psa9 + p_lower * raw
     cost = req.grading_fee + req.shipping_and_other
-    profit = ev_graded - cost - req.raw_price
-    roi = profit / (req.raw_price + cost)
+    profit = ev_graded - cost - raw
+    roi = profit / (raw + cost)
 
     rec: Recommendation
-    if profit > GRADE_THRESHOLD * req.raw_price:
+    if profit > GRADE_THRESHOLD * raw:
         rec, text = "grade", "Грейдинг, імовірно, окупиться."
     elif profit < 0:
         rec, text = "dont_grade", "Очікувано втратиш гроші — краще продавати або тримати без грейду."
@@ -33,7 +41,7 @@ def advise(req: GradeAdviceRequest) -> GradeAdviceResponse:
     explanation = (
         f"{text} Очікувана вартість після грейдингу ${ev_graded:,.2f} "
         f"(PSA 10 з імовірністю {req.p10:.0%}, PSA 9 — {req.p9:.0%}), "
-        f"витрати ${cost:,.2f}, без грейду ${req.raw_price:,.2f}."
+        f"витрати ${cost:,.2f}, без грейду ${raw:,.2f}."
     )
     return GradeAdviceResponse(
         expected_value_graded=round(ev_graded, 2),
@@ -41,4 +49,7 @@ def advise(req: GradeAdviceRequest) -> GradeAdviceResponse:
         roi=round(roi, 4),
         recommendation=rec,
         explanation=explanation,
+        raw_price=raw,
+        psa9_price=psa9,
+        psa10_price=psa10,
     )

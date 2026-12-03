@@ -163,10 +163,12 @@ export const putMark = (cardId: string, data: MarkInput) =>
 
 // ---------- Збережені сети ----------
 export const getSavedSets = () => request<{ items: SavedSet[] }>("/saved-sets");
-export const putSavedSet = (lang: string, setId: string, data: { name: string; logo: string | null }) =>
-  request<SavedSet>(`/saved-sets/${lang}/${encodeURIComponent(setId)}`, { method: "PUT", ...json(data) });
-export const deleteSavedSet = (lang: string, setId: string) =>
-  request<void>(`/saved-sets/${lang}/${encodeURIComponent(setId)}`, { method: "DELETE" });
+const savedSetPath = (lang: string, setId: string, category: Category) =>
+  `/saved-sets/${lang}/${encodeURIComponent(setId)}${category === "pokemon" ? "" : `?category=${category}`}`;
+export const putSavedSet = (lang: string, setId: string, data: { name: string; logo: string | null }, category: Category = "pokemon") =>
+  request<SavedSet>(savedSetPath(lang, setId, category), { method: "PUT", ...json(data) });
+export const deleteSavedSet = (lang: string, setId: string, category: Category = "pokemon") =>
+  request<void>(savedSetPath(lang, setId, category), { method: "DELETE" });
 
 // ---------- Профіль і друзі ----------
 export const getMyProfile = () => request<Profile>("/me/profile");

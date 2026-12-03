@@ -7,18 +7,16 @@ import { ScrollView, Text, View } from "react-native";
 
 import { FilterButton, TagChips } from "../../src/CardFilters";
 import { CardGrid } from "../../src/cards";
-import { ApiError } from "../../src/api";
 import { cardImage, getSet, setLogo, type Lang, type SetDetail } from "../../src/catalog";
 import { CatalogSetView } from "../../src/CatalogSetView";
 import { asCategory } from "../../src/categories";
 import { ownedIds, useCollection } from "../../src/collection";
 import { t, tn } from "../../src/i18n";
 import { tagLabel, useMarks } from "../../src/marks";
-import { setKey, toggleSavedSet, useSavedSets } from "../../src/savedSets";
+import { SaveSetButton } from "../../src/sets";
 import { Sheet } from "../../src/Sheet";
-import { toast } from "../../src/toast";
 import type { CardTag } from "../../src/types";
-import { Card, Chip, EmptyState, ErrorBox, HeaderAction, IconButton, Loading, SearchField, SectionLabel, Segmented, colors, shortDate, styles } from "../../src/ui";
+import { Card, Chip, EmptyState, ErrorBox, HeaderAction, Loading, SearchField, SectionLabel, Segmented, colors, shortDate, styles } from "../../src/ui";
 
 type Owned = "all" | "owned" | "missing";
 type Sort = "number" | "name";
@@ -33,10 +31,10 @@ const byNumber = (a: string, b: string) => {
 };
 
 export default function SetScreen() {
-  const { id, lang, category, name } = useLocalSearchParams<{ id: string; lang?: string; category?: string; name?: string }>();
+  const { id, lang, category, name, logo } = useLocalSearchParams<{ id: string; lang?: string; category?: string; name?: string; logo?: string }>();
   const cat = asCategory(category);
   // One Piece, Magic, Yu-Gi-Oh!, Lorcana, спорт — з нашого бекенду; Pokémon — з TCGdex, як і раніше.
-  if (cat !== "pokemon") return <CatalogSetView id={id} category={cat} name={name} />;
+  if (cat !== "pokemon") return <CatalogSetView id={id} category={cat} name={name} logo={logo} />;
   return <PokemonSet id={id} lang={lang === "ja" ? "ja" : "en"} />;
 }
 
@@ -103,7 +101,7 @@ function PokemonSet({ id, lang }: { id: string; lang: Lang }) {
       <Stack.Screen
         options={{
           title: set?.name ?? t("Set"),
-          headerRight: () => (set ? <HeaderAction><SaveSetButton set={set} lang={lang} /></HeaderAction> : null),
+          headerRight: () => (set ? <HeaderAction><SaveSetButton set={{ setId: set.id, lang, name: set.name, logo: setLogo(set) ?? null }} /></HeaderAction> : null),
         }}
       />
       {error && <ErrorBox message={error} onRetry={load} />}
@@ -199,23 +197,5 @@ function PokemonSet({ id, lang }: { id: string; lang: Lang }) {
         <Text style={[styles.muted, { fontSize: 12 }]}>{t("A card matches if it has any of the selected tags.")}</Text>
       </Sheet>
     </ScrollView>
-  );
-}
-
-/** Закладка в шапці: зберегти сет — він з'явиться в Сетах → «Збережені» і в Колекції → «Збережені». */
-function SaveSetButton({ set, lang }: { set: SetDetail; lang: Lang }) {
-  const { items } = useSavedSets();
-  const saved = items.has(setKey(lang, set.id));
-  return (
-    <IconButton
-      icon={saved ? "bookmark" : "bookmark-outline"}
-      label={saved ? t("Remove set from saved") : t("Save set")}
-      onPress={() =>
-        toggleSavedSet({ setId: set.id, lang, name: set.name, logo: setLogo(set) ?? null }).then(
-          (now) => toast(now ? t("Set saved. Find it in Sets → Saved.") : t("Set removed from saved.")),
-          (e) => toast(e instanceof ApiError ? e.message : t("Couldn't save the set.")),
-        )
-      }
-    />
   );
 }

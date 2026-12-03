@@ -136,7 +136,7 @@ export type CardMark = {
 };
 
 /** Збережений сет (GET /saved-sets). */
-export type SavedSet = { set_id: string; lang: "en" | "ja"; name: string; logo: string | null; saved_at: string };
+export type SavedSet = { set_id: string; category?: Category; lang: "en" | "ja"; name: string; logo: string | null; saved_at: string };
 
 export type EventCategory = "tournament" | "trade_night" | "meetup" | "card_show" | "release" | "other";
 export type Visibility = "public" | "friends" | "private";

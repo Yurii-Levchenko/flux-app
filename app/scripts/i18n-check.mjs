@@ -5,8 +5,10 @@
 //    Ключ --strict робить підказки помилками.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
+// fileURLToPath, а не .pathname: шлях з пробілом («final projekt») інакше лишається закодованим (%20).
+const root = fileURLToPath(new URL("..", import.meta.url));
 const strict = process.argv.includes("--strict");
 
 function walk(dir, out = []) {

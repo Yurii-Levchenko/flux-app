@@ -1,15 +1,15 @@
 // «Сети» для категорій з нашого бекенду (One Piece, Magic, Yu-Gi-Oh!, Lorcana — JustTCG; спорт — CardSight AI).
 // Пошук за назвою; для спорту — фільтр за видом спорту. Стани: завантаження, порожньо, помилка джерела з повтором.
-import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
-import { listCatalogSets } from "./api";
+import { apiImage, listCatalogSets } from "./api";
 import { catalogError, categoryLabel } from "./categories";
 import { t, tn } from "./i18n";
 import type { CatalogSet, Category } from "./types";
-import { Button, Chip, EmptyState, ErrorBox, Loading, SearchField, colors, shortDate, styles } from "./ui";
+import { Button, Chip, EmptyState, ErrorBox, Loading, SearchField, colors, fonts, shortDate, styles } from "./ui";
 
 const PAGE = 40;
 
@@ -86,21 +86,31 @@ export function CatalogSets({ category, chips }: { category: Category; chips: Re
   );
 }
 
+/** Як SetTile у Pokémon: обкладинка (логотип або фото першої картки), інакше — код сету великим текстом. */
 function CatalogSetTile({ set }: { set: CatalogSet }) {
   const when = set.release_date ? shortDate(set.release_date) : set.year;
+  const cover = apiImage(set.logo);
   return (
     <Pressable
       onPress={() => router.push({ pathname: "/set/[id]", params: { id: set.id, category: set.category, name: set.name } })}
       style={({ pressed }) => [styles.card, { width: "48.5%", alignItems: "center", gap: 8, paddingVertical: 14 }, pressed && { opacity: 0.85 }]}
     >
       <View style={{ height: 52, width: "100%", alignItems: "center", justifyContent: "center" }}>
-        <Ionicons name={set.category === "sports" ? "trophy-outline" : "albums-outline"} size={30} color={colors.steel} />
+        {cover ? (
+          <Image source={{ uri: cover }} style={{ width: "88%", height: 52 }} contentFit="contain" transition={150} />
+        ) : (
+          // adjustsFontSizeToFit не працює у веб-версії: довгі коди спорту (TIM HORTONS) — меншим кеглем.
+          <Text style={{ fontFamily: fonts.black, fontSize: set.code.length > 8 ? 16 : 22, color: colors.steel }} numberOfLines={1} adjustsFontSizeToFit>
+            {set.code}
+          </Text>
+        )}
       </View>
       <Text style={[styles.h3, { textAlign: "center", fontSize: 14 }]} numberOfLines={2}>
         {set.name}
       </Text>
       <Text style={[styles.muted, { fontSize: 12, textAlign: "center" }]} numberOfLines={1}>
-        {[set.series ? t(set.series) : null, when, set.card_count ? tn(set.card_count, "{n} card", "{n} cards") : null].filter(Boolean).join(" · ")}
+        {/* Як у Pokémon: кількість карток; для спорту (кількості немає) — вид спорту й рік. */}
+        {set.card_count ? tn(set.card_count, "{n} card", "{n} cards") : [set.series ? t(set.series) : null, when].filter(Boolean).join(" · ")}
       </Text>
     </Pressable>
   );

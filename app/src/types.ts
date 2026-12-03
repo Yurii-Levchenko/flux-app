@@ -46,6 +46,7 @@ export type PriceResponse = {
   card_id: string;
   category?: Category;
   name: string;
+  number?: string | null;
   set_name: string | null;
   image: string | null;
   raw: PricePoint[];
@@ -201,7 +202,10 @@ export type CatalogSet = {
   release_date: string | null;
   year: string | null;
   card_count: number | null;
+  /** Обкладинка (логотип або фото першої картки); шлях з "/" — відносно адреси API. */
   logo: string | null;
+  /** Код для плитки без обкладинки: OP01, EB05, PRIZM WNBA. */
+  code: string;
 };
 
 export type CatalogCard = {

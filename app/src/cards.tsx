@@ -18,6 +18,7 @@ export type TileCard = {
   name: string;
   image?: string;
   subtitle?: string;
+  number?: string; // для заглушки без фото
   price?: string;
   badge?: string; // напр. PSA 10
   owned?: boolean;
@@ -94,9 +95,17 @@ function Thumb({ card, width, tags = [] }: { card: TileCard; width?: number; tag
           transition={150}
           recyclingKey={card.key}
         />
+      ) : width ? (
+        <View style={{ flex: 1, borderRadius: 4, backgroundColor: colors.surfaceAlt, alignItems: "center", justifyContent: "center" }}>
+          <Ionicons name="image-outline" size={16} color={colors.faint} />
+        </View>
       ) : (
-        <View style={{ flex: 1, borderRadius: 8, backgroundColor: colors.surfaceAlt, alignItems: "center", justifyContent: "center" }}>
-          <Ionicons name="image-outline" size={20} color={colors.faint} />
+        // Джерело без фото (JustTCG): акуратна заглушка з назвою і номером, як «рамка» картки.
+        <View style={{ flex: 1, borderRadius: 8, backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", padding: 8, gap: 4 }}>
+          <Text style={{ fontFamily: fonts.extrabold, fontSize: 12, color: colors.steel, textAlign: "center" }} numberOfLines={4}>
+            {card.name}
+          </Text>
+          {card.number && <Text style={{ fontFamily: fonts.black, fontSize: 11, color: colors.faint }}>{card.number}</Text>}
         </View>
       )}
       {!width && card.price && (

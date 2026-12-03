@@ -150,7 +150,16 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
             {image ? (
               <Image source={{ uri: image }} style={[{ width: 230, height: 321, borderRadius: 14 }, styles.shadow]} contentFit="cover" transition={200} />
             ) : (
-              <View style={{ width: 230, height: 321, borderRadius: 14, backgroundColor: colors.surfaceAlt }} />
+              // Джерело без фото (One Piece, Magic, Yu-Gi-Oh!, Lorcana — JustTCG): заглушка з назвою і номером.
+              <View
+                style={{ width: 230, height: 321, borderRadius: 14, backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", padding: 18, gap: 10 }}
+              >
+                <Text style={[styles.h2, { textAlign: "center", color: colors.steel }]} numberOfLines={5}>
+                  {price.name}
+                </Text>
+                {price.number && <Text style={{ fontFamily: fonts.black, fontSize: 18, color: colors.faint }}>#{price.number}</Text>}
+                <Text style={[styles.muted, { fontSize: 11 }]}>{t("No photo from the source")}</Text>
+              </View>
             )}
           </View>
           <View style={{ alignItems: "center", gap: 4 }}>

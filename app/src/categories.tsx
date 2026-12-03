@@ -1,5 +1,6 @@
 // Категорії каталогу (ADR-0014): ряд чипів на «Сетах» і в «Колекції». Pokémon — з TCGdex напряму, решта — через наш бекенд.
-import { ScrollView } from "react-native";
+import { useRef } from "react";
+import { ScrollView, View, type ScrollViewInstance } from "react-native";
 
 import { ApiError } from "./api";
 import { t, tk } from "./i18n";
@@ -36,10 +37,21 @@ export function catalogError(e: unknown, fallback: string): { message: string; r
 }
 
 export function CategoryChips({ value, onChange }: { value: Category; onChange: (c: Category) => void }) {
+  // Ряд перемонтовується разом з екраном категорії: показуємо активний чип, щоб він не ховався за краєм.
+  const scroll = useRef<ScrollViewInstance>(null);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ flexGrow: 0 }}>
+    <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ flexGrow: 0 }}>
       {CATEGORIES.map((c) => (
-        <Chip key={c.value} label={categoryLabel(c.value)} active={value === c.value} onPress={() => onChange(c.value)} />
+        <View
+          key={c.value}
+          onLayout={value === c.value ? (e) => {
+                  const x = Math.max(0, e.nativeEvent.layout.x - 24);
+                  // Наступний кадр: у веб-версії ScrollView ще не знає ширини вмісту під час onLayout дочірнього елемента.
+                  requestAnimationFrame(() => scroll.current?.scrollTo({ x, animated: false }));
+                } : undefined}
+        >
+          <Chip label={categoryLabel(c.value)} active={value === c.value} onPress={() => onChange(c.value)} />
+        </View>
       ))}
     </ScrollView>
   );

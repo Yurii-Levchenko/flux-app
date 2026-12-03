@@ -297,6 +297,7 @@ export const ukCards: Record<string, string> = {
   "Open a set in Sets, pick a card and add it — it lands here with its price.": "Відкрий сет у «Сетах», обери картку й додай — вона з'явиться тут із ціною.",
   "Source: {source}": "Джерело: {source}",
   "Graded prices": "Ціни з грейдом",
+  "No photo from the source": "Джерело не дає фото",
   "Source: {source} · based on eBay sales": "Джерело: {source} · за продажами eBay",
   "We use the PSA 9 and PSA 10 prices above, a ${fee} fee and typical odds: PSA 10 — {p10}%, PSA 9 — {p9}%.": "Рахуємо за цінами PSA 9 і PSA 10 вище, грейдинг ${fee} і типові шанси: PSA 10 — {p10}%, PSA 9 — {p9}%.",
 };

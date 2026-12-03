@@ -18,6 +18,8 @@ os.environ["RATE_LIMIT_WRITE_PER_MINUTE"] = "100000"
 os.environ["FREE_SCANS_PER_MONTH"] = "0"
 os.environ["CLAUDE_INPUT_PRICE_PER_MTOK"] = "5"
 os.environ["CLAUDE_OUTPUT_PRICE_PER_MTOK"] = "25"
+# Не справжній ключ з .env: тести ніколи не витрачають кредити PokemonPriceTracker.
+os.environ["POKEMONPRICETRACKER_API_KEY"] = "test-key-not-real"
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or (
     "sqlite+aiosqlite:///" + Path(tempfile.mkdtemp(), "test.db").as_posix()
 )
@@ -46,7 +48,7 @@ from app.db.models import (
 )
 from app.db.session import make_engine
 from app.main import create_app
-from tests.fakes import FakeCatalog, FakePrices, FakeRecognizer
+from tests.fakes import FakeCatalog, FakeGradedPrices, FakePrices, FakeRecognizer
 
 API_DIR = Path(__file__).resolve().parents[1]
 
@@ -88,6 +90,19 @@ def _session_client(app: FastAPI) -> Iterator[TestClient]:
 def client(app: FastAPI, _session_client: TestClient) -> Iterator[TestClient]:
     yield _session_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def no_graded_source(app: FastAPI) -> None:
+    """За замовчуванням джерела graded-цін немає (як без ключа). Мережі в тестах немає."""
+    app.dependency_overrides[deps.get_graded_prices] = lambda: None
+
+
+@pytest.fixture
+def fake_graded(app: FastAPI) -> FakeGradedPrices:
+    fake = FakeGradedPrices()
+    app.dependency_overrides[deps.get_graded_prices] = lambda: fake
+    return fake
 
 
 @pytest.fixture

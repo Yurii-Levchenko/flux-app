@@ -14,7 +14,7 @@ from app.schemas import GradeAdviceRequest, PriceResponse
 from tests.fakes import CATALOG, eur, price, usd
 
 
-def req(**kw: float) -> GradeAdviceRequest:
+def req(**kw: float | None) -> GradeAdviceRequest:
     base = {"raw_price": 100, "psa9_price": 200, "psa10_price": 600, "p10": 0.3, "p9": 0.5, "grading_fee": 25}
     return GradeAdviceRequest(**{**base, **kw})
 
@@ -42,6 +42,10 @@ class TestGrading:
     def test_probabilities_over_one_rejected(self) -> None:
         with pytest.raises(UnprocessableError):
             advise(req(p10=0.7, p9=0.5))
+
+    def test_missing_price_is_422(self) -> None:
+        with pytest.raises(UnprocessableError, match="card_id"):
+            advise(req(psa10_price=None))
 
 
 class TestPickPrice:

@@ -18,6 +18,7 @@
   | `free_scan_limit` | 429 | показати пейвол PRO |
   | `rate_limited` | 429 | почекати `Retry-After` секунд |
   | `validation_error` | 422 | `detail` — список полів `{loc, msg, type}` |
+  | `prices_unavailable` | 422 | `/grade-advice` не зміг сам узяти ціни: попросити користувача ввести їх вручну (`detail` каже які) |
   | `not_found` | 404 | картки чи позиції немає |
   | `unsupported_media_type`, `payload_too_large` | 415, 413 | попросити інше фото |
   | `upstream_error`, `service_unavailable`, `database_unavailable` | 502, 503 | тимчасово: повторити пізніше (є `Retry-After`) |
@@ -146,7 +147,7 @@ curl -X POST http://127.0.0.1:8000/scan -H "Authorization: Bearer $TOKEN" -F "im
 
 ## GET /price/{card_id}
 
-Ціни картки без грейду. Кеш на добу.
+Ціни картки: без грейду (`raw`) і PSA 9 / PSA 10 (`graded`). Кеш на добу.
 
 ```bash
 curl http://127.0.0.1:8000/price/base1-4
@@ -177,12 +178,17 @@ curl http://127.0.0.1:8000/price/base1-4
       "variant": "normal"
     }
   ],
-  "graded": null,
-  "notes": ["Ціни грейдованих карток (PSA 9/10) ще не підключені — TODO: JustTCG / PokemonPriceTracker."]
+  "graded": {"PSA 9": 2560.0, "PSA 10": 7273.13},
+  "notes": [
+    "PSA 9 / PSA 10: оцінка PokemonPriceTracker за проданими лотами eBay (і Fanatics), USD, оновлено 2026-12-03. Це не гарантована ціна продажу.",
+    "Оцінка PSA 10 спирається на мало продажів — може бути неточною."
+  ]
 }
 ```
 - На екрані показуємо `market` і джерело (`source`) — «чесна ціна з джерелом».
-- `graded` поки завжди `null`.
+- `graded` — ціни грейдованої картки, USD: ключі `"PSA 9"`, `"PSA 10"` (може бути лише один). Джерело — PokemonPriceTracker, оцінка за продажами eBay; оновлюється раз на добу, кеш на добу. Значення `graded` з прикладу — з тестового запиту 03.12.2026.
+- `graded: null` — цін з грейдом немає. Причина — у `notes`: джерело не налаштоване (немає ключа), тимчасово недоступне (ліміт, збій) або для картки замало продажів. Відповідь однаково `200`, raw-ціни на місці.
+- Показуємо `notes` під цінами PSA: «оцінка, а не гарантована ціна», застереження про мало продажів.
 
 | Код | Коли |
 |---|---|
@@ -206,13 +212,36 @@ curl -X POST http://127.0.0.1:8000/grade-advice -H "Content-Type: application/js
   "explanation": "Грейдинг, імовірно, окупиться. Очікувана вартість після грейдингу $300.00 (PSA 10 з імовірністю 30%, PSA 9 — 50%), витрати $25.00, без грейду $100.00."
 }
 ```
-- Вхід: `raw_price`, `psa9_price`, `psa10_price` > 0; `p10`, `p9` від 0 до 1 і разом ≤ 1; `grading_fee` ≥ 0; необов'язково `shipping_and_other` (доставка, страховка).
+Автоматичні ціни: досить `card_id`, ціни сервер візьме сам (raw — TCGplayer USD з TCGdex, PSA 9 / PSA 10 — PokemonPriceTracker):
+
+```bash
+curl -X POST http://127.0.0.1:8000/grade-advice -H "Content-Type: application/json" \
+  -d '{"card_id":"base1-4","p10":0.3,"p9":0.5,"grading_fee":25}'
+```
+```json
+{
+  "expected_value_graded": 3666.51,
+  "expected_profit": 2618.67,
+  "roi": 2.4991,
+  "recommendation": "grade",
+  "explanation": "Грейдинг, імовірно, окупиться. Очікувана вартість після грейдингу $3,666.51 (PSA 10 з імовірністю 30%, PSA 9 — 50%), витрати $25.00, без грейду $1,022.84.",
+  "raw_price": 1022.84,
+  "psa9_price": 2560.0,
+  "psa10_price": 7273.13,
+  "price_sources": {"raw_price": "TCGplayer (via TCGdex)", "psa9_price": "PokemonPriceTracker", "psa10_price": "PokemonPriceTracker"},
+  "notes": ["PSA 9 / PSA 10: оцінка PokemonPriceTracker за проданими лотами eBay (і Fanatics), USD, оновлено 2026-12-03. Це не гарантована ціна продажу.", "Оцінка PSA 10 спирається на мало продажів — може бути неточною."]
+}
+```
+- Вхід: `card_id` (ID з каталогу) і/або ціни `raw_price`, `psa9_price`, `psa10_price` > 0. **Ціни, передані вручну, мають пріоритет**; яких немає — сервер бере за `card_id`. Без `card_id` потрібні всі три ціни. `p10`, `p9` від 0 до 1 і разом ≤ 1; `grading_fee` ≥ 0; необов'язково `shipping_and_other` (доставка, страховка).
+- Відповідь: ще `raw_price`, `psa9_price`, `psa10_price` — за якими цінами рахували; `price_sources` — звідки кожна (`"user"` — від користувача); `notes` — застереження до цін PSA з джерела.
 - `recommendation`: `grade` (прибуток > 20% від ціни raw) | `borderline` | `dont_grade` (у мінус).
-- Поки ціни PSA 9/10 не підключені, застосунок бере їх від користувача.
+- Сценарій у застосунку: спершу запит лише з `card_id`. Якщо `422` з `code: "prices_unavailable"` — показати поля для ручного вводу цін, які назвав `detail`, і повторити запит з ними.
 
 | Код | Коли |
 |---|---|
-| 422 | невалідні дані, напр. `p10 + p9 > 1` |
+| 404 | `card_id` немає в каталозі |
+| 422 | невалідні дані, напр. `p10 + p9 > 1`; `prices_unavailable` — немає `card_id` і цін або джерело не дало потрібних цін |
+| 502 | каталог (TCGdex) недоступний, коли потрібна ціна raw |
 
 ---
 
@@ -452,4 +481,5 @@ curl -X DELETE http://127.0.0.1:8000/portfolio/2 -H "X-Device-Id: $DEVICE_ID"
 
 - Дані зберігаються в Postgres на сервері (локально — SQLite). Якщо сервер запущено без `DATABASE_URL`, використовується SQLite у контейнері, і дані зникають після редеплою.
 - Безпека й захист даних — [../docs/security.md](../docs/security.md).
-- Ціни PSA 9/10 і каталог спортивних карток ще не підключені.
+- Каталог спортивних карток ще не підключено.
+- Ціни PSA 9/10: безкоштовний ключ PokemonPriceTracker дає ≈ 50 нових карток на добу (кожна — 2 кредити, далі кеш на добу). Портфель грейдовані картки поки оцінює за ціною raw.

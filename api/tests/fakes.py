@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 from app.core.errors import AppError, NotFoundError
 from app.schemas import CardReading, CatalogCandidate, PricePoint, PriceResponse
-from app.services.ports import Recognition
+from app.services.ports import GradedPrices, Recognition
 
 
 def price(card_id: str, name: str, *points: PricePoint, set_name: str | None = None) -> PriceResponse:
@@ -74,3 +74,27 @@ class FakeCatalog:
         if self.error:
             raise self.error
         return self.candidates[:limit]
+
+
+@dataclass
+class FakeGradedPrices:
+    """Фейк PokemonPriceTracker: ціни PSA за card_id; broken — джерело «впало»."""
+
+    prices: dict[str, GradedPrices] = field(
+        default_factory=lambda: {
+            "base1-4": GradedPrices(
+                prices={"PSA 9": 2560.0, "PSA 10": 7273.13},
+                source="PokemonPriceTracker",
+                updated="2026-12-03T00:18:45.058Z",
+                low_confidence=("PSA 10",),
+            )
+        }
+    )
+    broken: bool = False
+    calls: list[str] = field(default_factory=list)
+
+    async def get_graded(self, card_id: str, name: str, set_name: str | None) -> GradedPrices | None:
+        self.calls.append(card_id)
+        if self.broken:
+            raise AppError("джерело недоступне", status_code=502)
+        return self.prices.get(card_id)

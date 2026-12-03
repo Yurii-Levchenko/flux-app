@@ -27,8 +27,10 @@ from app.repositories.users import UserRepository
 from app.services.account import AccountService
 from app.services.activity import DbActivityTracker, Event
 from app.services.events import EventService
+from app.services.grading import GradeAdviceService
 from app.services.portfolio import PortfolioService
-from app.services.ports import CardCatalog, CardRecognizer, PriceProvider
+from app.services.ports import CardCatalog, CardRecognizer, GradedPriceProvider, PriceProvider
+from app.services.pricing import CardPriceService
 from app.services.scan import ScanService
 from app.services.social import SocialService
 
@@ -53,6 +55,10 @@ def get_prices(container: ContainerDep) -> PriceProvider:
     return container.prices
 
 
+def get_graded_prices(container: ContainerDep) -> GradedPriceProvider | None:
+    return container.graded_prices
+
+
 def get_catalog(container: ContainerDep) -> CardCatalog:
     return container.catalog
 
@@ -63,6 +69,21 @@ def get_recognizer(container: ContainerDep) -> CardRecognizer:
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 PricesDep = Annotated[PriceProvider, Depends(get_prices)]
+GradedPricesDep = Annotated[GradedPriceProvider | None, Depends(get_graded_prices)]
+
+
+def get_card_price_service(prices: PricesDep, graded: GradedPricesDep) -> CardPriceService:
+    return CardPriceService(prices, graded)
+
+
+CardPriceServiceDep = Annotated[CardPriceService, Depends(get_card_price_service)]
+
+
+def get_grade_advice_service(card_prices: CardPriceServiceDep) -> GradeAdviceService:
+    return GradeAdviceService(card_prices)
+
+
+GradeAdviceServiceDep = Annotated[GradeAdviceService, Depends(get_grade_advice_service)]
 
 
 # ---------- Автентифікація ----------

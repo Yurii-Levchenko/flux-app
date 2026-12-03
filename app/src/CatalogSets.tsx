@@ -89,7 +89,8 @@ export function CatalogSets({ category, chips }: { category: Category; chips: Re
 /** Як SetTile у Pokémon: обкладинка (логотип або фото першої картки), інакше — код сету великим текстом. */
 function CatalogSetTile({ set }: { set: CatalogSet }) {
   const when = set.release_date ? shortDate(set.release_date) : set.year;
-  const cover = apiImage(set.logo);
+  const [failed, setFailed] = useState(false); // обкладинка не завантажилась — показуємо код
+  const cover = failed ? null : apiImage(set.logo);
   return (
     <Pressable
       onPress={() => router.push({ pathname: "/set/[id]", params: { id: set.id, category: set.category, name: set.name } })}
@@ -97,7 +98,15 @@ function CatalogSetTile({ set }: { set: CatalogSet }) {
     >
       <View style={{ height: 52, width: "100%", alignItems: "center", justifyContent: "center" }}>
         {cover ? (
-          <Image source={{ uri: cover }} style={{ width: "88%", height: 52 }} contentFit="contain" transition={150} />
+          // Іконки сетів Magic (Scryfall) — чорні SVG: фарбуємо в колір коду, щоб було видно на темному тлі.
+          <Image
+            source={{ uri: cover }}
+            style={{ width: "88%", height: 52 }}
+            contentFit="contain"
+            transition={150}
+            onError={() => setFailed(true)}
+            tintColor={set.category === "magic" ? colors.steel : undefined}
+          />
         ) : (
           // adjustsFontSizeToFit не працює у веб-версії: довгі коди спорту (TIM HORTONS) — меншим кеглем.
           <Text style={{ fontFamily: fonts.black, fontSize: set.code.length > 8 ? 16 : 22, color: colors.steel }} numberOfLines={1} adjustsFontSizeToFit>

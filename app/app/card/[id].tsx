@@ -148,7 +148,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
         <>
           <View style={{ alignItems: "center", paddingVertical: 8 }}>
             {image ? (
-              <Image source={{ uri: image }} style={[{ width: 230, height: 321, borderRadius: 14 }, styles.shadow]} contentFit="cover" transition={200} />
+              <Image source={{ uri: image }} style={[{ width: 230, height: 321, borderRadius: 14 }, styles.shadow]} contentFit={category === "pokemon" ? "cover" : "contain"} transition={200} />
             ) : (
               // Джерело без фото (One Piece, Magic, Yu-Gi-Oh!, Lorcana — JustTCG): заглушка з назвою і номером.
               <View
@@ -175,6 +175,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
               <Text style={styles.muted}>
                 {t("Source: {source}", { source: sourceLabel(headline.source) })}
                 {headline.updated ? ` · ${t("updated {date}", { date: shortDate(headline.updated) })}` : ""}
+                {price.image && price.image_source ? ` · ${t("Photo: {source}", { source: price.image_source })}` : ""}
               </Text>
             ) : (
               <Text style={styles.muted}>{t("No market sales for this card yet.")}</Text>

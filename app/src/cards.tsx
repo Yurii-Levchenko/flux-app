@@ -3,6 +3,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router } from "expo-router";
+import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { TagIcons } from "./CardFilters";
@@ -73,7 +74,7 @@ export function CardGrid({ cards, layout = "3" }: { cards: TileCard[]; layout?: 
         <Pressable key={c.key} onPress={() => open(c)} style={({ pressed }) => [{ width }, pressed && { opacity: 0.8 }]}>
           <Thumb card={c} tags={tagsOf(c)} />
           <Text style={[styles.muted, { fontSize: 11, marginTop: 6 }]} numberOfLines={1}>
-            {c.subtitle}
+            {priceOnImage(c) ? c.subtitle : [c.price, c.subtitle].filter(Boolean).join(" · ")}
           </Text>
           <Text style={{ fontFamily: fonts.extrabold, fontSize: 13, color: colors.text }} numberOfLines={1}>
             {c.name}
@@ -85,13 +86,16 @@ export function CardGrid({ cards, layout = "3" }: { cards: TileCard[]; layout?: 
 }
 
 function Thumb({ card, width, tags = [] }: { card: TileCard; width?: number; tags?: CardTag[] }) {
+  const [failed, setFailed] = useState(false); // фото не завантажилось — та сама заглушка, що й без фото
   return (
     <View style={{ width: width ?? "100%", aspectRatio: 1 / RATIO }}>
-      {card.image ? (
+      {card.image && !failed ? (
         <Image
+          onError={() => setFailed(true)}
           source={{ uri: card.image }}
           style={{ width: "100%", height: "100%", borderRadius: width ? 4 : 8, opacity: card.dim ? 0.35 : 1 }}
-          contentFit="cover"
+          // Фото з інших джерел не обрізаємо (правила Scryfall: копірайт і підпис художника лишаються видимими).
+          contentFit={card.category && card.category !== "pokemon" ? "contain" : "cover"}
           transition={150}
           recyclingKey={card.key}
         />
@@ -108,7 +112,7 @@ function Thumb({ card, width, tags = [] }: { card: TileCard; width?: number; tag
           {card.number && <Text style={{ fontFamily: fonts.black, fontSize: 11, color: colors.faint }}>{card.number}</Text>}
         </View>
       )}
-      {!width && card.price && (
+      {!width && card.price && priceOnImage(card) && (
         <View style={{ position: "absolute", bottom: 6, alignSelf: "center", backgroundColor: "rgba(255,255,255,0.95)", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
           <Text style={{ fontFamily: fonts.extrabold, fontSize: 11, color: colors.navyDark }}>{card.price}</Text>
         </View>
@@ -130,6 +134,11 @@ function Thumb({ card, width, tags = [] }: { card: TileCard; width?: number; tag
       )}
     </View>
   );
+}
+
+/** Scryfall забороняє закривати копірайт і ім'я художника внизу картки Magic: ціну пишемо під фото, а не на ньому. */
+function priceOnImage(c: TileCard) {
+  return !(c.category === "magic" && c.image);
 }
 
 function open(c: TileCard) {

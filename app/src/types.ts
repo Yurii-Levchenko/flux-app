@@ -49,6 +49,8 @@ export type PriceResponse = {
   number?: string | null;
   set_name: string | null;
   image: string | null;
+  /** Звідки фото, якщо не з джерела цін: Scryfall (Magic), optcgapi.com (One Piece). */
+  image_source?: string | null;
   raw: PricePoint[];
   /** Ключі "PSA 9", "PSA 10", USD. null — цін з грейдом немає. */
   graded: Record<string, number> | null;

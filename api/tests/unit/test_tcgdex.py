@@ -10,7 +10,15 @@ from app.core.cache import TTLCache
 from app.core.errors import NotFoundError, UpstreamError
 from app.integrations.tcgdex import Card, TcgdexClient
 from app.schemas import CardReading
-from app.services.catalog import TcgdexCatalog, local_number, set_match_rank
+from app.services.catalog import (
+    TcgdexCatalog,
+    local_number,
+    match_sets,
+    normalize,
+    number_key,
+    same_number,
+    set_match_rank,
+)
 from app.services.pricing import NO_PRICES_NOTE, TcgdexPriceProvider, parse_price
 
 CHARIZARD: dict[str, Any] = {
@@ -38,13 +46,37 @@ SEARCH = [
     {"id": "base1-4", "name": "Charizard", "localId": "4", "image": "https://img/base1/4"},
 ]
 
+SETS = [
+    {"id": "30th", "name": "30th Celebration"},
+    {"id": "30th-c", "name": "30th Classic Collection"},
+    {"id": "cel25", "name": "Celebrations"},
+    {"name": "Без ID"},
+]
+SET_30TH = {
+    "id": "30th",
+    "name": "30th Celebration",
+    "cards": [
+        {"id": "30th-001", "localId": "001", "name": "Bulbasaur"},
+        {"id": "30th-149", "localId": "149", "name": "Pikachu ex", "image": "https://img/30th/149"},
+        {"id": "30th-037", "localId": "037", "name": "Pikachu", "image": "https://img/30th/037"},
+        {"id": "30th-023", "localId": "023", "name": "Pikachu"},
+    ],
+}
+
 Handler = Callable[[httpx.Request], httpx.Response]
+
+
+def sets_response(path: str) -> httpx.Response:
+    found = {"/sets": SETS, "/sets/30th": SET_30TH}.get(path)
+    return httpx.Response(200, json=found) if found is not None else httpx.Response(404, json={"error": "not found"})
 
 
 def tcgdex_handler(requests: list[httpx.Request]) -> Handler:
     def handle(request: httpx.Request) -> httpx.Response:
         requests.append(request)
         path = request.url.path
+        if path.startswith("/sets"):
+            return sets_response(path)
         if path == "/cards":
             if request.url.params.get("localId") == "999":
                 return httpx.Response(200, json=[])
@@ -156,6 +188,77 @@ class TestCatalog:
         assert [c.id for c in candidates] == ["base1-4", "base2-4", "ecard-6"]
         assert candidates[0].set_name == "Base Set"
         assert candidates[0].image == "https://img/base1/4/high.webp"
+
+    @pytest.mark.anyio
+    async def test_set_first_finds_card_by_number(self, tcgdex: TcgdexClient, requests: list[httpx.Request]) -> None:
+        reading = CardReading(
+            category="pokemon", name="Pikachu", set_name="30th Celebration", number="37/128", confidence=1
+        )
+        candidates = await TcgdexCatalog(tcgdex).find_candidates(reading)
+        assert [c.id for c in candidates] == ["30th-037", "30th-023", "30th-149"]
+        assert candidates[0].set_name == "30th Celebration"
+        assert candidates[0].image == "https://img/30th/037/high.webp"
+        assert [r.url.path for r in requests] == ["/sets", "/sets/30th"]  # пошук по всьому каталогу не знадобився
+
+    @pytest.mark.anyio
+    async def test_set_first_without_number_lists_set_by_number(self, tcgdex: TcgdexClient) -> None:
+        reading = CardReading(category="pokemon", name="pikachu", set_name="30th celebration", confidence=0.5)
+        candidates = await TcgdexCatalog(tcgdex).find_candidates(reading)
+        assert [c.id for c in candidates] == ["30th-023", "30th-037", "30th-149"]
+
+    @pytest.mark.anyio
+    async def test_sets_list_is_cached(self, tcgdex: TcgdexClient, requests: list[httpx.Request]) -> None:
+        catalog = TcgdexCatalog(tcgdex)
+        reading = CardReading(category="pokemon", name="Pikachu", set_name="30th Celebration", confidence=1)
+        await catalog.find_candidates(reading)
+        await catalog.find_candidates(reading)
+        assert [r.url.path for r in requests].count("/sets") == 1
+
+    @pytest.mark.anyio
+    async def test_name_not_in_set_falls_back_to_search(self, tcgdex: TcgdexClient) -> None:
+        reading = CardReading(category="pokemon", name="Charizard", set_name="30th Celebration", confidence=1)
+        candidates = await TcgdexCatalog(tcgdex).find_candidates(reading)
+        assert {c.id for c in candidates} == {"base1-4", "base2-4", "ecard-6"}
+
+    @pytest.mark.anyio
+    async def test_missing_set_falls_back_to_search(self, tcgdex: TcgdexClient) -> None:
+        reading = CardReading(category="pokemon", name="Charizard", set_name="Celebrations", confidence=1)
+        assert await TcgdexCatalog(tcgdex).find_candidates(reading)
+
+    @pytest.mark.anyio
+    async def test_sets_down_falls_back_to_search(self, requests: list[httpx.Request]) -> None:
+        inner = tcgdex_handler(requests)
+
+        def handle(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(500) if request.url.path == "/sets" else inner(request)
+
+        reading = CardReading(category="pokemon", name="Charizard", set_name="Base Set", confidence=1)
+        candidates = await TcgdexCatalog(make_client(handle)).find_candidates(reading)
+        assert candidates[0].id == "base1-4"
+
+    @pytest.mark.parametrize(
+        ("wanted", "ids"),
+        [
+            ("30th Celebration", ["30th"]),
+            ("30TH", ["30th", "30th-c"]),
+            ("Celebration", ["cel25", "30th"]),
+            ("Jungle", []),
+            ("ab", []),
+        ],
+    )
+    def test_match_sets(self, wanted: str, ids: list[str]) -> None:
+        assert match_sets(SETS, wanted) == ids
+
+    @pytest.mark.parametrize(
+        ("got", "wanted", "same"),
+        [("037", "37", True), ("TG05", "tg05", True), ("038", "37", False), ("037", None, False), (None, "37", False)],
+    )
+    def test_same_number(self, got: str | None, wanted: str | None, same: bool) -> None:
+        assert same_number(got, wanted) is same
+
+    def test_number_key_and_normalize(self) -> None:
+        assert sorted(["149", "TG05", "023"], key=number_key) == ["023", "149", "TG05"]
+        assert normalize("  Pokémon   GO! ") == "pokémon go"
 
     @pytest.mark.anyio
     async def test_without_set_keeps_search_order(self, tcgdex: TcgdexClient, requests: list[httpx.Request]) -> None:

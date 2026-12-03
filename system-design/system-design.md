@@ -281,7 +281,7 @@ erDiagram
 | **Telegram Bot API** | сповіщення про ERROR | текст помилки + request_id (без особистих даних) | сповіщення губляться, застосунок працює | безкоштовно |
 | **Grafana Cloud** (опційно) | метрики, трейси, логи | технічні метрики | дашборди недоступні | безкоштовний тариф |
 
-Далі в планах: RevenueCat або StoreKit / Play Billing (оплата PRO), джерело цін PSA 9/10 (JustTCG / PokemonPriceTracker), каталог спортивних карток.
+Далі в планах: RevenueCat або StoreKit / Play Billing (оплата PRO), каталог спортивних карток.
 
 ## 9. Оцінка навантаження (back-of-the-envelope)
 

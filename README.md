@@ -15,7 +15,7 @@ Genesis Warsaw IT School 5.0, Final Project, команда **Flux**. Захис
 | Портфель | ✅ Додати / список / видалити, загальна вартість колекції |
 | База даних | ✅ Postgres у Supabase, міграції Alembic, RLS |
 | Скан картки | ⏳ Mock-режим: завжди повертає Charizard. Справжнє розпізнавання (Claude Vision) вмикається ключем `ANTHROPIC_API_KEY` |
-| Ціни | ✅ TCGdex (ціни TCGplayer і Cardmarket для карток без грейду). PSA 9 / 10 — ще ні |
+| Ціни | ✅ TCGdex (ціни TCGplayer і Cardmarket для карток без грейду). PSA 9 / 10 — PokemonPriceTracker (продажі eBay), потрібен ключ `POKEMONPRICETRACKER_API_KEY` |
 | Моніторинг | ✅ Health-ендпоінти, JSON-логи, метрики Prometheus, трейсинг OpenTelemetry, алерти в Telegram |
 | Соцфункції | ✅ Публічний профіль (@нік), друзі (запити, прийняти, пошук), вішліст і теги карток («шукаю», «продаю», «обміняю»…) |
 | Івенти | ✅ Як у Luma: стрічка за днями, карта з мітками, пошук, фільтри за категорією й містом, списки за містами, створення й редагування, RSVP, запрошення друзів, видимість (усім / друзям / за запрошенням) |
@@ -33,6 +33,7 @@ flowchart LR
     API --> DB[(Postgres у Supabase)]
     API -- "розпізнавання фото" --> CLAUDE[Claude Vision]
     API -- "каталог і ціни" --> TCGDEX[TCGdex]
+    API -- "ціни PSA 9/10" --> PPT[PokemonPriceTracker]
     API -- "помилки" --> TG[Telegram-алерти]
 ```
 
@@ -45,7 +46,7 @@ flowchart LR
 | [`api/`](api/README.md) | Бекенд: Python 3.12 + FastAPI, SQLAlchemy, Alembic. Запуск, тести, деплой — в [`api/README.md`](api/README.md) |
 | [`api/CONTRACT.md`](api/CONTRACT.md) | **Контракт API для застосунку:** ендпоінти, приклади, коди помилок, налаштування Supabase |
 | [`app/`](app/README.md) | Мобільний застосунок: Expo (React Native) + TypeScript |
-| [`system-design/`](system-design/README.md) | System design (вимоги, потоки, схема БД, транзакції, CAP, навантаження) і 12 ADR — записів про архітектурні рішення |
+| [`system-design/`](system-design/README.md) | System design (вимоги, потоки, схема БД, транзакції, CAP, навантаження) і 13 ADR — записів про архітектурні рішення |
 | [`docs/`](docs) | [План бекенду](docs/backend_plan.md), [архітектура коду](docs/backend_architecture.md), [безпека (OWASP Top 10:2025)](docs/security.md) |
 | [`ops/`](ops) | Prometheus, Alertmanager, Grafana для локального моніторингу |
 | `render.yaml` | Опис сервісу для Render (Blueprint) |

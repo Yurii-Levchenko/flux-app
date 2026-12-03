@@ -24,15 +24,18 @@ from app.repositories.portfolio import PortfolioRepository
 from app.repositories.scans import ScanLogRepository
 from app.repositories.social import CardMarkRepository, FriendshipRepository, ProfileRepository, SavedSetRepository
 from app.repositories.users import UserRepository
+from app.schemas import TcgCategory
 from app.services.account import AccountService
 from app.services.activity import DbActivityTracker, Event
 from app.services.events import EventService
 from app.services.grading import GradeAdviceService
 from app.services.portfolio import PortfolioService
-from app.services.ports import CardCatalog, CardRecognizer, GradedPriceProvider, PriceProvider
+from app.services.ports import CardCatalog, CardRecognizer, GradedPriceProvider, PriceProvider, SetCatalog
 from app.services.pricing import CardPriceService
 from app.services.scan import ScanService
+from app.services.sets import SetsService
 from app.services.social import SocialService
+from app.services.sports_catalog import CardSightCatalog
 
 log = logging.getLogger("flux.auth")
 
@@ -59,6 +62,14 @@ def get_graded_prices(container: ContainerDep) -> GradedPriceProvider | None:
     return container.graded_prices
 
 
+def get_catalogs(container: ContainerDep) -> dict[TcgCategory, SetCatalog]:
+    return container.catalogs
+
+
+def get_sports_catalog(container: ContainerDep) -> CardSightCatalog | None:
+    return container.sports
+
+
 def get_catalog(container: ContainerDep) -> CardCatalog:
     return container.catalog
 
@@ -70,10 +81,12 @@ def get_recognizer(container: ContainerDep) -> CardRecognizer:
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 PricesDep = Annotated[PriceProvider, Depends(get_prices)]
 GradedPricesDep = Annotated[GradedPriceProvider | None, Depends(get_graded_prices)]
+CatalogsDep = Annotated[dict[TcgCategory, SetCatalog], Depends(get_catalogs)]
+SportsCatalogDep = Annotated[CardSightCatalog | None, Depends(get_sports_catalog)]
 
 
-def get_card_price_service(prices: PricesDep, graded: GradedPricesDep) -> CardPriceService:
-    return CardPriceService(prices, graded)
+def get_card_price_service(prices: PricesDep, graded: GradedPricesDep, catalogs: CatalogsDep) -> CardPriceService:
+    return CardPriceService(prices, graded, catalogs)
 
 
 CardPriceServiceDep = Annotated[CardPriceService, Depends(get_card_price_service)]
@@ -231,8 +244,12 @@ def get_scan_service(
     )
 
 
-def get_portfolio_service(session: SessionDep, prices: PricesDep) -> PortfolioService:
-    return PortfolioService(PortfolioRepository(session), prices, DbActivityTracker(session))
+def get_portfolio_service(session: SessionDep, prices: PricesDep, catalogs: CatalogsDep) -> PortfolioService:
+    return PortfolioService(PortfolioRepository(session), prices, DbActivityTracker(session), catalogs)
+
+
+def get_sets_service(catalogs: CatalogsDep) -> SetsService:
+    return SetsService(catalogs)
 
 
 def get_account_service(session: SessionDep) -> AccountService:
@@ -268,6 +285,7 @@ def get_social_service(
 
 ScanServiceDep = Annotated[ScanService, Depends(get_scan_service)]
 PortfolioServiceDep = Annotated[PortfolioService, Depends(get_portfolio_service)]
+SetsServiceDep = Annotated[SetsService, Depends(get_sets_service)]
 AccountServiceDep = Annotated[AccountService, Depends(get_account_service)]
 EventServiceDep = Annotated[EventService, Depends(get_event_service)]
 SocialServiceDep = Annotated[SocialService, Depends(get_social_service)]

@@ -55,11 +55,16 @@ class PortfolioItem(Base):
     __table_args__ = (
         CheckConstraint("quantity >= 1", name="quantity_positive"),
         CheckConstraint("condition IN ('raw', 'graded')", name="condition_valid"),
+        CheckConstraint(
+            "category IN ('pokemon', 'onepiece', 'magic', 'yugioh', 'lorcana', 'sports')", name="category_valid"
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     card_id: Mapped[str] = mapped_column(String(64))
+    # З якого каталогу картка (ADR-0014): від неї залежить, у якого джерела брати ціну.
+    category: Mapped[str] = mapped_column(String(16), default="pokemon", server_default="pokemon")
     name: Mapped[str] = mapped_column(String(200))
     set_name: Mapped[str | None] = mapped_column(String(200))
     image: Mapped[str | None] = mapped_column(String(500))

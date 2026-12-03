@@ -2,6 +2,8 @@
 
 from pydantic import BaseModel, Field
 
+from app.schemas.catalog import DEFAULT_CATEGORY, TcgCategory
+
 
 class PricePoint(BaseModel):
     source: str = Field(description="Звідки ціна, напр. 'TCGplayer (via TCGdex)'")
@@ -15,11 +17,17 @@ class PricePoint(BaseModel):
 
 class PriceResponse(BaseModel):
     card_id: str
+    category: TcgCategory = DEFAULT_CATEGORY
     name: str
     set_name: str | None = None
-    image: str | None = Field(default=None, description="URL зображення картки (TCGdex)")
+    image: str | None = Field(
+        default=None, description="URL зображення. Шлях, що починається з '/', — відносно адреси API"
+    )
     raw: list[PricePoint]
     graded: dict[str, float] | None = Field(
-        default=None, description="PSA 9 / PSA 10 тощо, USD. None — джерело ще не підключене"
+        default=None, description="PSA 9 / PSA 10, USD. None — для картки або гри немає цін з грейдом"
+    )
+    graded_source: str | None = Field(
+        default=None, description="Звідки ціни з грейдом: PokemonPriceTracker, CardSight AI"
     )
     notes: list[str] = []

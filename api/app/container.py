@@ -12,15 +12,27 @@ from app.auth.supabase import SupabaseJwtVerifier
 from app.core.cache import TTLCache
 from app.core.config import Settings
 from app.core.rate_limit import RateLimiter, SlidingWindowLimiter
+from app.integrations.cardsight import CardSightClient
 from app.integrations.claude import ClaudeRecognizer
+from app.integrations.justtcg import JustTcgClient
 from app.integrations.mock import MockRecognizer, StaticCatalog
 from app.integrations.pokemonpricetracker import PokemonPriceTrackerClient
 from app.integrations.tcgdex import Card, TcgdexClient
+from app.schemas import TcgCategory
 from app.services.catalog import TcgdexCatalog
 from app.services.graded_prices import PokemonPriceTrackerGradedProvider
-from app.services.ports import CardCatalog, CardRecognizer, GradedPriceProvider, GradedPrices, PriceProvider
+from app.services.ports import (
+    CardCatalog,
+    CardRecognizer,
+    GradedPriceProvider,
+    GradedPrices,
+    PriceProvider,
+    SetCatalog,
+)
 from app.services.pricing import TcgdexPriceProvider
 from app.services.scan import ScanCostCalculator
+from app.services.sports_catalog import CardSightCatalog
+from app.services.tcg_catalogs import JUSTTCG_GAMES, JustTcgCatalog, TcgdexSetCatalog
 
 
 @dataclass
@@ -29,6 +41,9 @@ class Container:
     http: httpx.AsyncClient
     prices: PriceProvider
     graded_prices: GradedPriceProvider | None
+    # Сети, картки й ціни за категорією; категорії без ключа джерела тут немає (ADR-0014).
+    catalogs: dict[TcgCategory, SetCatalog]
+    sports: CardSightCatalog | None
     catalog: CardCatalog
     recognizer: CardRecognizer
     scan_costs: ScanCostCalculator
@@ -61,11 +76,14 @@ def build_container(settings: Settings, transport: httpx.AsyncBaseTransport | No
         client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key.get_secret_value())
         recognizer, catalog = ClaudeRecognizer(client, settings.claude_model), TcgdexCatalog(tcgdex)
 
+    catalogs, sports = _catalogs(settings, http, tcgdex)
     return Container(
         settings=settings,
         http=http,
         prices=TcgdexPriceProvider(tcgdex),
         graded_prices=_graded_prices(settings, http),
+        catalogs=catalogs,
+        sports=sports,
         catalog=catalog,
         recognizer=recognizer,
         scan_costs=ScanCostCalculator(settings.claude_input_price_per_mtok, settings.claude_output_price_per_mtok),
@@ -86,6 +104,24 @@ def _graded_prices(settings: Settings, http: httpx.AsyncClient) -> GradedPricePr
         settings.graded_price_cache_ttl_seconds, settings.card_cache_max_entries
     )
     return PokemonPriceTrackerGradedProvider(client, cache)
+
+
+def _catalogs(
+    settings: Settings, http: httpx.AsyncClient, tcgdex: TcgdexClient
+) -> tuple[dict[TcgCategory, SetCatalog], CardSightCatalog | None]:
+    ttl, size = settings.catalog_cache_ttl_seconds, settings.card_cache_max_entries
+    catalogs: dict[TcgCategory, SetCatalog] = {"pokemon": TcgdexSetCatalog(tcgdex, ttl, size)}
+    if settings.justtcg_api_key is not None:
+        # Один клієнт і один ключ на всі ігри; кеш — окремий для кожної гри.
+        client = JustTcgClient(http, settings.justtcg_api_key.get_secret_value(), settings.justtcg_base_url)
+        for category in JUSTTCG_GAMES:
+            catalogs[category] = JustTcgCatalog(client, category, settings.justtcg_page_size, ttl, size)
+    sports = None
+    if settings.cardsight_api_key is not None:
+        cs = CardSightClient(http, settings.cardsight_api_key.get_secret_value(), settings.cardsight_base_url)
+        sports = CardSightCatalog(cs, settings.cardsight_page_size, ttl, size)
+        catalogs["sports"] = sports
+    return catalogs, sports
 
 
 def _token_verifier(settings: Settings, http: httpx.AsyncClient) -> SupabaseJwtVerifier | None:

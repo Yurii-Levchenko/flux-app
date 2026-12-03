@@ -88,6 +88,18 @@ class Settings(BaseSettings):
     pokemonpricetracker_base_url: str = "https://www.pokemonpricetracker.com/api/v2"
     # Не менше доби: ліміт кредитів малий, а джерело оновлює дані раз на добу.
     graded_price_cache_ttl_seconds: int = Field(default=86400, ge=86400)
+    # Каталоги інших категорій (ADR-0014). Без ключа категорія віддає 503 source_not_configured.
+    # One Piece, Magic, Yu-Gi-Oh!, Lorcana — ціни raw за станом картки, без грейду.
+    justtcg_api_key: SecretStr | None = None
+    justtcg_base_url: str = "https://api.justtcg.com/v1"
+    # Безкоштовний ключ — до 20 карток за запит.
+    justtcg_page_size: int = Field(default=20, ge=1, le=200)
+    # Спортивні картки: каталог, ціни raw і PSA 9 / PSA 10 за продажами eBay.
+    cardsight_api_key: SecretStr | None = None
+    cardsight_base_url: str = "https://api.cardsight.ai"
+    cardsight_page_size: int = Field(default=50, ge=1, le=100)
+    # Не менше доби: ліміти безкоштовних ключів малі (JustTCG — 100 запитів на добу, CardSight — 750 на місяць).
+    catalog_cache_ttl_seconds: int = Field(default=86400, ge=86400)
 
     # --- Вихідні HTTP-запити (один спільний клієнт із пулом з'єднань) ---
     http_timeout_seconds: float = 10.0

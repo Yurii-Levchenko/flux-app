@@ -9,6 +9,8 @@ import { FilterButton, TagChips } from "../../src/CardFilters";
 import { CardGrid } from "../../src/cards";
 import { ApiError } from "../../src/api";
 import { cardImage, getSet, setLogo, type Lang, type SetDetail } from "../../src/catalog";
+import { CatalogSetView } from "../../src/CatalogSetView";
+import { asCategory } from "../../src/categories";
 import { ownedIds, useCollection } from "../../src/collection";
 import { t, tn } from "../../src/i18n";
 import { tagLabel, useMarks } from "../../src/marks";
@@ -31,8 +33,14 @@ const byNumber = (a: string, b: string) => {
 };
 
 export default function SetScreen() {
-  const { id, lang: rawLang } = useLocalSearchParams<{ id: string; lang?: string }>();
-  const lang: Lang = rawLang === "ja" ? "ja" : "en";
+  const { id, lang, category, name } = useLocalSearchParams<{ id: string; lang?: string; category?: string; name?: string }>();
+  const cat = asCategory(category);
+  // One Piece, Magic, Yu-Gi-Oh!, Lorcana, спорт — з нашого бекенду; Pokémon — з TCGdex, як і раніше.
+  if (cat !== "pokemon") return <CatalogSetView id={id} category={cat} name={name} />;
+  return <PokemonSet id={id} lang={lang === "ja" ? "ja" : "en"} />;
+}
+
+function PokemonSet({ id, lang }: { id: string; lang: Lang }) {
   const { data } = useCollection();
   const [set, setSet] = useState<SetDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +57,10 @@ export default function SetScreen() {
   };
   useEffect(load, [id, lang]);
 
-  const ownedSet = useMemo(() => (lang === "en" ? ownedIds(data) : new Set<string>()), [data, lang]);
+  const ownedSet = useMemo(
+    () => (lang === "en" ? ownedIds(data && { ...data, items: data.items.filter((i) => (i.category ?? "pokemon") === "pokemon") }) : new Set<string>()),
+    [data, lang],
+  );
   const cards = useMemo(() => {
     let list = set?.cards ?? [];
     if (owned === "owned") list = list.filter((c) => ownedSet.has(c.id));

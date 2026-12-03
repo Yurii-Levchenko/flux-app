@@ -7,7 +7,7 @@ import { Pressable, Text, View } from "react-native";
 
 import { TagIcons } from "./CardFilters";
 import { useMarks } from "./marks";
-import type { CardTag } from "./types";
+import type { CardTag, Category } from "./types";
 import { colors, fonts, styles } from "./ui";
 
 export type Layout = "2" | "3" | "list";
@@ -23,6 +23,7 @@ export type TileCard = {
   owned?: boolean;
   dim?: boolean; // картки, якої ще немає в колекції (сет)
   lang?: "en" | "ja";
+  category?: Category; // не Pokémon — ціни й дані картки з бекенду (One Piece, Magic…, спорт)
 };
 
 const RATIO = 1.395; // пропорції покемон-картки 63×88 мм
@@ -123,5 +124,7 @@ function Thumb({ card, width, tags = [] }: { card: TileCard; width?: number; tag
 }
 
 function open(c: TileCard) {
-  router.push({ pathname: "/card/[id]", params: c.lang === "ja" ? { id: c.cardId, lang: "ja" } : { id: c.cardId } });
+  const params =
+    c.category && c.category !== "pokemon" ? { id: c.cardId, category: c.category } : c.lang === "ja" ? { id: c.cardId, lang: "ja" } : { id: c.cardId };
+  router.push({ pathname: "/card/[id]", params });
 }

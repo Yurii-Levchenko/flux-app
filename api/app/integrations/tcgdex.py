@@ -30,6 +30,15 @@ class TcgdexClient:
         data = await self._request("/cards", params=params)
         return data if isinstance(data, list) else []
 
+    async def list_sets(self) -> list[Card]:
+        data = await self._request("/sets")
+        return [s for s in data if isinstance(s, dict)] if isinstance(data, list) else []
+
+    async def get_set(self, set_id: str) -> Card | None:
+        """Сет зі списком карток; None — такого сету немає."""
+        data = await self._request(f"/sets/{set_id}", allow_404=True)
+        return data if isinstance(data, dict) else None
+
     async def _fetch_card(self, card_id: str) -> Card | None:
         data = await self._request(f"/cards/{card_id}", allow_404=True)
         return data if isinstance(data, dict) else None

@@ -115,7 +115,7 @@ export const ukCards: Record<string, string> = {
   "Show more sets": "Показати більше сетів",
   "Filter sets": "Фільтр сетів",
   "Series": "Серія",
-  Sport: "Вид спорту",
+  "Sport": "Вид спорту",
   "{n} owned|{n} owned": "{n} у колекції|{n} у колекції|{n} у колекції",
   "Show": "Показати",
   "All sets": "Усі сети",

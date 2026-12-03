@@ -88,7 +88,8 @@ export function CatalogSets({ category, chips }: { category: Category; chips: Re
       collected: (a, b) => owned(b) - owned(a),
       size: (a, b) => (b.card_count ?? 0) - (a.card_count ?? 0),
     };
-    return [...list].sort(by[filters.sort]);
+    // Спершу сети з іконкою (Magic), потім ті, що показують лише код; усередині груп — обране сортування.
+    return [...list].sort((a, b) => Number(!a.logo) - Number(!b.logo) || by[filters.sort](a, b));
   }, [sets, query, tab, filters, ownedByName, savedSets]);
   const nFilters = activeCount(filters);
   const hasSizes = (sets ?? []).some((s) => s.card_count);

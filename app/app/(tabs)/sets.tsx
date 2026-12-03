@@ -6,7 +6,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { CatalogSets } from "../../src/CatalogSets";
 import { CategoryChips } from "../../src/categories";
-import { cardLangLabel, isSpecialSet, listSets, seriesIndex, setIdOf, type Lang, type Serie, type SetBrief } from "../../src/catalog";
+import { cardLangLabel, isSpecialSet, listSets, seriesIndex, setIdOf, setLogo, type Lang, type Serie, type SetBrief } from "../../src/catalog";
 import { useCollection } from "../../src/collection";
 import { lang as uiLang, t, tc, tk, tn } from "../../src/i18n";
 import { SetTile } from "../../src/sets";
@@ -86,7 +86,8 @@ export default function Sets() {
     if (filters.sort === "oldest") list = [...list].reverse();
     const cmp = by[filters.sort];
     if (cmp) list = [...list].sort(cmp);
-    return list;
+    // Спершу сети з лого, потім ті, що показують лише код; порядок усередині груп — як обрано вище (sort стабільний).
+    return [...list].sort((a, b) => Number(!setLogo(a)) - Number(!setLogo(b)));
   }, [sets, query, tab, owned, filters, series, savedSets, lang]);
   const nFilters = activeCount(filters);
   const serieName = (id: string) => series?.series.find((s) => s.id === id)?.name ?? id;

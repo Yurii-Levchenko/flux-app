@@ -14,7 +14,7 @@ from datetime import date
 from typing import Any
 
 from app.core.cache import TTLCache
-from app.core.errors import NotFoundError
+from app.core.errors import AppError, NotFoundError
 from app.domain.set_codes import SPORTS_MAKERS, set_code
 from app.integrations.cardsight import SOURCE as CARDSIGHT
 from app.integrations.cardsight import CardSightClient, CsItem
@@ -41,6 +41,7 @@ GRADED_COMPANY = "PSA"
 GRADES = {"9": "PSA 9", "10": "PSA 10"}
 # Менше продажів — показуємо застереження.
 MIN_SALES = 3
+PHOTO_CHECKS_AT_ONCE = 4
 IMAGE_CACHE_ENTRIES = 500
 
 
@@ -102,6 +103,7 @@ class CardSightCatalog:
 
     async def _load_page(self, set_id: str, offset: int) -> CardPage:
         items, total = await self._client.release_cards(set_id, offset, self._page_size)
+        valid = [c for c in items if c.get("id")]
         cards = [
             CardBrief(
                 id=c["id"],
@@ -111,13 +113,27 @@ class CardSightCatalog:
                 set_id=set_id,
                 set_name=release_name(c.get("releaseYear"), c.get("releaseName")),
                 rarity=c.get("setName"),
-                image=image_path(c["id"]),
+                image=image_path(c["id"]) if has_photo else None,
             )
-            for c in items
-            if c.get("id")
+            for c, has_photo in zip(valid, await self._has_photos([c["id"] for c in valid]), strict=True)
         ]
         end = offset + len(items)
         return CardPage(cards, end if items and end < total else None)
+
+    async def _has_photos(self, card_ids: list[str]) -> list[bool]:
+        """Чи є фото в CardSight (у свіжих релізах здебільшого немає — 404). Перевіряємо паралельно, по
+        PHOTO_CHECKS_AT_ONCE (ліміт — 4 запити на секунду); у місячний ліміт запити фото не рахуються, а фото
+        лишаються в кеші для екрана сету. Не знайшли — застосунок одразу покаже заглушку і поставить картку нижче."""
+        gate = asyncio.Semaphore(PHOTO_CHECKS_AT_ONCE)
+
+        async def check(card_id: str) -> bool:
+            async with gate:
+                try:
+                    return await self.image(card_id) is not None
+                except AppError:
+                    return True  # збій перевірки — лишаємо посилання; не вдасться завантажити — буде заглушка
+
+        return list(await asyncio.gather(*(check(i) for i in card_ids)))
 
     async def get_price(self, card_id: str) -> PriceResponse:
         price = await self._prices.get_or_load(card_id, lambda: self._load_price(card_id))

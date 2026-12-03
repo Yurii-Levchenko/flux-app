@@ -217,11 +217,17 @@ class TestCardSight:
             "total_count": 100,
         }
         requests: list[httpx.Request] = []
-        catalog = cardsight({"/v1/catalog/releases/r-1/cards": cards}, requests)
+        routes = {
+            "/v1/catalog/releases/r-1/cards": cards,
+            "/v1/images/cards/c-1": httpx.Response(200, content=b"\xff\xd8\xff\xe0jpeg"),
+            "/v1/images/cards/c-2": httpx.Response(500),  # збій перевірки — посилання лишаємо
+        }
+        catalog = cardsight(routes, requests)
         page = await catalog.set_cards("r-1")
         assert [c.id for c in page.cards] == ["c-1", "c-2"]
         first = page.cards[0]
         assert (first.set_name, first.rarity, first.image) == ("2023 Clearly Donruss", "Base Set", "/images/sports/c-1")
+        assert page.cards[1].image == "/images/sports/c-2"
         assert page.next_offset == 3
         assert dict(requests[0].url.params) == {"skip": "0", "take": "2", "sort": "number"}
         last = await cardsight({"/v1/catalog/releases/r-1/cards": {"cards": [], "total_count": 0}}, []).set_cards("r-1")
@@ -443,7 +449,11 @@ class TestSetCovers:
         await catalog.set_cards("r-1")
         sets = await catalog.list_sets()
         assert {(s.code, s.logo) for s in sets} == {("PRIZM", None)}
-        assert len(requests) == 6  # 5 видів спорту + сторінка релізу; жодних запитів фото для обкладинок
+        # Сторінка релізу + перевірка фото картки (у ліміт не рахується) + 5 видів спорту; для обкладинок — нічого.
+        paths = [r.url.path for r in requests]
+        assert paths[:2] == ["/v1/catalog/releases/r-1/cards", "/v1/images/cards/c-1"]
+        assert len(paths) == 7
+        assert (await catalog.set_cards("r-1")).cards[0].image is None  # фото немає (404) — без посилання
 
     @pytest.mark.anyio
     async def test_justtcg_sets_have_codes_and_no_logo(self) -> None:

@@ -1,91 +1,141 @@
-// Демо-пейвол Mintbinder Pro. Оплата не підключена: кнопка лише показує, що платежі ще не працюють.
+// Демо-пейвол: два тарифи (Pro — для колекціонерів, Trader — для тих, хто купує й продає) × рік / місяць.
+// Оплата не підключена: кнопка лише показує, що платежі ще не працюють.
 // Відкривається з Home / Settings і один раз після онбордингу (?from=onboarding): тоді є ще «Continue with Free».
-// Ціни — гіпотеза з KB (docs/02_collectibles/COLLECTIBLES_ANALYSIS.md): $7,99/міс або $59,99/рік, trial 7 днів лише на рік.
+// ?tier=trader відкриває одразу Trader (напр. з дії, що потребує цього тарифу).
+// Ціни погоджені командою 04.12.2026: Pro $9,99/міс · $59,99/рік, Trader $19,99/міс · $119,99/рік; trial 7 днів лише на рік.
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Logo, SLOGAN } from "../src/brand";
-import { t, tk } from "../src/i18n";
+import { Logo } from "../src/brand";
+import { locale, t, tk } from "../src/i18n";
 import { comingSoon, toast } from "../src/toast";
-import { Button, Pill, colors, fonts, styles, type IconName } from "../src/ui";
+import { Button, colors, fonts, styles, type IconName } from "../src/ui";
 
-type Plan = "year" | "month";
+type Tier = "pro" | "trader";
+type Period = "year" | "month";
 
-const PERKS: { icon: IconName; title: string; text: string }[] = [
-  { icon: "scan", title: tk("Unlimited scans"), text: tk("Scan your whole binder, no daily cap") },
-  { icon: "ribbon", title: tk("PSA 9 & 10 prices"), text: tk("Know what a slab really sells for") },
-  { icon: "trending-up", title: tk("Price history & alerts"), text: tk("We ping you on real moves, never fake timers") },
-  { icon: "book", title: tk("Unlimited binders"), text: tk("Organize cards the way you do at home") },
-];
+const NAVY = "#122F5F";
+const PRICES: Record<Tier, Record<Period, number>> = {
+  pro: { month: 9.99, year: 59.99 },
+  trader: { month: 19.99, year: 119.99 },
+};
 
+type Perk = { icon: IconName; title: string; text: string; soon?: boolean };
+
+// Pro — «знати, скільки коштує те, що маю». Trader — «заробляти й збирати спільноту».
+const PERKS: Record<Tier, Perk[]> = {
+  pro: [
+    { icon: "scan", title: tk("Unlimited scans"), text: tk("Every game, no daily cap") },
+    { icon: "ribbon", title: tk("PSA 9 & 10 prices"), text: tk("Know what a slab really sells for") },
+    { icon: "medal", title: tk("Grade or not?"), text: tk("See if grading pays off before you submit") },
+    { icon: "trending-up", title: tk("Price history & alerts"), text: tk("We ping you on real moves, never fake timers"), soon: true },
+    { icon: "book", title: tk("Unlimited binders"), text: tk("Organize cards the way you do at home"), soon: true },
+    { icon: "download", title: tk("Export your collection"), text: tk("CSV for insurance or resale"), soon: true },
+  ],
+  trader: [
+    { icon: "diamond", title: tk("Everything in Pro"), text: tk("Unlimited scans, PSA prices, grading advice") },
+    { icon: "calendar", title: tk("Host events"), text: tk("Create trade nights, tournaments and card shows") },
+    { icon: "analytics", title: tk("Price forecast"), text: tk("Where a card is heading in the next 30 days"), soon: true },
+    { icon: "megaphone", title: tk("Buy requests"), text: tk("Post the card you want, sellers come to you"), soon: true },
+    { icon: "swap-horizontal", title: tk("Market spread"), text: tk("TCGplayer vs Cardmarket: buy low, sell high"), soon: true },
+    { icon: "chatbubbles", title: tk("Group chats & stickers"), text: tk("Trade talk with your crew"), soon: true },
+    { icon: "checkmark-circle", title: tk("Verified trader badge"), text: tk("Buyers know you're legit"), soon: true },
+  ],
+};
+
+const money = (n: number) => new Intl.NumberFormat(locale(), { style: "currency", currency: "USD" }).format(n);
+
+// На iOS модалка — шторка нижче статус-бару, тож верхній inset не потрібен.
 export default function Pro() {
   const insets = useSafeAreaInsets();
-  const [plan, setPlan] = useState<Plan>("year");
-  const { from } = useLocalSearchParams<{ from?: string }>();
-  const afterOnboarding = from === "onboarding";
+  const params = useLocalSearchParams<{ from?: string; tier?: string }>();
+  const [tier, setTier] = useState<Tier>(params.tier === "trader" ? "trader" : "pro");
+  const [period, setPeriod] = useState<Period>("year");
+  const afterOnboarding = params.from === "onboarding";
   const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
-  return (
-    <View style={[styles.screen, { backgroundColor: "#122F5F" }]}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
-        <Pressable accessibilityLabel={t("Close")} onPress={close} hitSlop={10} style={{ alignSelf: "flex-end", padding: 6 }}>
-          <Ionicons name="close" size={26} color={colors.cream} />
-        </Pressable>
+  const p = PRICES[tier];
+  const save = Math.round((1 - p.year / (p.month * 12)) * 100);
+  const name = tier === "pro" ? "Pro" : "Trader";
 
-        <View style={{ alignItems: "center", gap: 10 }}>
-          <View style={{ backgroundColor: "#FFFFFF", borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8 }}>
-            <Logo size={30} />
+  return (
+    <View style={[styles.screen, { backgroundColor: NAVY }]}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: Platform.OS === "ios" ? 16 : insets.top + 8, paddingBottom: insets.bottom + 24, gap: 16 }]}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+          <View style={{ backgroundColor: "#FFFFFF", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}>
+            <Logo size={24} />
           </View>
-          <Pill label="PRO" tone="gold" />
-          <Text style={[styles.h1, { color: "#FFFFFF", textAlign: "center", fontSize: 32 }]}>{t(SLOGAN)}</Text>
-          {afterOnboarding && (
-            <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 15, textAlign: "center" }}>
-              {t("Get the most out of every card you scan.")}
-            </Text>
-          )}
+          <Pressable accessibilityLabel={t("Close")} onPress={close} hitSlop={10} style={{ padding: 6 }}>
+            <Ionicons name="close" size={26} color={colors.cream} />
+          </Pressable>
         </View>
 
-        <View style={{ gap: 14, marginVertical: 10 }}>
-          {PERKS.map((p) => (
-            <View key={p.title} style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
-              <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: "rgba(246,200,104,0.15)", alignItems: "center", justifyContent: "center" }}>
-                <Ionicons name={p.icon} size={20} color={colors.gold} />
+        <View style={{ gap: 6 }}>
+          <Text style={[styles.h1, { color: "#FFFFFF", fontSize: 30 }]}>
+            {tier === "pro" ? t("Know the value of every card") : t("Buy, sell and grow your trade")}
+          </Text>
+          <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 15 }}>
+            {afterOnboarding
+              ? t("Get the most out of every card you scan.")
+              : tier === "pro"
+                ? t("For collectors who want real prices.")
+                : t("For dealers, flippers and event hosts.")}
+          </Text>
+        </View>
+
+        <TierSwitch tier={tier} onChange={setTier} />
+
+        <View style={{ gap: 12 }}>
+          {PERKS[tier].map((perk) => (
+            <View key={perk.title} style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
+              <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: "rgba(246,200,104,0.15)", alignItems: "center", justifyContent: "center" }}>
+                <Ionicons name={perk.icon} size={19} color={colors.gold} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 16 }}>{t(p.title)}</Text>
-                <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 13 }}>{t(p.text)}</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 15, flexShrink: 1 }}>{t(perk.title)}</Text>
+                  {perk.soon && <SoonTag />}
+                </View>
+                <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 13 }}>{t(perk.text)}</Text>
               </View>
             </View>
           ))}
         </View>
 
-        <PlanOption
-          active={plan === "year"}
-          onPress={() => setPlan("year")}
-          title={t("Yearly")}
-          price={t("$59.99 / year")}
-          note={t("Just $5.00 / month · 7 days free")}
-          badge={t("SAVE 37%")}
-        />
-        <PlanOption active={plan === "month"} onPress={() => setPlan("month")} title={t("Monthly")} price={t("$7.99 / month")} note={t("Cancel anytime")} />
+        <View style={{ flexDirection: "row", gap: 10, marginTop: 8 }}>
+          <PlanCard
+            active={period === "year"}
+            onPress={() => setPeriod("year")}
+            title={t("Yearly")}
+            price={t("{price}/yr", { price: money(p.year) })}
+            note={t("{price}/mo billed yearly", { price: money(p.year / 12) })}
+            badge={t("Save {n}%", { n: save })}
+          />
+          <PlanCard
+            active={period === "month"}
+            onPress={() => setPeriod("month")}
+            title={t("Monthly")}
+            price={t("{price}/mo", { price: money(p.month) })}
+            note={t("billed monthly")}
+          />
+        </View>
 
         <Button
-          title={plan === "year" ? t("Start 7-day free trial") : t("Subscribe")}
+          title={period === "year" ? t("Try {name} free for 7 days", { name }) : t("Join Mintbinder {name}", { name })}
           variant="gold"
           icon="diamond"
           onPress={() => toast(t("Demo: payments aren't live yet, so nothing is charged."))}
-          style={{ marginTop: 6 }}
         />
         <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 12, textAlign: "center" }}>
-          {plan === "year"
-            ? t("Free for 7 days, then $59.99 per year. Cancel anytime in your App Store settings.")
-            : t("Cancel anytime in your App Store settings.")}
+          {period === "year"
+            ? t("Free for 7 days, then {price} per year. Renews automatically, cancel anytime in your App Store settings.", { price: money(p.year) })
+            : t("{price} per month. Renews automatically, cancel anytime in your App Store settings.", { price: money(p.month) })}
         </Text>
         {afterOnboarding && (
-          <Pressable accessibilityRole="button" onPress={close} hitSlop={8} style={{ alignSelf: "center", paddingVertical: 6 }}>
+          <Pressable accessibilityRole="button" onPress={close} hitSlop={8} style={{ alignSelf: "center", paddingVertical: 4 }}>
             <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 15 }}>{t("Continue with Free")}</Text>
           </Pressable>
         )}
@@ -107,7 +157,41 @@ export default function Pro() {
 
 const link = { color: colors.cream, fontFamily: fonts.bold, fontSize: 13 };
 
-function PlanOption({
+function TierSwitch({ tier, onChange }: { tier: Tier; onChange: (t: Tier) => void }) {
+  const items: { value: Tier; label: string; sub: string }[] = [
+    { value: "pro", label: "Pro", sub: t("Collector") },
+    { value: "trader", label: "Trader", sub: t("Buy & sell") },
+  ];
+  return (
+    <View accessibilityRole="tablist" style={{ flexDirection: "row", backgroundColor: "rgba(255,255,255,0.08)", borderRadius: 16, padding: 4 }}>
+      {items.map((it) => {
+        const active = it.value === tier;
+        return (
+          <Pressable
+            key={it.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            onPress={() => onChange(it.value)}
+            style={{ flex: 1, alignItems: "center", paddingVertical: 9, borderRadius: 12, backgroundColor: active ? colors.gold : "transparent" }}
+          >
+            <Text style={{ fontFamily: fonts.extrabold, fontSize: 16, color: active ? NAVY : "#FFFFFF" }}>{it.label}</Text>
+            <Text style={{ fontFamily: fonts.semibold, fontSize: 12, color: active ? NAVY : colors.steel }}>{it.sub}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function SoonTag() {
+  return (
+    <View style={{ borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2, borderWidth: 1, borderColor: "rgba(135,174,194,0.5)" }}>
+      <Text style={{ color: colors.steel, fontFamily: fonts.extrabold, fontSize: 10 }}>{t("SOON")}</Text>
+    </View>
+  );
+}
+
+function PlanCard({
   active,
   onPress,
   title,
@@ -128,25 +212,27 @@ function PlanOption({
       accessibilityState={{ checked: active }}
       onPress={onPress}
       style={{
-        flexDirection: "row",
+        flex: 1,
         alignItems: "center",
-        gap: 12,
-        borderRadius: 18,
-        padding: 16,
+        gap: 2,
+        borderRadius: 16,
+        paddingTop: 18,
+        paddingBottom: 14,
+        paddingHorizontal: 8,
         borderWidth: 2,
         borderColor: active ? colors.gold : "rgba(255,255,255,0.15)",
         backgroundColor: active ? "rgba(246,200,104,0.1)" : "rgba(255,255,255,0.04)",
       }}
     >
-      <Ionicons name={active ? "radio-button-on" : "radio-button-off"} size={22} color={active ? colors.gold : colors.steel} />
-      <View style={{ flex: 1 }}>
-        <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 16 }}>{title}</Text>
-        <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 13 }}>{note}</Text>
-      </View>
-      <View style={{ alignItems: "flex-end", gap: 4 }}>
-        {badge && <Pill label={badge} tone="gold" />}
-        <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold }}>{price}</Text>
-      </View>
+      {badge && (
+        <View style={{ position: "absolute", top: -11, backgroundColor: colors.gold, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 }}>
+          <Text style={{ color: NAVY, fontFamily: fonts.extrabold, fontSize: 11 }}>{badge}</Text>
+        </View>
+      )}
+      {active && <Ionicons name="checkmark-circle" size={20} color={colors.gold} style={{ position: "absolute", top: 6, right: 6 }} />}
+      <Text style={{ color: colors.steel, fontFamily: fonts.bold, fontSize: 13 }}>{title}</Text>
+      <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 19 }}>{price}</Text>
+      <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 11, textAlign: "center" }}>{note}</Text>
     </Pressable>
   );
 }

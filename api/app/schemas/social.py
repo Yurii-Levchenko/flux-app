@@ -238,11 +238,50 @@ class EventSummary(BaseModel):
     friends_going: list[ProfileOut] = Field(default=[], description="Друзі, які йдуть (до 5)")
 
 
+class AnnouncementCreate(BaseModel):
+    title: str | None = Field(default=None, max_length=120)
+    body: str = Field(min_length=1, max_length=4000)
+
+    @field_validator("title")
+    @classmethod
+    def _spaces(cls, v: str | None) -> str | None:
+        return _clean(v) or None
+
+    @field_validator("body")
+    @classmethod
+    def _body(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Текст анонсу порожній")
+        return v
+
+
+class AnnouncementOut(BaseModel):
+    id: int
+    author: ProfileOut
+    title: str | None = None
+    body: str
+    created_at: str
+    can_delete: bool = False
+
+
+class AnnouncementListResponse(BaseModel):
+    items: list[AnnouncementOut]
+
+
+class CohostRequest(BaseModel):
+    handle: Handle
+
+
 class EventDetail(EventSummary):
     description: str | None = None
     going: list[ProfileOut] = Field(default=[], description="Хто йде (до 50)")
     invited_by: ProfileOut | None = None
     can_invite: bool = False
+    hosts: list[ProfileOut] = Field(default=[], description="Організатори: головний хост першим, далі співорганізатори")
+    can_announce: bool = Field(default=False, description="Поточний користувач — хост або співорганізатор")
+    announcements: list[AnnouncementOut] = Field(default=[], description="Останні анонси (до 3), новіші першими")
+    announcements_count: int = 0
 
 
 class EventListResponse(BaseModel):

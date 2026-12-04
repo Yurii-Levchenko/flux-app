@@ -1,4 +1,4 @@
-"""Івенти та учасники."""
+"""Івенти, учасники, співорганізатори й анонси."""
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -7,7 +7,7 @@ from datetime import datetime
 from sqlalchemy import ColumnElement, Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Event, EventAttendee
+from app.db.models import Event, EventAnnouncement, EventAttendee, EventCohost
 
 
 @dataclass(frozen=True)
@@ -39,6 +39,7 @@ class EventRepository:
         if viewer_id is not None:
             conditions.append(Event.host_id == viewer_id)
             conditions.append(Event.id.in_(select(EventAttendee.event_id).where(EventAttendee.user_id == viewer_id)))
+            conditions.append(Event.id.in_(select(EventCohost.event_id).where(EventCohost.user_id == viewer_id)))
             friends = list(friend_ids)
             if friends:
                 conditions.append(and_(Event.visibility == "friends", Event.host_id.in_(friends)))
@@ -175,5 +176,54 @@ class EventRepository:
         return row
 
     async def remove_attendee(self, row: EventAttendee) -> None:
+        await self._session.delete(row)
+        await self._session.commit()
+
+    # ---------- Співорганізатори ----------
+    async def cohosts(self, event_id: int) -> list[str]:
+        stmt = select(EventCohost.user_id).where(EventCohost.event_id == event_id).order_by(EventCohost.created_at)
+        return list((await self._session.scalars(stmt)).all())
+
+    async def cohost(self, event_id: int, user_id: str) -> EventCohost | None:
+        stmt = select(EventCohost).where(EventCohost.event_id == event_id, EventCohost.user_id == user_id)
+        row: EventCohost | None = await self._session.scalar(stmt)
+        return row
+
+    async def save_cohost(self, row: EventCohost) -> None:
+        self._session.add(row)
+        await self._session.commit()
+
+    async def remove_cohost(self, row: EventCohost) -> None:
+        await self._session.delete(row)
+        await self._session.commit()
+
+    # ---------- Анонси ----------
+    async def announcements(self, event_id: int, limit: int | None = None) -> list[EventAnnouncement]:
+        stmt = (
+            select(EventAnnouncement)
+            .where(EventAnnouncement.event_id == event_id)
+            .order_by(EventAnnouncement.created_at.desc(), EventAnnouncement.id.desc())
+            .limit(limit)
+        )
+        return list((await self._session.scalars(stmt)).all())
+
+    async def announcements_count(self, event_id: int) -> int:
+        stmt = select(func.count()).where(EventAnnouncement.event_id == event_id)
+        return int(await self._session.scalar(stmt) or 0)
+
+    async def announcement(self, event_id: int, announcement_id: int) -> EventAnnouncement | None:
+        stmt = select(EventAnnouncement).where(
+            EventAnnouncement.id == announcement_id, EventAnnouncement.event_id == event_id
+        )
+        row: EventAnnouncement | None = await self._session.scalar(stmt)
+        return row
+
+    async def save_announcement(self, row: EventAnnouncement) -> EventAnnouncement:
+        self._session.add(row)
+        await self._session.commit()
+        await self._session.refresh(row)
+        return row
+
+    async def delete_announcement(self, row: EventAnnouncement) -> None:
         await self._session.delete(row)
         await self._session.commit()

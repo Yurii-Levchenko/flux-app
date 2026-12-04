@@ -3,6 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps, ReactNode } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Platform,
   Pressable,
   StyleSheet,
@@ -368,6 +369,17 @@ export function SearchField({
       )}
       {right}
     </View>
+  );
+}
+
+/** Підтвердження небезпечної дії: Alert на телефоні, window.confirm у вебі. */
+export function confirmAction(title: string, text: string, action: string): Promise<boolean> {
+  if (Platform.OS === "web") return Promise.resolve(window.confirm(`${title}\n\n${text}`));
+  return new Promise((resolve) =>
+    Alert.alert(title, text, [
+      { text: t("Cancel"), style: "cancel", onPress: () => resolve(false) },
+      { text: action, style: "destructive", onPress: () => resolve(true) },
+    ]),
   );
 }
 

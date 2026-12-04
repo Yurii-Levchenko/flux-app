@@ -527,7 +527,7 @@ curl -X DELETE http://127.0.0.1:8000/portfolio/2 -H "X-Device-Id: $DEVICE_ID"
 
 ### GET /events/{id}
 
-Як у списку, плюс `description`, `going` (хто йде), `invited_by`, `can_invite`. Приватний чужий івент — `404`.
+Як у списку, плюс `description`, `going` (хто йде), `invited_by`, `can_invite`, `hosts` (головний хост першим, далі співорганізатори), `can_announce` (поточний користувач — організатор), `announcements` (останні 3, новіші першими) і `announcements_count`. Приватний чужий івент — `404`.
 
 ### POST /events, PATCH /events/{id}, DELETE /events/{id}
 
@@ -540,6 +540,16 @@ curl -X DELETE http://127.0.0.1:8000/portfolio/2 -H "X-Device-Id: $DEVICE_ID"
 ### POST /events/{id}/invites
 
 `{"handles": ["ash.binder", "misty_holo"]}` — запросити друзів (лише друзів; запрошувати може хост або той, хто йде). Відповідь: `{"invited": 2, "skipped": []}`.
+
+### POST /events/{id}/cohosts, DELETE /events/{id}/cohosts/{handle}
+
+Співорганізатори (лише головний хост, інакше `403`). POST `{"handle": "ash.binder"}`: немає такого ніка — `404`, нік самого хоста — `400`, повтор — без змін. Співорганізатор автоматично «going», бачить свій івент навіть приватним і може публікувати анонси. DELETE з невідомим ніком — без помилки. Обидва повертають оновлений івент.
+
+### Анонси (Blast у Luma)
+
+- `GET /events/{id}/announcements` — усі анонси, новіші першими: `{"items": [{"id": 1, "author": {...}, "title": "Doors at 6 PM", "body": "...", "created_at": "...", "can_delete": false}]}`.
+- `POST /events/{id}/announcements` — `{"title?": "≤120", "body": "1–4000"}`, лише організатори (`403`). Відповідь `201` з анонсом.
+- `DELETE /events/{id}/announcements/{announcement_id}` — автор або головний хост, `204`; чужий — `403`, немає — `404`.
 
 ## Обмеження MVP
 

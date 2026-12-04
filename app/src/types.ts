@@ -172,7 +172,16 @@ export type EventDetail = EventSummary & {
   going: Profile[];
   invited_by: Profile | null;
   can_invite: boolean;
+  /** Головний хост першим, далі співорганізатори. */
+  hosts: Profile[];
+  can_announce: boolean;
+  /** Останні 3 анонси, новіші першими. */
+  announcements: Announcement[];
+  announcements_count: number;
 };
+
+/** Анонс організатора (Blast у Luma). */
+export type Announcement = { id: number; author: Profile; title: string | null; body: string; created_at: string; can_delete: boolean };
 
 export type EventInput = {
   title: string;

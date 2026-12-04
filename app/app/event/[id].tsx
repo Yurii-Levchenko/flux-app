@@ -3,9 +3,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState, type ReactNode } from "react";
-import { Alert, Animated, Linking, Modal, Platform, Pressable, ScrollView, Share, Text, View } from "react-native";
+import { Animated, Linking, Modal, Platform, Pressable, ScrollView, Share, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AnnouncementCard, HostsRow } from "../../src/announcements";
 import { askToSignIn } from "../../src/authGate";
 import { ApiError, deleteEvent, getEvent, getMyProfile, rsvpEvent } from "../../src/api";
 import { CoverGlow, EventCover } from "../../src/EventCard";
@@ -17,19 +18,9 @@ import { SheetModal, useSwipeDown } from "../../src/Sheet";
 import { useSession } from "../../src/supabase";
 import { toast } from "../../src/toast";
 import type { EventDetail, Profile } from "../../src/types";
-import { Button, ErrorBox, IconButton, Loading, colors, fonts, isDark, styles, type IconName } from "../../src/ui";
+import { Button, ErrorBox, IconButton, Loading, colors, confirmAction, fonts, isDark, styles, type IconName } from "../../src/ui";
 
 type Rsvp = "going" | "interested" | "declined" | "none";
-
-function confirm(title: string, text: string, action: string): Promise<boolean> {
-  if (Platform.OS === "web") return Promise.resolve(window.confirm(`${title}\n\n${text}`));
-  return new Promise((resolve) =>
-    Alert.alert(title, text, [
-      { text: t("Cancel"), style: "cancel", onPress: () => resolve(false) },
-      { text: action, style: "destructive", onPress: () => resolve(true) },
-    ]),
-  );
-}
 
 /** «Tomorrow, Dec 3 · 6:00 – 9:00 PM CET». */
 function whenLine(e: EventDetail): string {
@@ -143,7 +134,7 @@ export default function EventScreen() {
 
   async function remove() {
     setMore(false);
-    if (!(await confirm(t("Delete event?"), t("Guests won't see it anymore. This can't be undone."), t("Delete")))) return;
+    if (!(await confirmAction(t("Delete event?"), t("Guests won't see it anymore. This can't be undone."), t("Delete")))) return;
     setBusy("delete");
     try {
       await deleteEvent(id);
@@ -168,7 +159,10 @@ export default function EventScreen() {
   const vis = VISIBILITY.find((v) => v.value === event.visibility);
   const cap = capacityState(event);
   const going = event.my_status === "going";
-  const guests = event.going.filter((p) => p.handle !== event.host.handle);
+  // Старий бекенд без hosts — показуємо головного хоста.
+  const hosts = event.hosts?.length ? event.hosts : [event.host];
+  const hostHandles = new Set(hosts.map((h) => h.handle));
+  const guests = event.going.filter((p) => !hostHandles.has(p.handle));
   const spotsLeft = event.capacity ? Math.max(0, event.capacity - event.going_count) : null;
   const showBar = !event.is_host;
   // «{name} invited you»: ім'я жирним, тож ділимо перекладене речення навколо {name}.
@@ -252,8 +246,25 @@ export default function EventScreen() {
           </Pressable>
         </Section>
 
-        <Section title={t("Host")}>
-          <PersonRow person={event.host} last />
+        <Section
+          title={hosts.length > 1 ? t("Hosts") : t("Host")}
+          right={
+            event.is_host ? (
+              <Text onPress={() => router.push(`/event/cohosts/${event.id}`)} style={{ color: colors.navy, fontFamily: fonts.bold }}>
+                {t("Add co-host")}
+              </Text>
+            ) : undefined
+          }
+        >
+          {hosts.length > 2 ? (
+            <HostsRow hosts={hosts} />
+          ) : (
+            <View>
+              {hosts.map((h, i) => (
+                <PersonRow key={h.handle} person={h} last={i === hosts.length - 1} />
+              ))}
+            </View>
+          )}
         </Section>
 
         <Section
@@ -283,6 +294,32 @@ export default function EventScreen() {
             </View>
           )}
         </Section>
+
+        {event.announcements_count > 0 || event.can_announce ? (
+          <Section
+            title={event.announcements_count > 0 ? tn(event.announcements_count, "{n} Announcement", "{n} Announcements") : t("Announcements")}
+            right={
+              event.announcements_count > 1 ? (
+                <Pressable onPress={() => router.push(`/event/announcements/${event.id}`)} style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
+                  <Text style={{ color: colors.navy, fontFamily: fonts.bold }}>{t("View All")}</Text>
+                  <Ionicons name="chevron-forward" size={15} color={colors.navy} />
+                </Pressable>
+              ) : undefined
+            }
+          >
+            {event.announcements[0] ? (
+              <AnnouncementCard item={event.announcements[0]} preview onPress={() => router.push(`/event/announcements/${event.id}`)} />
+            ) : (
+              <Text style={styles.muted}>{t("Share updates with your guests: schedule changes, what to bring, prizes.")}</Text>
+            )}
+            {event.can_announce && (
+              <Pressable onPress={() => router.push(`/event/announce/${event.id}`)} style={{ flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" }}>
+                <Ionicons name="megaphone-outline" size={16} color={colors.navy} />
+                <Text style={{ color: colors.navy, fontFamily: fonts.bold }}>{t("New announcement")}</Text>
+              </Pressable>
+            )}
+          </Section>
+        ) : null}
 
         {event.description ? (
           <Section title={t("About Event")}>

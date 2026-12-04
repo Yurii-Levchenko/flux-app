@@ -1,4 +1,5 @@
-"""Івенти спільноти (як Luma): стрічка, карта, міста, створення й редагування, RSVP і запрошення друзів."""
+"""Івенти спільноти (як Luma): стрічка, карта, міста, створення й редагування, RSVP, запрошення друзів,
+співорганізатори й анонси."""
 
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
@@ -7,10 +8,13 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.errors import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.core.time import as_utc, iso
-from app.db.models import Event, EventAttendee, Profile
+from app.db.models import Event, EventAnnouncement, EventAttendee, EventCohost, Profile
 from app.repositories.events import EventQuery, EventRepository
 from app.repositories.social import FriendshipRepository, ProfileRepository
 from app.schemas.social import (
+    AnnouncementCreate,
+    AnnouncementListResponse,
+    AnnouncementOut,
     CityCount,
     EventCreate,
     EventDetail,
@@ -27,6 +31,7 @@ from app.services.activity import ActivityTracker, NullTracker
 from app.services.activity import Event as Activity
 
 EVENT_NOT_FOUND = "Івент не знайдено"
+ANNOUNCEMENTS_PREVIEW = 3
 FRIENDS_PREVIEW = 5
 # Івент без часу завершення вважаємо «ще триває» стільки годин після початку.
 DEFAULT_DURATION = timedelta(hours=4)
@@ -201,7 +206,84 @@ class EventService:
             await self._activity.commit()
         return InviteResponse(invited=invited, skipped=skipped)
 
+    # ---------- Співорганізатори ----------
+    async def add_cohost(self, user_id: str, event_id: int, handle: str) -> EventDetail:
+        event = await self._own(user_id, event_id)
+        target = await self._profiles.by_handle(handle)
+        if target is None:
+            raise NotFoundError("Користувача не знайдено")
+        if target.user_id == event.host_id:
+            raise BadRequestError("Це вже головний хост")
+        if await self._events.cohost(event_id, target.user_id) is None:
+            await self._events.save_cohost(EventCohost(event_id=event_id, user_id=target.user_id))
+        # Співорганізатор, як і хост, автоматично «йде».
+        row = await self._events.attendee(event_id, target.user_id)
+        if row is None:
+            row = EventAttendee(event_id=event_id, user_id=target.user_id)
+        if row.status != "going":
+            row.status = "going"
+            await self._events.save_attendee(row)
+        return await self._detail(event, user_id, await self._friends(user_id))
+
+    async def remove_cohost(self, user_id: str, event_id: int, handle: str) -> EventDetail:
+        event = await self._own(user_id, event_id)
+        target = await self._profiles.by_handle(handle)
+        row = await self._events.cohost(event_id, target.user_id) if target else None
+        if row is not None:
+            await self._events.remove_cohost(row)
+        return await self._detail(event, user_id, await self._friends(user_id))
+
+    # ---------- Анонси ----------
+    async def announcements(self, viewer_id: str | None, event_id: int) -> AnnouncementListResponse:
+        event = await self._visible(viewer_id, event_id)
+        rows = await self._events.announcements(event.id)
+        return AnnouncementListResponse(items=await self._announcement_items(rows, event, viewer_id))
+
+    async def announce(self, user_id: str, event_id: int, data: AnnouncementCreate) -> AnnouncementOut:
+        event = await self._visible(user_id, event_id)
+        if not await self._is_organizer(event, user_id):
+            raise ForbiddenError("Анонси публікують лише організатори")
+        await self._ensure_profile(user_id)
+        row = await self._events.save_announcement(
+            EventAnnouncement(event_id=event.id, author_id=user_id, title=data.title, body=data.body)
+        )
+        return (await self._announcement_items([row], event, user_id))[0]
+
+    async def delete_announcement(self, user_id: str, event_id: int, announcement_id: int) -> None:
+        event = await self._visible(user_id, event_id)
+        row = await self._events.announcement(event.id, announcement_id)
+        if row is None:
+            raise NotFoundError("Анонс не знайдено")
+        if user_id not in (row.author_id, event.host_id):
+            raise ForbiddenError("Видалити анонс може автор або хост")
+        await self._events.delete_announcement(row)
+
+    async def _announcement_items(
+        self, rows: Sequence[EventAnnouncement], event: Event, viewer_id: str | None
+    ) -> list[AnnouncementOut]:
+        profiles = await self._profiles.many({r.author_id for r in rows})
+        return [
+            AnnouncementOut(
+                id=r.id,
+                author=_profile(profiles.get(r.author_id)),
+                title=r.title,
+                body=r.body,
+                created_at=iso(r.created_at),
+                can_delete=viewer_id is not None and viewer_id in (r.author_id, event.host_id),
+            )
+            for r in rows
+        ]
+
     # ---------- Допоміжне ----------
+    async def _visible(self, viewer_id: str | None, event_id: int) -> Event:
+        event = await self._events.get_visible(event_id, viewer_id, await self._friends(viewer_id))
+        if event is None:
+            raise NotFoundError(EVENT_NOT_FOUND)
+        return event
+
+    async def _is_organizer(self, event: Event, user_id: str) -> bool:
+        return event.host_id == user_id or await self._events.cohost(event.id, user_id) is not None
+
     async def _ensure_profile(self, user_id: str) -> None:
         await self._profiles.ensure(user_id)
 
@@ -280,11 +362,23 @@ class EventService:
         summary = (await self._summaries([event], viewer_id, friends))[0]
         going_ids = await self._events.going(event.id)
         mine = await self._events.attendee(event.id, viewer_id) if viewer_id else None
-        profiles = await self._profiles.many([*going_ids, *([mine.invited_by] if mine and mine.invited_by else [])])
+        cohost_ids = await self._events.cohosts(event.id)
+        news = await self._events.announcements(event.id, ANNOUNCEMENTS_PREVIEW)
+        profiles = await self._profiles.many(
+            [*going_ids, *cohost_ids, event.host_id, *([mine.invited_by] if mine and mine.invited_by else [])]
+        )
+        hosts = [_profile(profiles.get(event.host_id))]
+        hosts += [_profile(profiles[u]) for u in cohost_ids if u in profiles]
         return EventDetail(
             **summary.model_dump(),
             description=event.description,
             going=[_profile(profiles[u]) for u in going_ids if u in profiles],
             invited_by=_profile(profiles[mine.invited_by]) if mine and mine.invited_by in profiles else None,
             can_invite=viewer_id is not None and await self._can_invite(event, viewer_id),
+            hosts=hosts,
+            can_announce=viewer_id is not None and (event.host_id == viewer_id or viewer_id in cohost_ids),
+            announcements=await self._announcement_items(news, event, viewer_id),
+            announcements_count=len(news)
+            if len(news) < ANNOUNCEMENTS_PREVIEW
+            else await self._events.announcements_count(event.id),
         )

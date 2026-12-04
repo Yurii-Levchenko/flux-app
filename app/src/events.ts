@@ -49,6 +49,8 @@ export const CITY_PRESETS: { city: string; lat: number; lng: number; tz: string 
   { city: tk("New York"), lat: 40.7128, lng: -74.006, tz: "America/New_York" },
   { city: tk("Chicago"), lat: 41.8781, lng: -87.6298, tz: "America/Chicago" },
   { city: tk("Los Angeles"), lat: 34.0522, lng: -118.2437, tz: "America/Los_Angeles" },
+  { city: tk("Houston"), lat: 29.7604, lng: -95.3698, tz: "America/Chicago" },
+  { city: tk("Phoenix"), lat: 33.4484, lng: -112.074, tz: "America/Phoenix" },
   { city: tk("Toronto"), lat: 43.6532, lng: -79.3832, tz: "America/Toronto" },
   { city: tk("Tokyo"), lat: 35.6762, lng: 139.6503, tz: "Asia/Tokyo" },
 ];

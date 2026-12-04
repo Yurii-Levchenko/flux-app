@@ -47,7 +47,7 @@ export default function Cities() {
                 <Ionicons name="business" size={18} color="#FFFFFF" />
               </View>
               <Text style={[styles.body, { flex: 1, fontFamily: fonts.bold, fontSize: 17 }]}>{cityName(c.city)}</Text>
-              <Text style={{ color: colors.muted, fontFamily: fonts.semibold, fontSize: 15 }}>{tn(c.count, "{n} Event", "{n} Events")}</Text>
+              <Text style={{ color: colors.muted, fontFamily: fonts.semibold, fontSize: 15 }}>{tn(c.count, "{n} event", "{n} events")}</Text>
             </Pressable>
           ))}
         </View>

@@ -65,7 +65,6 @@ export const ukEvents: Record<string, string> = {
   "Around the World": "З усього світу",
   "{n} event in {city}|{n} events in {city}": "{n} подія · {city}|{n} події · {city}|{n} подій · {city}",
   "{n} event|{n} events": "{n} подія|{n} події|{n} подій",
-  "{n} Event|{n} Events": "{n} подія|{n} події|{n} подій",
   "Loading events…": "Завантаження подій…",
   "Filter events": "Фільтри подій",
   "Category": "Категорія",

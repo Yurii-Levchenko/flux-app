@@ -201,7 +201,7 @@ export default function Events() {
       />
 
       {mode === "map" ? (
-        <View style={{ flex: 1, paddingHorizontal: 16, gap: 12, paddingBottom: 110 }}>
+        <View style={{ flex: 1, paddingHorizontal: 16, gap: 12, paddingBottom: 136 }}>
           {controls}
           {browsing && <CategoryChips active={filters.categories} onToggle={toggleCategory} />}
           {error && <ErrorBox message={error} onRetry={load} />}

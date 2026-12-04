@@ -35,6 +35,7 @@ const light = {
   bg: "#FBF8F1",
   surface: "#FFFFFF",
   surfaceAlt: "#F3EEE2",
+  raised: "#FFFFFF", // активний сегмент: світліший за доріжку surfaceAlt
   text: "#14223D",
   muted: "#5E6B80",
   faint: "#9AA5B5",
@@ -68,6 +69,7 @@ const dark: Palette = {
   bg: "#0C1424",
   surface: "#151F35",
   surfaceAlt: "#1E2A45",
+  raised: "#30416A",
   text: "#EDF1F9",
   muted: "#A4AFC3",
   faint: "#6C7891",
@@ -564,7 +566,7 @@ const makeStyles = (colors: Palette) =>
     paddingHorizontal: 6,
     borderRadius: 999,
   },
-  segmentActive: { backgroundColor: colors.surface, shadowColor: colors.cardShadow, shadowOpacity: 0.12, shadowRadius: 6, elevation: 1 },
+  segmentActive: { backgroundColor: colors.raised, shadowColor: colors.cardShadow, shadowOpacity: 0.12, shadowRadius: 6, elevation: 1 },
   segmentText: { fontSize: 13, fontFamily: fonts.bold, color: colors.muted },
   chip: {
     borderRadius: 999,

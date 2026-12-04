@@ -37,6 +37,8 @@ export const ukEvents: Record<string, string> = {
   "New York": "Нью-Йорк",
   "Chicago": "Чикаго",
   "Los Angeles": "Лос-Анджелес",
+  "Houston": "Х'юстон",
+  "Phoenix": "Фінікс",
   "Toronto": "Торонто",
   "Tokyo": "Токіо",
   "Europe": "Європа",

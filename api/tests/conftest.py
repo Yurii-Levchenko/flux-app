@@ -42,7 +42,9 @@ from app.db.models import (
     ActivityEvent,
     CardMark,
     Event,
+    EventAnnouncement,
     EventAttendee,
+    EventCohost,
     Friendship,
     PortfolioItem,
     Profile,
@@ -67,7 +69,19 @@ def migrated_db() -> None:
 async def _wipe() -> None:
     engine = create_async_engine(settings.database_url, poolclass=NullPool)
     async with engine.begin() as conn:
-        for model in (EventAttendee, Event, Friendship, Profile, CardMark, ActivityEvent, ScanLog, PortfolioItem, User):
+        for model in (
+            EventAnnouncement,
+            EventCohost,
+            EventAttendee,
+            Event,
+            Friendship,
+            Profile,
+            CardMark,
+            ActivityEvent,
+            ScanLog,
+            PortfolioItem,
+            User,
+        ):
             await conn.execute(delete(model))
     await engine.dispose()
 

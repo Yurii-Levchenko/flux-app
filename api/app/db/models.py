@@ -260,3 +260,29 @@ class EventAttendee(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, server_default=func.now(), onupdate=_now
     )
+
+
+class EventCohost(Base):
+    """Співорганізатор івенту: показується серед хостів, може публікувати анонси. Головний хост — Event.host_id."""
+
+    __tablename__ = "event_cohosts"
+    __table_args__ = (UniqueConstraint("event_id", "user_id", name="uq_event_cohosts_event_user"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
+
+
+class EventAnnouncement(Base):
+    """Анонс від організаторів (як Blast у Luma): новини для гостей на сторінці івенту."""
+
+    __tablename__ = "event_announcements"
+    __table_args__ = (Index("ix_event_announcements_event_created", "event_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
+    author_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str | None] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(String(4000))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())

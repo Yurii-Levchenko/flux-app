@@ -1,4 +1,5 @@
-"""Івенти спільноти (як Luma): стрічка, карта, міста, створення й редагування, RSVP і запрошення друзів.
+"""Івенти спільноти (як Luma): стрічка, карта, міста, створення й редагування, RSVP, запрошення друзів,
+співорганізатори й анонси.
 
 Дивитися публічні івенти можна без акаунта. Створювати, відповідати й запрошувати — лише з акаунтом."""
 
@@ -10,7 +11,11 @@ from fastapi import APIRouter, Query, Response, status
 from app.api.deps import AccountDep, EventServiceDep, ViewerDep, write_rate_limit
 from app.core.errors import BadRequestError
 from app.schemas.social import (
+    AnnouncementCreate,
+    AnnouncementListResponse,
+    AnnouncementOut,
     CityCount,
+    CohostRequest,
     EventCategory,
     EventCreate,
     EventDetail,
@@ -113,3 +118,54 @@ async def rsvp(event_id: int, data: RsvpRequest, service: EventServiceDep, user_
 )
 async def invite(event_id: int, data: InviteRequest, service: EventServiceDep, user_id: AccountDep) -> InviteResponse:
     return await service.invite(user_id, event_id, data)
+
+
+@router.post(
+    "/{event_id}/cohosts",
+    response_model=EventDetail,
+    dependencies=[write_rate_limit],
+    summary="Додати співорганізатора (хост)",
+)
+async def add_cohost(event_id: int, data: CohostRequest, service: EventServiceDep, user_id: AccountDep) -> EventDetail:
+    return await service.add_cohost(user_id, event_id, data.handle)
+
+
+@router.delete(
+    "/{event_id}/cohosts/{handle}",
+    response_model=EventDetail,
+    dependencies=[write_rate_limit],
+    summary="Прибрати співорганізатора (хост)",
+)
+async def remove_cohost(event_id: int, handle: str, service: EventServiceDep, user_id: AccountDep) -> EventDetail:
+    return await service.remove_cohost(user_id, event_id, handle.strip().lower().lstrip("@"))
+
+
+@router.get("/{event_id}/announcements", response_model=AnnouncementListResponse, summary="Усі анонси івенту")
+async def announcements(event_id: int, service: EventServiceDep, viewer: ViewerDep) -> AnnouncementListResponse:
+    return await service.announcements(viewer, event_id)
+
+
+@router.post(
+    "/{event_id}/announcements",
+    response_model=AnnouncementOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[write_rate_limit],
+    summary="Опублікувати анонс (організатори)",
+)
+async def announce(
+    event_id: int, data: AnnouncementCreate, service: EventServiceDep, user_id: AccountDep
+) -> AnnouncementOut:
+    return await service.announce(user_id, event_id, data)
+
+
+@router.delete(
+    "/{event_id}/announcements/{announcement_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[write_rate_limit],
+    summary="Видалити анонс (автор або хост)",
+)
+async def delete_announcement(
+    event_id: int, announcement_id: int, service: EventServiceDep, user_id: AccountDep
+) -> Response:
+    await service.delete_announcement(user_id, event_id, announcement_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

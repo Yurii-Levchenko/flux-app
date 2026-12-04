@@ -9,6 +9,7 @@ import type {
   Category,
   CardTag,
   CityCount,
+  Announcement,
   EventDetail,
   EventInput,
   EventScope,
@@ -214,5 +215,15 @@ export const updateEvent = (id: number | string, data: Partial<EventInput>) =>
 export const deleteEvent = (id: number | string) => request<void>(`/events/${id}`, { method: "DELETE" });
 export const rsvpEvent = (id: number | string, status: "going" | "interested" | "declined" | "none") =>
   request<EventDetail>(`/events/${id}/rsvp`, { method: "PUT", ...json({ status }) });
+export const listAnnouncements = (id: number | string) =>
+  request<{ items: Announcement[] }>(`/events/${id}/announcements`);
+export const createAnnouncement = (id: number | string, data: { title?: string | null; body: string }) =>
+  request<Announcement>(`/events/${id}/announcements`, { method: "POST", ...json(data) });
+export const deleteAnnouncement = (id: number | string, announcementId: number) =>
+  request<void>(`/events/${id}/announcements/${announcementId}`, { method: "DELETE" });
+export const addCohost = (id: number | string, handle: string) =>
+  request<EventDetail>(`/events/${id}/cohosts`, { method: "POST", ...json({ handle }) });
+export const removeCohost = (id: number | string, handle: string) =>
+  request<EventDetail>(`/events/${id}/cohosts/${encodeURIComponent(handle)}`, { method: "DELETE" });
 export const inviteToEvent = (id: number | string, handles: string[]) =>
   request<{ invited: number; skipped: string[] }>(`/events/${id}/invites`, { method: "POST", ...json({ handles }) });

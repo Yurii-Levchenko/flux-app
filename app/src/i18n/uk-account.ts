@@ -99,6 +99,7 @@ export const ukAccount: Record<string, string> = {
   "This email already has an account. Log in instead.": "Акаунт із цією поштою вже існує. Краще увійди.",
   "Confirm your email first — check your inbox.": "Спершу підтвердь пошту — переглянь вхідні листи.",
   "Too many attempts. Please wait a minute and try again.": "Забагато спроб. Зачекай хвилину й спробуй ще раз.",
+  "We couldn't send the confirmation email. Try again later.": "Не вдалося надіслати лист підтвердження. Спробуй пізніше.",
 
   // Друзі (app/friends.tsx)
   "Couldn't load friends.": "Не вдалося завантажити друзів.",

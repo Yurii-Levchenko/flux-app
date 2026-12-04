@@ -119,7 +119,8 @@ export default function Collection() {
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={refresh} tintColor={colors.navy} />}
       >
-        <CategoryChips value={category} onChange={switchCategory} />
+        {/* Позначки (Saved) зберігаються без гри — це спільний вішліст, тож фільтр категорій на ньому не показуємо. */}
+        {kind !== "saved" && <CategoryChips value={category} onChange={switchCategory} />}
         <Segmented<Kind>
           value={kind}
           onChange={switchKind}

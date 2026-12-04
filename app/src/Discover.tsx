@@ -14,7 +14,8 @@ export { SectionHeader } from "./ui";
 export function CategoryChips({ active, onToggle }: { active: EventCategory[]; onToggle: (c: EventCategory) => void }) {
   const rows = [CATEGORIES.slice(0, Math.ceil(CATEGORIES.length / 2)), CATEGORIES.slice(Math.ceil(CATEGORIES.length / 2))];
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, flexDirection: "column" }}>
+    // flexGrow: 0 — інакше в режимі карти горизонтальний ScrollView розтягується на всю висоту й зсуває карту вниз.
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, flexDirection: "column" }}>
       {rows.map((row, i) => (
         <View key={i} style={{ flexDirection: "row", gap: 8 }}>
           {row.map((c) => {

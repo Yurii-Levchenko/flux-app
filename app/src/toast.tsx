@@ -1,7 +1,9 @@
 // Коротке повідомлення внизу екрана (напр. «Скоро буде»). Один хост у кореневому layout.
+// На iOS модалки (сканер, пейвол) — окремі нативні шари над коренем, тож тост малюємо у FullWindowOverlay, інакше його не видно.
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Text, View } from "react-native";
+import { Animated, Platform, Text, View } from "react-native";
+import { FullWindowOverlay } from "react-native-screens";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { t } from "./i18n";
@@ -47,7 +49,7 @@ export function ToastHost() {
   }, [opacity]);
 
   if (!text) return null;
-  return (
+  const toastView = (
     <Animated.View
       pointerEvents="none"
       style={{ position: "absolute", left: 16, right: 16, bottom: insets.bottom + 100, alignItems: "center", opacity }}
@@ -69,4 +71,5 @@ export function ToastHost() {
       </View>
     </Animated.View>
   );
+  return Platform.OS === "ios" ? <FullWindowOverlay>{toastView}</FullWindowOverlay> : toastView;
 }

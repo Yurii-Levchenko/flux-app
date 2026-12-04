@@ -50,7 +50,7 @@ html,body,#map{margin:0;height:100%;background:${bg};font-family:-apple-system,s
 </style></head><body><div id="map"></div><script>
 var D=${data};
 function send(m){var s=JSON.stringify(m);if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(s);else window.parent.postMessage({mintbinderMap:s},"*");}
-var map=L.map("map",{zoomControl:false,attributionControl:true,dragging:D.interactive,scrollWheelZoom:D.interactive,touchZoom:D.interactive,doubleClickZoom:D.interactive});
+var map=L.map("map",{zoomControl:false,attributionControl:true,dragging:D.interactive,scrollWheelZoom:D.interactive,touchZoom:D.interactive,doubleClickZoom:D.interactive,maxBounds:[[-85,-1e4],[85,1e4]],maxBoundsViscosity:1});
 var ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${tiles}_Gray_";
 L.tileLayer(ESRI+"Base/MapServer/tile/{z}/{y}/{x}",{maxZoom:16,attribution:"Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors"}).addTo(map);
 L.tileLayer(ESRI+"Reference/MapServer/tile/{z}/{y}/{x}",{maxZoom:16}).addTo(map);

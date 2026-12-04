@@ -54,7 +54,9 @@ export function usePrefs(): Prefs {
   const [prefs, setPrefs] = useState(current);
   useEffect(() => {
     listeners.add(setPrefs);
-    loadPrefs().then(setPrefs);
+    // Не .then(setPrefs): проміс тримає знімок з першого завантаження, а екран після зміни теми
+    // перемонтовується — і старий знімок затирав щойно обране значення.
+    loadPrefs().then(() => setPrefs(current));
     return () => {
       listeners.delete(setPrefs);
     };

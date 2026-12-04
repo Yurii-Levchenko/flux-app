@@ -28,6 +28,7 @@ export const ukAccount: Record<string, string> = {
   // Налаштування
   "Unlimited scans, price history": "Безлімітні скани, історія цін",
   "Try Pro": "Спробувати Pro",
+  "Plans": "Тарифи",
   "Guest": "Гість",
   "Sign up": "Створити акаунт",
   "Appearance": "Вигляд",
@@ -35,9 +36,6 @@ export const ukAccount: Record<string, string> = {
   "Light": "Світла",
   "Dark": "Темна",
   "Prices": "Ціни",
-  "Region": "Регіон",
-  "United States": "США",
-  "Europe": "Європа",
   "Currency": "Валюта",
   "Card languages": "Мови карток",
   "Card data": "Дані карток",

@@ -117,8 +117,9 @@ export default function UserScreen() {
       {user.hosting.length > 0 && (
         <View style={{ gap: 10 }}>
           <SectionLabel>{t("Hosting events")}</SectionLabel>
-          {user.hosting.map((e) => (
-            <EventRow key={e.id} event={e} />
+          {/* Тут немає заголовків за днями, тож показуємо дату разом з часом («Tomorrow, 6:00 PM»). */}
+          {user.hosting.map((e, i) => (
+            <EventRow key={e.id} event={e} variant="mine" last={i === user.hosting.length - 1} />
           ))}
         </View>
       )}

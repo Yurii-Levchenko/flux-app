@@ -14,7 +14,7 @@ import { t, tk } from "../../src/i18n";
 import { portfolioTile } from "../../src/portfolioTiles";
 import { SetTile } from "../../src/sets";
 import { SheetModal } from "../../src/Sheet";
-import { comingSoon } from "../../src/toast";
+import { SHOW_SOON, comingSoon } from "../../src/toast";
 import type { PriceResponse } from "../../src/types";
 import { Button, Chip, EmptyState, ErrorBox, IconButton, LargeHeader, Loading, SearchField, Segmented, colors, fonts, money, styles } from "../../src/ui";
 
@@ -32,7 +32,7 @@ const TABS: [Tab, string][] = [
   ["en", "English"],
   ["ja", "Japanese"],
   ["sets", tk("Sets")],
-  ["sealed", tk("Sealed")],
+  ...(SHOW_SOON ? ([["sealed", tk("Sealed")]] as [Tab, string][]) : []),
 ];
 
 export default function Search() {

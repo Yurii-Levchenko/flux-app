@@ -11,7 +11,7 @@ import { useCollection } from "../../src/collection";
 import { useHistory, viewedTile } from "../../src/history";
 import { t, tn } from "../../src/i18n";
 import { portfolioTile } from "../../src/portfolioTiles";
-import { comingSoon } from "../../src/toast";
+import { SHOW_SOON, comingSoon } from "../../src/toast";
 import { Button, Card, EmptyState, IconButton, LargeHeader, Pill, SectionHeader, colors, fonts, money, styles, type IconName } from "../../src/ui";
 
 export default function Home() {
@@ -29,7 +29,7 @@ export default function Home() {
         right={
           <>
             <IconButton icon="search" label={t("Search cards")} onPress={() => router.push("/search")} />
-            <IconButton icon="notifications-outline" label={t("Price alerts")} onPress={() => router.push("/alerts")} />
+            {SHOW_SOON && <IconButton icon="notifications-outline" label={t("Price alerts")} onPress={() => router.push("/alerts")} />}
             <IconButton icon="settings-outline" label={t("Settings")} onPress={() => router.push("/settings")} />
           </>
         }
@@ -40,7 +40,7 @@ export default function Home() {
             <Button title={t("Scan your first card")} icon="scan" variant="gold" onPress={() => router.push("/scan")} />
             <View style={{ flexDirection: "row", gap: 10 }}>
               <Button title={t("Search & add")} icon="search" variant="secondary" onPress={() => router.push("/search")} style={{ flex: 1 }} small />
-              <Button title={t("Add sealed")} icon="cube-outline" variant="secondary" onPress={() => comingSoon(t("Sealed products"))} style={{ flex: 1 }} small />
+              {SHOW_SOON && <Button title={t("Add sealed")} icon="cube-outline" variant="secondary" onPress={() => comingSoon(t("Sealed products"))} style={{ flex: 1 }} small />}
             </View>
           </EmptyState>
         ) : (
@@ -90,7 +90,7 @@ export default function Home() {
         </Pressable>
         <View style={{ flexDirection: "row", gap: 10 }}>
           <Tile icon="planet-outline" tint={colors.blue} title={t("Atlas")} text={t("Pokémon, trainers, artists")} onPress={() => router.push("/atlas")} />
-          <Tile icon="notifications-outline" tint={colors.goldDark} title={t("Alerts")} text={t("Get pinged on price moves")} onPress={() => router.push("/alerts")} />
+          {SHOW_SOON && <Tile icon="notifications-outline" tint={colors.goldDark} title={t("Alerts")} text={t("Get pinged on price moves")} onPress={() => router.push("/alerts")} />}
         </View>
 
         <Pressable onPress={() => router.push("/pro")} style={[styles.card, { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.creamSoft }]}>

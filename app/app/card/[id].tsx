@@ -14,7 +14,7 @@ import { recordView } from "../../src/history";
 import { t, tk } from "../../src/i18n";
 import { TAGS, toggleSaved, toggleTag, useMarks, type CardInfo } from "../../src/marks";
 import { usePrefs } from "../../src/prefs";
-import { comingSoon, toast } from "../../src/toast";
+import { SHOW_SOON, comingSoon, toast } from "../../src/toast";
 import type { Category, GradeAdvice, PricePoint, PriceResponse } from "../../src/types";
 import { Button, Card, Chip, ErrorBox, HeaderAction, IconButton, Loading, Pill, colors, fonts, money, shortDate, styles } from "../../src/ui";
 
@@ -241,7 +241,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
               onPress={add}
               loading={adding}
             />
-            <Button title={t("Set a price alert")} icon="notifications-outline" variant="secondary" onPress={() => comingSoon(t("Price alerts"))} />
+            {SHOW_SOON && <Button title={t("Set a price alert")} icon="notifications-outline" variant="secondary" onPress={() => comingSoon(t("Price alerts"))} />}
           </Card>
 
           {info && <TagsCard card={info} />}
@@ -325,7 +325,7 @@ function JapaneseCard({ id }: { id: string }) {
         <Text style={[styles.muted, { textAlign: "center" }]}>
           {t("We're adding a price source for Japanese cards. Scan the English version for a price today.")}
         </Text>
-        <Button title={t("Notify me")} variant="secondary" icon="notifications-outline" onPress={() => comingSoon(t("Japanese prices"))} />
+        {SHOW_SOON && <Button title={t("Notify me")} variant="secondary" icon="notifications-outline" onPress={() => comingSoon(t("Japanese prices"))} />}
       </Card>
       <TagsCard card={info} />
       <Button title={t("Back")} variant="ghost" onPress={() => router.back()} />

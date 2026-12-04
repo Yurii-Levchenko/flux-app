@@ -14,7 +14,7 @@ import { t, tk, tn } from "../../src/i18n";
 import { tagLabel, useMarks } from "../../src/marks";
 import { portfolioTile } from "../../src/portfolioTiles";
 import { Sheet } from "../../src/Sheet";
-import { comingSoon } from "../../src/toast";
+import { SHOW_SOON, comingSoon } from "../../src/toast";
 import type { CardTag, Category, PortfolioItem } from "../../src/types";
 import { Button, Card, Chip, EmptyState, ErrorBox, IconButton, LargeHeader, Loading, Pill, SearchField, SectionLabel, Segmented, colors, money, styles } from "../../src/ui";
 
@@ -127,7 +127,7 @@ export default function Collection() {
             { value: "cards", label: t("Cards") },
             { value: "slabs", label: t("Slabs") },
             { value: "saved", label: savedTabLabel() },
-            { value: "sealed", label: t("Sealed") },
+            ...(SHOW_SOON ? [{ value: "sealed" as Kind, label: t("Sealed") }] : []),
           ]}
         />
 
@@ -169,8 +169,8 @@ export default function Collection() {
 
         {kind !== "saved" && kind !== "sealed" && (
           <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-            <Chip label={t("All")} active onPress={() => undefined} />
-            <Chip label={t("＋ Binder")} onPress={() => comingSoon(t("Binders"))} />
+            {SHOW_SOON && <Chip label={t("All")} active onPress={() => undefined} />}
+            {SHOW_SOON && <Chip label={t("＋ Binder")} onPress={() => comingSoon(t("Binders"))} />}
             <View style={{ flex: 1 }} />
             {(kind === "cards" || kind === "slabs") && all.length > 0 && (
               <Segmented<Layout>

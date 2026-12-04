@@ -14,6 +14,13 @@ export function toast(text: string): void {
   listener?.(text);
 }
 
+/**
+ * Показувати кнопки функцій, яких ще немає (алерти, біндери, sealed, bulk-скан…).
+ * До захисту 07.12.2026 вимкнено: в основному сценарії (скан → ціна → «чи грейдити» → колекція) не видно заглушок.
+ * Повернути — поставити true.
+ */
+export const SHOW_SOON = false;
+
 /** Для функцій, яких ще немає: чесно кажемо, що вони в роботі. `what` — уже перекладена назва: comingSoon(t("Price alerts")). */
 export function comingSoon(what: string): void {
   toast(t("{what} is coming soon — we're building it.", { what }));

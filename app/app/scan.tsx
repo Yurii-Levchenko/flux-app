@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError, scanCard, warmUp, type PhotoAsset } from "../src/api";
 import { t, tk } from "../src/i18n";
-import { comingSoon, toast } from "../src/toast";
+import { SHOW_SOON, comingSoon, toast } from "../src/toast";
 import type { ScanResponse } from "../src/types";
 import { Button, ErrorBox, Pill, colors, fonts, styles } from "../src/ui";
 
@@ -122,7 +122,7 @@ export default function ScanScreen() {
       {/* Нижня панель: режим, затвор, галерея */}
       {!showSheet && (
         <View style={{ position: "absolute", left: 0, right: 0, bottom: insets.bottom + 24, alignItems: "center", gap: 18 }}>
-          <View style={{ flexDirection: "row", backgroundColor: "rgba(0,0,0,0.5)", borderRadius: 999, padding: 3 }}>
+          {SHOW_SOON && <View style={{ flexDirection: "row", backgroundColor: "rgba(0,0,0,0.5)", borderRadius: 999, padding: 3 }}>
             {(["scan", "bulk"] as Mode[]).map((m) => (
               <Pressable
                 key={m}
@@ -134,7 +134,7 @@ export default function ScanScreen() {
                 </Text>
               </Pressable>
             ))}
-          </View>
+          </View>}
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", width: "80%", maxWidth: 360 }}>
             <RoundButton icon="images-outline" label={t("Choose from photos")} onPress={pickPhoto} big />
             <Pressable

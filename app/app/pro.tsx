@@ -1,7 +1,8 @@
 // Демо-пейвол Mintbinder Pro. Оплата не підключена: кнопка лише показує, що платежі ще не працюють.
+// Відкривається з Home / Settings і один раз після онбордингу (?from=onboarding): тоді є ще «Continue with Free».
 // Ціни — гіпотеза з KB (docs/02_collectibles/COLLECTIBLES_ANALYSIS.md): $7,99/міс або $59,99/рік, trial 7 днів лише на рік.
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -23,11 +24,14 @@ const PERKS: { icon: IconName; title: string; text: string }[] = [
 export default function Pro() {
   const insets = useSafeAreaInsets();
   const [plan, setPlan] = useState<Plan>("year");
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const afterOnboarding = from === "onboarding";
+  const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
   return (
     <View style={[styles.screen, { backgroundColor: "#122F5F" }]}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
-        <Pressable accessibilityLabel={t("Close")} onPress={() => router.back()} style={{ alignSelf: "flex-end", padding: 6 }}>
+        <Pressable accessibilityLabel={t("Close")} onPress={close} hitSlop={10} style={{ alignSelf: "flex-end", padding: 6 }}>
           <Ionicons name="close" size={26} color={colors.cream} />
         </Pressable>
 
@@ -37,6 +41,11 @@ export default function Pro() {
           </View>
           <Pill label="PRO" tone="gold" />
           <Text style={[styles.h1, { color: "#FFFFFF", textAlign: "center", fontSize: 32 }]}>{t(SLOGAN)}</Text>
+          {afterOnboarding && (
+            <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 15, textAlign: "center" }}>
+              {t("Get the most out of every card you scan.")}
+            </Text>
+          )}
         </View>
 
         <View style={{ gap: 14, marginVertical: 10 }}>
@@ -75,6 +84,11 @@ export default function Pro() {
             ? t("Free for 7 days, then $59.99 per year. Cancel anytime in your App Store settings.")
             : t("Cancel anytime in your App Store settings.")}
         </Text>
+        {afterOnboarding && (
+          <Pressable accessibilityRole="button" onPress={close} hitSlop={8} style={{ alignSelf: "center", paddingVertical: 6 }}>
+            <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 15 }}>{t("Continue with Free")}</Text>
+          </Pressable>
+        )}
         <View style={{ flexDirection: "row", justifyContent: "center", gap: 18 }}>
           <Text style={link} onPress={() => comingSoon(t("Purchases"))}>
             {t("Restore")}

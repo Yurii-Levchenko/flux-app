@@ -66,7 +66,7 @@ export default function Pro() {
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: Platform.OS === "ios" ? 16 : insets.top + 8, paddingBottom: insets.bottom + 24, gap: 16 }]}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <View style={{ backgroundColor: "#FFFFFF", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}>
-            <Logo size={24} />
+            <Logo size={24} onLight />
           </View>
           <Pressable accessibilityLabel={t("Close")} onPress={close} hitSlop={10} style={{ padding: 6 }}>
             <Ionicons name="close" size={26} color={colors.cream} />

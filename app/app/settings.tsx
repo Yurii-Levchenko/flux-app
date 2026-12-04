@@ -48,7 +48,7 @@ export default function Settings() {
           <Ionicons name="diamond" size={20} color={colors.gold} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.h3}>Mintbinder Pro</Text>
+          <Text style={styles.h3}>Mintbinder Pro · Trader</Text>
           <Text style={styles.muted}>{t("Unlimited scans, price history")}</Text>
         </View>
         <View style={{ backgroundColor: colors.gold, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 }}>

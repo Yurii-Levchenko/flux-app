@@ -88,17 +88,31 @@ export default function Home() {
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.faint} />
         </Pressable>
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <Tile icon="planet-outline" tint={colors.blue} title={t("Atlas")} text={t("Pokémon, trainers, artists")} onPress={() => router.push("/atlas")} />
-          {SHOW_SOON && <Tile icon="notifications-outline" tint={colors.goldDark} title={t("Alerts")} text={t("Get pinged on price moves")} onPress={() => router.push("/alerts")} />}
-        </View>
+        {SHOW_SOON ? (
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <Tile icon="planet-outline" tint={colors.blue} title={t("Atlas")} text={t("Pokémon, trainers, artists")} onPress={() => router.push("/atlas")} />
+            <Tile icon="notifications-outline" tint={colors.goldDark} title={t("Alerts")} text={t("Get pinged on price moves")} onPress={() => router.push("/alerts")} />
+          </View>
+        ) : (
+          // Без Alerts одна плитка на всю ширину виглядає порожньою — показуємо Atlas рядком, як Events.
+          <Pressable onPress={() => router.push("/atlas")} style={({ pressed }) => [styles.card, { flexDirection: "row", alignItems: "center", gap: 12 }, pressed && { opacity: 0.85 }]}>
+            <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }}>
+              <Ionicons name="planet-outline" size={20} color="#FFFFFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.h3}>{t("Atlas")}</Text>
+              <Text style={styles.muted}>{t("Pokémon, trainers, artists")}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+          </Pressable>
+        )}
 
         <Pressable onPress={() => router.push("/pro")} style={[styles.card, { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.creamSoft }]}>
           <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: colors.hero, alignItems: "center", justifyContent: "center" }}>
             <Ionicons name="diamond" size={20} color={colors.gold} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.h3}>Mintbinder Pro</Text>
+            <Text style={styles.h3}>Mintbinder Pro · Trader</Text>
             <Text style={styles.muted}>{t("Unlimited scans, PSA prices, price history")}</Text>
           </View>
           <Pill label={t("Try Pro")} tone="gold" />

@@ -44,10 +44,14 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         ? await supabase.auth.signUp({ email: address, password })
         : await supabase.auth.signInWithPassword({ email: address, password });
       if (authError) return setError(friendly(authError.message));
+      // Supabase не каже прямо, що email уже зайнятий (захист від перебору): повертає користувача без identities.
+      if (signup && data.user && data.user.identities?.length === 0) return setError(t("This email already has an account. Log in instead."));
       if (!data.session) return setCheckEmail(true); // увімкнено підтвердження email
       // Картки, зібрані без реєстрації, переносимо в акаунт. Не вийшло — не блокуємо вхід.
       await claimDevice().catch(() => undefined);
       finish(reason);
+    } catch {
+      setError(t("No connection to the server. Check your internet and try again."));
     } finally {
       setBusy(false);
     }
@@ -69,7 +73,12 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: 20 }]} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[styles.content, { paddingTop: 20 }]}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets // iOS: клавіатура не перекриває пароль і кнопку
+    >
       <View style={{ alignItems: "center", gap: 8 }}>
         <LogoBadge size={88} />
         <Text style={{ fontFamily: fonts.extrabold, color: colors.goldDark, fontSize: 13, letterSpacing: 1.2, marginTop: 6 }}>
@@ -208,5 +217,6 @@ function friendly(message: string): string {
   if (m.includes("already registered")) return t("This email already has an account. Log in instead.");
   if (m.includes("not confirmed")) return t("Confirm your email first — check your inbox.");
   if (m.includes("rate limit")) return t("Too many attempts. Please wait a minute and try again.");
+  if (m.includes("sending confirmation") || m.includes("not authorized")) return t("We couldn't send the confirmation email. Try again later.");
   return message;
 }

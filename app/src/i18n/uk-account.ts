@@ -171,6 +171,8 @@ export const ukAccount: Record<string, string> = {
   "Free for 7 days, then $59.99 per year. Cancel anytime in your App Store settings.": "7 днів безкоштовно, далі 59,99 $ на рік. Скасувати можна будь-коли в налаштуваннях App Store.",
   "Cancel anytime in your App Store settings.": "Скасувати можна будь-коли в налаштуваннях App Store.",
   "Restore": "Відновити",
+  "Get the most out of every card you scan.": "Отримуйте максимум від кожної відсканованої картки.",
+  "Continue with Free": "Продовжити безкоштовно",
   "Terms": "Умови",
   "Privacy": "Конфіденційність",
 

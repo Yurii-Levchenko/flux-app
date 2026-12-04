@@ -1,5 +1,6 @@
 // Кореневий стек: вкладки + екрани поверх них (картка, сет, сканер, івенти, налаштування, акаунт).
-// Тут же: тема (світла / темна / як у системі), мова (англійська / українська) і онбординг при першому запуску.
+// Тут же: тема (світла / темна / як у системі), мова (англійська / українська) і онбординг при першому запуску,
+// після якого один раз показуємо пейвол Pro (його можна закрити й користуватися безкоштовно).
 import {
   Nunito_400Regular,
   Nunito_600SemiBold,
@@ -96,7 +97,12 @@ export default function RootLayout() {
       <ToastHost />
       {!prefs.onboarded && (
         <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
-          <Onboarding onDone={() => setPref("onboarded", true)} />
+          <Onboarding
+            onDone={() => {
+              setPref("onboarded", true);
+              router.push({ pathname: "/pro", params: { from: "onboarding" } });
+            }}
+          />
         </View>
       )}
     </View>

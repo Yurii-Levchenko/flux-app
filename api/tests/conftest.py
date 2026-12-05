@@ -41,6 +41,9 @@ from app.core.config import settings
 from app.db.models import (
     ActivityEvent,
     CardMark,
+    Chat,
+    ChatMember,
+    ChatMessage,
     Event,
     EventAnnouncement,
     EventAttendee,
@@ -70,6 +73,9 @@ async def _wipe() -> None:
     engine = create_async_engine(settings.database_url, poolclass=NullPool)
     async with engine.begin() as conn:
         for model in (
+            ChatMessage,
+            ChatMember,
+            Chat,
             EventAnnouncement,
             EventCohost,
             EventAttendee,

@@ -82,6 +82,9 @@ export default function RootLayout() {
         <Stack.Screen name="my-events" options={{ title: t("Your Events") }} />
         <Stack.Screen name="user/[handle]" options={{ title: "" }} />
         <Stack.Screen name="friends" options={{ title: t("Friends") }} />
+        <Stack.Screen name="chats/index" options={{ title: t("Chats") }} />
+        <Stack.Screen name="chats/new" options={{ title: t("New chat"), presentation: "modal" }} />
+        <Stack.Screen name="chats/[id]" options={{ title: "" }} />
         <Stack.Screen name="saved" options={{ title: t("Saved cards") }} />
         <Stack.Screen name="history" options={{ title: t("Recently viewed") }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false, presentation: "fullScreenModal" }} />

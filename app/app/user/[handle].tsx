@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 
 import { askToSignIn } from "../../src/authGate";
-import { ApiError, acceptFriend, dropFriendRequest, getUser, removeFriend, requestFriend } from "../../src/api";
+import { ApiError, acceptFriend, createChat, dropFriendRequest, getUser, removeFriend, requestFriend } from "../../src/api";
 import { CardGrid } from "../../src/cards";
 import { EventRow } from "../../src/EventCard";
 import { t, tn } from "../../src/i18n";
@@ -29,6 +29,22 @@ export default function UserScreen() {
     getUser(handle).then(setUser, (e) => setError(e instanceof ApiError && e.status === 404 ? t("No collector with this handle.") : t("Couldn't load the profile.")));
   }, [handle]);
   useFocusEffect(load);
+
+  async function message() {
+    if (!session) {
+      askToSignIn("chats");
+      return;
+    }
+    setBusy(true);
+    try {
+      const chat = await createChat([handle]);
+      router.push(`/chats/${chat.id}`);
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : t("Couldn't start the chat."));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function act(fn: () => Promise<unknown>, done: string) {
     if (!session) {
@@ -88,7 +104,10 @@ export default function UserScreen() {
           <Stat value={user.tagged_cards.length} label={tn(user.tagged_cards.length, "tagged card", "tagged cards")} />
           <Stat value={user.hosting.length} label={tn(user.hosting.length, "event", "events")} />
         </View>
-        <View style={{ alignSelf: "stretch", marginTop: 8 }}>{action}</View>
+        <View style={{ alignSelf: "stretch", marginTop: 8, gap: 8 }}>
+          {action}
+          {user.relation !== "self" && <Button title={t("Message")} icon="chatbubble-outline" variant="secondary" disabled={busy} onPress={message} />}
+        </View>
       </Card>
 
       {user.tagged_cards.length > 0 && (

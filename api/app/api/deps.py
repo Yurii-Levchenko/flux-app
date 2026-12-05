@@ -19,6 +19,7 @@ from app.core.rate_limit import RateLimiter
 from app.db.session import get_session
 from app.observability import metrics
 from app.observability.context import user_ref, user_ref_var
+from app.repositories.chats import ChatRepository
 from app.repositories.events import EventRepository
 from app.repositories.portfolio import PortfolioRepository
 from app.repositories.scans import ScanLogRepository
@@ -27,6 +28,7 @@ from app.repositories.users import UserRepository
 from app.schemas import TcgCategory
 from app.services.account import AccountService
 from app.services.activity import DbActivityTracker, Event
+from app.services.chats import ChatService
 from app.services.events import EventService
 from app.services.grading import GradeAdviceService
 from app.services.portfolio import PortfolioService
@@ -289,3 +291,10 @@ SetsServiceDep = Annotated[SetsService, Depends(get_sets_service)]
 AccountServiceDep = Annotated[AccountService, Depends(get_account_service)]
 EventServiceDep = Annotated[EventService, Depends(get_event_service)]
 SocialServiceDep = Annotated[SocialService, Depends(get_social_service)]
+
+
+def get_chat_service(session: SessionDep) -> ChatService:
+    return ChatService(ChatRepository(session), ProfileRepository(session), DbActivityTracker(session))
+
+
+ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]

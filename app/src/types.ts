@@ -200,6 +200,20 @@ export type EventInput = {
   cover: Cover;
 };
 
+// ---------- Чати ----------
+export type ChatMessage = { id: number; sender: Profile; body: string; created_at: string; mine: boolean };
+export type Chat = {
+  id: number;
+  is_group: boolean;
+  /** Назва групи або ім'я співрозмовника. */
+  title: string;
+  /** Інші учасники, без мене. */
+  members: Profile[];
+  last_message: ChatMessage | null;
+  unread: number;
+  updated_at: string;
+};
+
 export type CityCount = { city: string; count: number; lat: number; lng: number };
 
 export type PublicProfile = UserOut & { friends_count: number; tagged_cards: CardMark[]; hosting: EventSummary[] };

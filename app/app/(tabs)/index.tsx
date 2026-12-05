@@ -7,6 +7,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { warmUp } from "../../src/api";
 import { Logo, SLOGAN } from "../../src/brand";
 import { CardGrid } from "../../src/cards";
+import { useUnreadChats } from "../../src/chats";
 import { useCollection } from "../../src/collection";
 import { useHistory, viewedTile } from "../../src/history";
 import { t, tn } from "../../src/i18n";
@@ -19,6 +20,7 @@ export default function Home() {
   const items = data?.items ?? [];
   const viewed = useHistory();
   const cardsCount = data?.cards_count ?? 0;
+  const unreadChats = useUnreadChats();
   useEffect(warmUp, []); // будимо сервер, поки людина роздивляється головний екран
 
   return (
@@ -29,6 +31,7 @@ export default function Home() {
         right={
           <>
             <IconButton icon="search" label={t("Search cards")} onPress={() => router.push("/search")} />
+            <IconButton icon="chatbubbles-outline" label={t("Chats")} badge={unreadChats > 0} onPress={() => router.push("/chats")} />
             {SHOW_SOON && <IconButton icon="notifications-outline" label={t("Price alerts")} onPress={() => router.push("/alerts")} />}
             <IconButton icon="settings-outline" label={t("Settings")} onPress={() => router.push("/settings")} />
           </>

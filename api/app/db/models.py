@@ -1,11 +1,12 @@
 """ORM-моделі. Змінив модель — створи міграцію: `alembic revision --autogenerate -m "що змінено"`."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import (
     JSON,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -325,3 +326,24 @@ class ChatMessage(Base):
     sender_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     body: Mapped[str] = mapped_column(String(2000))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
+
+
+class PriceSnapshot(Base):
+    """Щоденний знімок ринкової ціни картки (історія цін для Trader). Без користувачів — лише картка, день і ціна.
+
+    Один рядок = одне джерело й варіант (TCGplayer holofoil, Cardmarket normal…) за день; повтор за той самий
+    день не записуємо. Збирається з переглядів /price і щоденним проходом по колекціях і вішлістах."""
+
+    __tablename__ = "price_snapshots"
+    __table_args__ = (
+        # Він же — індекс для вибірки історії картки за датою (card_id, day — перші колонки).
+        UniqueConstraint("card_id", "day", "source", "variant", name="uq_price_snapshots_card_day_source_variant"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    card_id: Mapped[str] = mapped_column(String(64))
+    day: Mapped[date] = mapped_column(Date)
+    source: Mapped[str] = mapped_column(String(64))
+    variant: Mapped[str] = mapped_column(String(40))
+    currency: Mapped[str] = mapped_column(String(3))
+    market: Mapped[float] = mapped_column(Money)

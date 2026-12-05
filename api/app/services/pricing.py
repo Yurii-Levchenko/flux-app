@@ -7,7 +7,7 @@ from typing import Any
 
 from app.core.errors import AppError, NotFoundError
 from app.integrations.tcgdex import Card, TcgdexClient
-from app.schemas import PricePoint, PriceResponse, TcgCategory
+from app.schemas import CardmarketTrend, PricePoint, PriceResponse, TcgCategory
 from app.services.ports import GradedPriceProvider, GradedPrices, PriceProvider, SetCatalog
 from app.services.sets import require_catalog
 
@@ -57,8 +57,26 @@ def parse_price(card_id: str, card: Card) -> PriceResponse:
         image=card_image(card),
         raw=raw,
         graded=None,
+        trend=cardmarket_trend(pricing.get("cardmarket") or {}),
         notes=notes,
     )
+
+
+TREND_FIELDS = ("avg1", "avg7", "avg30", "trend")
+TREND_MIN_VALUES = 2  # з однієї ціни тренду не видно
+
+
+def cardmarket_trend(cm: dict[str, Any]) -> CardmarketTrend | None:
+    """Середні ціни Cardmarket за 1 / 7 / 30 днів — короткий тренд, доступний одразу, без власної історії.
+
+    Якщо звичайних цін немає, беремо голо-варіант (`avg7-holo`…) — у старих голо-карток лише вони."""
+    for suffix in ("", "-holo"):
+        values = {f: cm.get(f + suffix) for f in TREND_FIELDS}
+        if sum(v is not None for v in values.values()) >= TREND_MIN_VALUES:
+            return CardmarketTrend(
+                source=CARDMARKET, currency=cm.get("unit", "EUR"), updated=cm.get("updated"), **values
+            )
+    return None
 
 
 def card_image(card: Card) -> str | None:

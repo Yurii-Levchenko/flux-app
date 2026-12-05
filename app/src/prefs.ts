@@ -17,10 +17,14 @@ export type Prefs = {
   targetReached: boolean;
   priceAlerts: boolean;
   sounds: boolean;
+  /** Тариф. Оплата — демо: кнопка на пейволі вмикає тариф на цьому пристрої, нічого не списуючи. */
+  plan: Plan;
 };
 
+export type Plan = "free" | "pro" | "trader";
+
 const KEY = "mintbinder.prefs";
-const DEFAULTS: Prefs = { theme: "system", language: "en", languageChosen: false, onboarded: false, currency: "USD", dailySummary: false, targetReached: true, priceAlerts: true, sounds: true };
+const DEFAULTS: Prefs = { theme: "system", language: "en", languageChosen: false, onboarded: false, currency: "USD", dailySummary: false, targetReached: true, priceAlerts: true, sounds: true, plan: "free" };
 
 let current: Prefs = DEFAULTS;
 let loading: Promise<Prefs> | null = null;

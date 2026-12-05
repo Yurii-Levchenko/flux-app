@@ -50,6 +50,7 @@ from app.db.models import (
     EventCohost,
     Friendship,
     PortfolioItem,
+    PriceSnapshot,
     Profile,
     ScanLog,
     User,
@@ -86,6 +87,7 @@ async def _wipe() -> None:
             ActivityEvent,
             ScanLog,
             PortfolioItem,
+            PriceSnapshot,
             User,
         ):
             await conn.execute(delete(model))

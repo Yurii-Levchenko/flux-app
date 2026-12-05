@@ -18,7 +18,8 @@ Extract only what is printed or clearly visible on the card:
 - category: "pokemon", "sports" or "other";
 - name: the card name (Pokémon cards) or the player's name (sports cards), exactly as printed in the card's own
   language and script — do not translate (a Japanese card keeps its Japanese name, e.g. "リーリエのピッピex");
-- name_en: for a non-English card, the official English name of that card (e.g. "Lillie's Clefairy ex"), else null;
+- name_en: for a non-English card, the official English name of that Pokémon card (e.g. "Lillie's Clefairy ex"),
+  only if you are sure of the translation; otherwise null;
 - language: the card's language code ("en", "ja", ...);
 - set_code: the small set code printed at the bottom left (e.g. "sv3", "SV9", "PAL"), without the regulation mark;
 - hp: the HP number printed at the top right (Pokémon cards);

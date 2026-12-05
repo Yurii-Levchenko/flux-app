@@ -196,7 +196,6 @@ function ScanResult({ result }: { result: ScanResponse }) {
           {r.name ?? t("Unknown card")}
           {r.number ? ` · ${r.number}` : ""}
         </Text>
-        {r.name_en && r.name_en !== r.name && <Text style={styles.body}>{r.name_en}</Text>}
         <Text style={styles.muted}>
           {[r.set_name, r.year, r.is_graded ? `${r.grade_company} ${r.grade}` : null].filter(Boolean).join(" · ")}
         </Text>

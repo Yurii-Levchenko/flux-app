@@ -384,7 +384,7 @@ class TestJapaneseCatalog:
 
     @pytest.mark.anyio
     async def test_japanese_name_without_set_searches_japanese_catalog(self, requests: list[httpx.Request]) -> None:
-        reading = CardReading(category="pokemon", name="キラフロルex", number="065/108", confidence=1)
+        reading = CardReading(category="pokemon", name="キラフロル ex", number="065/108", confidence=1)
         candidates = await ja_catalog(requests).find_candidates(reading)
         assert [(c.id, c.lang, c.set_name) for c in candidates] == [("SV3-065", "ja", "黒炎の支配者")]
 

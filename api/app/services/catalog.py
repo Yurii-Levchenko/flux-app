@@ -49,7 +49,9 @@ class TcgdexCatalog:
             return []
         name: str | None = reading.name
         if is_japanese_card(reading):
-            if self._japanese and (found := await self._japanese.find_in_catalog(reading, reading.name, limit)):
+            # У японських назвах пробілів немає ('ブロロロームex'), а модель інколи ставить 'ブロロローム ex'.
+            ja_name = "".join(reading.name.split()) if is_japanese(reading.name) else reading.name
+            if self._japanese and (found := await self._japanese.find_in_catalog(reading, ja_name, limit)):
                 return found
             # Англійський каталог японських назв не знає — лише англійська назва від моделі.
             name = reading.name_en if reading.name_en or is_japanese(reading.name) else reading.name

@@ -1,13 +1,13 @@
 // Акаунт: хто я (гість або акаунт), розмір колекції, вихід, видалення акаунта. Копію даних видаємо на запит (див. Privacy).
 import { useFocusEffect, router } from "expo-router";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Alert, Platform, ScrollView, Text, View } from "react-native";
+import { Alert, Platform, ScrollView, Text, View } from "react-native";
 
 import { ApiError, deleteAccount, getMe } from "../src/api";
 import { t } from "../src/i18n";
 import { supabase, useSession } from "../src/supabase";
 import type { Me } from "../src/types";
-import { Button, ErrorBox, colors, shortDate, styles } from "../src/ui";
+import { Button, ErrorBox, Loading, colors, shortDate, styles } from "../src/ui";
 
 function confirmDelete(): Promise<boolean> {
   const text = t("This deletes your account and your whole collection. It can't be undone.");
@@ -67,7 +67,7 @@ export default function ProfileScreen() {
   if (session === undefined) {
     return (
       <View style={[styles.screen, { justifyContent: "center", alignItems: "center" }]}>
-        <ActivityIndicator color={colors.navy} size="large" />
+        <Loading />
       </View>
     );
   }

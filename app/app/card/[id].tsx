@@ -15,6 +15,7 @@ import { t, tk } from "../../src/i18n";
 import { TAGS, toggleSaved, toggleTag, useMarks, type CardInfo } from "../../src/marks";
 import { useMoney } from "../../src/currency";
 import { usePrefs } from "../../src/prefs";
+import { MarketSpread } from "../../src/MarketSpread";
 import { PriceHistory } from "../../src/PriceHistory";
 import { SHOW_SOON, comingSoon, toast } from "../../src/toast";
 import type { Category, GradeAdvice, PricePoint, PriceResponse } from "../../src/types";
@@ -203,6 +204,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
             </Card>
           )}
 
+          <MarketSpread raw={price.raw} />
           {category === "pokemon" && <PriceHistory cardId={id} trend={price.trend} />}
 
           {price.graded && Object.keys(price.graded).length > 0 && (

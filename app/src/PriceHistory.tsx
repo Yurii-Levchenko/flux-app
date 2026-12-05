@@ -25,6 +25,13 @@ const PERIODS = [
 ] as const;
 const CHART_HEIGHT = 110;
 const MASK = "•••";
+const AXIS_WIDTH = 44; // місце зліва під ціни ліній сітки
+
+/** Коротка ціна для осі: від 100 — без копійок. */
+function axisMoney(v: number, currency?: string): string {
+  const text = money(v >= 100 ? Math.round(v) : v, currency);
+  return v >= 100 ? text.replace(/[.,]00(?=\D*$)/, "") : text; // money завжди дає копійки: «€361.00» → «€361»
+}
 const YEAR = 365;
 const DAY_MS = 86_400_000;
 
@@ -108,8 +115,8 @@ export function PriceHistory({ cardId, trend }: { cardId: string; trend: Cardmar
         )}
         {shown && shown.length >= 2 ? (
           <>
-            <LineChart values={shown.map((p) => p.value)} positions={positionsOf(shown)} dashedUntil={demoCount} currency={trend?.currency} locked={locked} />
-            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+            <LineChart values={shown.map((p) => p.value)} days={shown.map((p) => p.day)} positions={positionsOf(shown)} dashedUntil={demoCount} currency={trend?.currency} locked={locked} />
+            <View style={{ flexDirection: "row", justifyContent: "space-between", paddingLeft: AXIS_WIDTH }}>
               <Text style={[styles.muted, { fontSize: 11 }]}>{shortDate(shown[0].day)}</Text>
               <Text style={[styles.muted, { fontSize: 11 }]}>{shortDate(shown[shown.length - 1].day)}</Text>
             </View>
@@ -119,8 +126,8 @@ export function PriceHistory({ cardId, trend }: { cardId: string; trend: Cardmar
           <Text style={styles.muted}>{t("Loading…")}</Text>
         ) : points.length >= 2 ? (
           <>
-            <LineChart values={points.map((p) => p.market)} currency={series?.currency} locked={locked} />
-            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+            <LineChart values={points.map((p) => p.market)} days={points.map((p) => p.day)} currency={series?.currency} locked={locked} />
+            <View style={{ flexDirection: "row", justifyContent: "space-between", paddingLeft: AXIS_WIDTH }}>
               <Text style={[styles.muted, { fontSize: 11 }]}>{shortDate(points[0].day)}</Text>
               <Text style={[styles.muted, { fontSize: 11 }]}>{shortDate(points[points.length - 1].day)}</Text>
             </View>
@@ -254,26 +261,42 @@ function LineChart({
   currency,
   locked,
   positions,
+  days,
   dashedUntil = 0,
 }: {
   values: number[];
+  /** Дати точок (ISO) — для підказки з ціною за дотиком. */
+  days?: string[];
   labels?: string[];
   currency?: string;
   locked: boolean;
   /** Частки ширини 0…1 для кожної точки; без них — рівномірно. */
   positions?: number[];
-  /** Перші N точок — демо: малюємо пунктиром і не беремо в мін./макс. підпису. */
+  /** Перші N точок — демо: малюємо пунктиром, у підказці — позначка «демо». */
   dashedUntil?: number;
 }) {
   const [width, setWidth] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
   const gradientId = `fill-${useId().replace(/:/g, "")}`;
   const min = Math.min(...values);
   const max = Math.max(...values);
   const pad = 8; // щоб товста лінія й точки не обрізались по краях
   const n = values.length;
+  const daily = !labels; // щоденний ряд: ціни на лініях сітки зліва й підказка за дотиком
+  const left = daily ? AXIS_WIDTH : 0;
   const x = (i: number) =>
-    labels ? ((i + 0.5) * width) / n : pad + (width - 2 * pad) * (positions ? positions[i] : i / Math.max(1, n - 1));
+    labels ? ((i + 0.5) * width) / n : left + pad + (width - left - 2 * pad) * (positions ? positions[i] : i / Math.max(1, n - 1));
   const y = (v: number) => (max === min ? CHART_HEIGHT / 2 : pad + (CHART_HEIGHT - 2 * pad) * (1 - (v - min) / (max - min)));
+  // Ціна, якій відповідає висота h (обернена до y): підписи ліній сітки.
+  const valueAt = (h: number) => min + ((max - min) * (CHART_HEIGHT - pad - h)) / (CHART_HEIGHT - 2 * pad);
+  const grid = max === min ? [0.5] : [0.25, 0.5, 0.75];
+  const sel = picked !== null && picked < n ? picked : null; // після зміни періоду точок менше — стару позначку відкидаємо
+  const pick = (lx: number) => {
+    let best = 0;
+    for (let i = 1; i < n; i++) if (Math.abs(x(i) - lx) < Math.abs(x(best) - lx)) best = i;
+    setPicked(best);
+  };
+  const touchable = daily && !locked;
   const path = (from: number, to: number) =>
     values
       .slice(from, to)
@@ -283,24 +306,32 @@ function LineChart({
   // Пунктир до першої справжньої точки включно — щоб дві лінії зійшлися без розриву.
   const demoLine = dashedUntil > 0 ? path(0, Math.min(n, dashedUntil + 1)) : "";
   const realLine = dashedUntil > 0 ? path(Math.min(dashedUntil, n - 1), n) : line;
-  const real = values.slice(Math.min(dashedUntil, n - 1));
   const area = `${line} L${x(n - 1).toFixed(1)},${CHART_HEIGHT} L${x(0).toFixed(1)},${CHART_HEIGHT} Z`;
   const stroke = locked ? colors.faint : colors.navy;
   const dots = labels ? values.map((_, i) => i) : [n - 1];
 
   return (
     <View style={{ gap: 6 }}>
-      <View style={{ height: CHART_HEIGHT }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <View
+        style={{ height: CHART_HEIGHT }}
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        onStartShouldSetResponder={() => touchable}
+        onMoveShouldSetResponder={() => touchable}
+        onResponderGrant={(e) => pick(e.nativeEvent.locationX)}
+        onResponderMove={(e) => pick(e.nativeEvent.locationX)}
+      >
+        {/* pointerEvents none — дотики ловить обгортка, тож locationX рахується від її лівого краю. */}
         {width > 0 && (
-          <Svg width={width} height={CHART_HEIGHT}>
+          <View pointerEvents="none">
+            <Svg width={width} height={CHART_HEIGHT}>
             <Defs>
               <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                 <Stop offset="0" stopColor={locked ? colors.faint : colors.blue} stopOpacity={0.35} />
                 <Stop offset="1" stopColor={locked ? colors.faint : colors.blue} stopOpacity={0} />
               </LinearGradient>
             </Defs>
-            {[0.25, 0.5, 0.75].map((f) => (
-              <Line key={f} x1={0} x2={width} y1={CHART_HEIGHT * f} y2={CHART_HEIGHT * f} stroke={colors.border} strokeWidth={1} strokeDasharray="4 4" />
+            {grid.map((f) => (
+              <Line key={f} x1={left} x2={width} y1={CHART_HEIGHT * f} y2={CHART_HEIGHT * f} stroke={colors.border} strokeWidth={1} strokeDasharray="4 4" />
             ))}
             <Path d={area} fill={`url(#${gradientId})`} />
             {demoLine ? <Path d={demoLine} fill="none" stroke={colors.faint} strokeWidth={2} strokeDasharray="5 4" strokeLinejoin="round" /> : null}
@@ -308,7 +339,20 @@ function LineChart({
             {dots.map((i) => (
               <Circle key={i} cx={x(i)} cy={y(values[i])} r={4.5} fill={locked ? colors.faint : colors.gold} stroke={stroke} strokeWidth={2} />
             ))}
-          </Svg>
+            {sel !== null && (
+              <>
+                <Line x1={x(sel)} x2={x(sel)} y1={0} y2={CHART_HEIGHT} stroke={colors.faint} strokeWidth={1} />
+                <Circle cx={x(sel)} cy={y(values[sel])} r={5} fill={colors.gold} stroke={colors.navy} strokeWidth={2} />
+              </>
+            )}
+            </Svg>
+            {daily &&
+              grid.map((f) => (
+                <Text key={f} numberOfLines={1} style={[styles.muted, { position: "absolute", left: 0, width: AXIS_WIDTH - 4, top: CHART_HEIGHT * f - 7, fontSize: 10 }]}>
+                  {locked ? MASK : axisMoney(valueAt(CHART_HEIGHT * f), currency)}
+                </Text>
+              ))}
+          </View>
         )}
       </View>
       {labels ? (
@@ -322,7 +366,17 @@ function LineChart({
         </View>
       ) : (
         <Text style={[styles.muted, { fontSize: 11 }]}>
-          {locked ? MASK : t("Low {low} · high {high}", { low: money(Math.min(...real), currency), high: money(Math.max(...real), currency) })}
+          {locked ? (
+            MASK
+          ) : sel !== null ? (
+            <>
+              <Text style={{ fontFamily: fonts.extrabold, fontSize: 13, color: colors.text }}>{money(values[sel], currency)}</Text>
+              {days?.[sel] ? `  ·  ${shortDate(days[sel])}` : ""}
+              {sel < dashedUntil ? `  ·  ${t("demo")}` : ""}
+            </>
+          ) : (
+            t("Tap the chart to see the price on a day")
+          )}
         </Text>
       )}
     </View>

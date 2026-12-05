@@ -110,7 +110,7 @@ def tcgdex_handler(requests: list[httpx.Request]) -> Handler:
 def make_client(handler: Handler) -> TcgdexClient:
     http = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="https://tcgdex.test")
     cache: TTLCache[Card | None] = TTLCache(ttl_seconds=60)
-    return TcgdexClient(http, cache)
+    return TcgdexClient(http, cache, retry_delays=(0, 0))
 
 
 @pytest.fixture
@@ -381,8 +381,8 @@ def ja_handler(requests: list[httpx.Request]) -> Handler:
 def ja_clients(requests: list[httpx.Request]) -> tuple[TcgdexClient, TcgdexClient]:
     """Англійський і японський клієнти, як у container.py: спільний HTTP, окремі кеші."""
     http = httpx.AsyncClient(transport=httpx.MockTransport(ja_handler(requests)), base_url="https://tcgdex.test")
-    en = TcgdexClient(http, TTLCache(ttl_seconds=60))
-    return en, TcgdexClient(http, TTLCache(ttl_seconds=60), "https://tcgdex.test/ja/")
+    en = TcgdexClient(http, TTLCache(ttl_seconds=60), retry_delays=())
+    return en, TcgdexClient(http, TTLCache(ttl_seconds=60), "https://tcgdex.test/ja/", retry_delays=())
 
 
 def ja_catalog(requests: list[httpx.Request]) -> TcgdexCatalog:
@@ -467,3 +467,32 @@ class TestJapanesePrices:
 def test_usd_from_eur_keeps_existing_usd() -> None:
     raw = parse_price("base1-4", CHARIZARD).raw
     assert usd_from_eur(raw, 1.2) == []
+
+
+@pytest.mark.anyio
+async def test_transient_503_is_retried() -> None:
+    statuses = iter([503, 502, 200])
+    calls: list[str] = []
+
+    def flaky(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        status = next(statuses)
+        return httpx.Response(status, json=CHARIZARD) if status == 200 else httpx.Response(status)
+
+    card = await make_client(flaky).get_card("base1-4")
+    assert card is not None
+    assert card["name"] == "Charizard"
+    assert len(calls) == 3
+
+
+@pytest.mark.anyio
+async def test_persistent_503_is_upstream_error_after_retries() -> None:
+    calls: list[str] = []
+
+    def down(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        return httpx.Response(503)
+
+    with pytest.raises(UpstreamError, match="503"):
+        await make_client(down).get_card("base1-4")
+    assert len(calls) == 3  # перша спроба + 2 повтори

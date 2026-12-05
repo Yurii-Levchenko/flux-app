@@ -64,6 +64,7 @@ export function MarketSpread({ raw }: { raw: PricePoint[] }) {
           <Text style={{ fontFamily: fonts.extrabold, fontSize: 15, color: pct > 0 ? colors.up : colors.faint }}>{`+${pct}%`}</Text>
         )}
       </View>
+      <Text style={[styles.muted, { marginTop: -8 }]}>{t("The same card costs differently in the US and Europe. Buy where it's cheaper, sell where it's higher.")}</Text>
 
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
         {column(buy, t("Buy on"), "flex-start")}

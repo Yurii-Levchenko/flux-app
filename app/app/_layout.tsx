@@ -9,13 +9,7 @@ import {
   Nunito_900Black,
   useFonts,
 } from "@expo-google-fonts/nunito";
-import {
-  Urbanist_400Regular,
-  Urbanist_600SemiBold,
-  Urbanist_700Bold,
-  Urbanist_800ExtraBold,
-  Urbanist_900Black,
-} from "@expo-google-fonts/urbanist";
+import { Manrope_400Regular, Manrope_600SemiBold, Manrope_700Bold, Manrope_800ExtraBold } from "@expo-google-fonts/manrope";
 import { Stack, router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
@@ -37,12 +31,11 @@ export default function RootLayout() {
     Nunito_700Bold,
     Nunito_800ExtraBold,
     Nunito_900Black,
-    // Urbanist — експеримент на сторінці картки (applyFont).
-    Urbanist_400Regular,
-    Urbanist_600SemiBold,
-    Urbanist_700Bold,
-    Urbanist_800ExtraBold,
-    Urbanist_900Black,
+    // Manrope — експеримент на сторінці картки (applyFont).
+    Manrope_400Regular,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+    Manrope_800ExtraBold,
   });
   const [ready, setReady] = useState(prefsLoaded());
   const prefs = usePrefs();

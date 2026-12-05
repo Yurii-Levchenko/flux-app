@@ -37,11 +37,11 @@ const COMPANIES = ["PSA", "BGS", "CGC"];
 const GRADES = ["10", "9.5", "9", "8"];
 
 export default function CardScreen() {
-  // Експеримент: сторінка картки — шрифтом Urbanist. Вмикаємо до першого рендера, на фокусі; на виході — назад Nunito.
-  useState(() => applyFont("urbanist"));
+  // Експеримент: сторінка картки — шрифтом Manrope. Вмикаємо до першого рендера, на фокусі; на виході — назад Nunito.
+  useState(() => applyFont("manrope"));
   useFocusEffect(
     useCallback(() => {
-      applyFont("urbanist");
+      applyFont("manrope");
       return () => applyFont("nunito");
     }, []),
   );

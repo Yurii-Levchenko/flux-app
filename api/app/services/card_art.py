@@ -7,7 +7,7 @@ SV9 «バトルパートナーズ» 033 з тим самим артом. Той 
 
 import logging
 
-from app.core.cache import TTLCache
+from app.core.cache import Cache
 from app.core.errors import UpstreamError
 from app.integrations.tcgdex import Card, TcgdexClient
 from app.services.pricing import card_image
@@ -21,7 +21,7 @@ SameArt = tuple[str, str] | None  # (URL фото, підпис джерела) 
 
 
 class SameArtImages:
-    def __init__(self, tcgdex: TcgdexClient, cache: TTLCache[SameArt]) -> None:
+    def __init__(self, tcgdex: TcgdexClient, cache: Cache[SameArt]) -> None:
         self._tcgdex = tcgdex
         self._cache = cache
 

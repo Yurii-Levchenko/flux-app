@@ -7,7 +7,7 @@
 from datetime import UTC, datetime
 from typing import Any
 
-from app.core.cache import TTLCache
+from app.core.cache import Cache, CacheFactory, memory_caches
 from app.core.errors import NotFoundError
 from app.domain.set_codes import set_code
 from app.domain.valuation import pick_price
@@ -41,11 +41,13 @@ class TcgdexSetCatalog:
 
     source = TCGDEX
 
-    def __init__(self, tcgdex: TcgdexClient, ttl_seconds: float, max_entries: int) -> None:
+    def __init__(
+        self, tcgdex: TcgdexClient, ttl_seconds: float, max_entries: int, *, caches: CacheFactory = memory_caches
+    ) -> None:
         self._tcgdex = tcgdex
         self._prices = TcgdexPriceProvider(tcgdex)
-        self._sets: TTLCache[list[SetBrief]] = TTLCache(ttl_seconds, 1)
-        self._set: TTLCache[Any] = TTLCache(ttl_seconds, max_entries)
+        self._sets: Cache[list[SetBrief]] = caches("pokemon:sets", list[SetBrief], ttl_seconds, 1)
+        self._set: Cache[Any] = caches("pokemon:set", Any, ttl_seconds, max_entries)
 
     async def list_sets(self) -> list[SetBrief]:
         return await self._sets.get_or_load(SETS_KEY, self._load_sets)
@@ -102,15 +104,19 @@ class JustTcgCatalog:
         max_entries: int,
         *,
         images: CardImageProvider | None = None,
+        caches: CacheFactory = memory_caches,
     ) -> None:
         self._client = client
         self._images = images  # фото й обкладинки з іншого джерела (One Piece, Magic); JustTCG їх не дає
         self._category = category
         self._game = JUSTTCG_GAMES[category]
         self._page_size = page_size
-        self._sets: TTLCache[list[SetBrief]] = TTLCache(ttl_seconds, 1)
-        self._pages: TTLCache[CardPage] = TTLCache(ttl_seconds, max_entries)
-        self._prices: TTLCache[PriceResponse | None] = TTLCache(ttl_seconds, max_entries)
+        ns = f"justtcg:{category}"
+        self._sets: Cache[list[SetBrief]] = caches(f"{ns}:sets", list[SetBrief], ttl_seconds, 1)
+        self._pages: Cache[CardPage] = caches(f"{ns}:pages", CardPage, ttl_seconds, max_entries)
+        self._prices: Cache[PriceResponse | None] = caches(
+            f"{ns}:prices", PriceResponse | None, ttl_seconds, max_entries
+        )
 
     async def list_sets(self) -> list[SetBrief]:
         sets = await self._sets.get_or_load(SETS_KEY, self._load_sets)

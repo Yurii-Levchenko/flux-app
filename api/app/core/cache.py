@@ -11,7 +11,7 @@ import asyncio
 import time
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable
-from typing import Protocol
+from typing import Any, Protocol
 
 
 class AsyncCache[V](Protocol):
@@ -47,8 +47,9 @@ class TTLCache[V]:
         self._data.move_to_end(key)
         return True, value
 
-    def set(self, key: str, value: V) -> None:
-        self._data[key] = (self._clock() + self._ttl, value)
+    def set(self, key: str, value: V, ttl_seconds: float | None = None) -> None:
+        """`ttl_seconds` — інший строк для цього запису (напр. коротший для застарілої відповіді)."""
+        self._data[key] = (self._clock() + (self._ttl if ttl_seconds is None else ttl_seconds), value)
         self._data.move_to_end(key)
         while len(self._data) > self._max:
             self._data.popitem(last=False)
@@ -74,3 +75,22 @@ class TTLCache[V]:
             return value
         finally:
             del self._inflight[key]
+
+
+class Cache[V](AsyncCache[V], Protocol):
+    """Кеш, яким користуються сервіси: TTLCache (лише пам'ять) або TieredCache (пам'ять + Postgres)."""
+
+    def get(self, key: str) -> V | None: ...
+
+    def set(self, key: str, value: V) -> None: ...
+
+
+class CacheFactory(Protocol):
+    """Створює кеш за назвою. `value_type` потрібен постійному кешу, щоб зберегти значення в JSON і прочитати назад."""
+
+    def __call__(self, name: str, value_type: Any, ttl_seconds: float, max_entries: int) -> Cache[Any]: ...
+
+
+def memory_caches(name: str, value_type: Any, ttl_seconds: float, max_entries: int) -> Cache[Any]:  # noqa: ARG001
+    """Типова фабрика: кеш лише в пам'яті процесу (тести, локальний запуск без БД-кешу)."""
+    return TTLCache(ttl_seconds, max_entries)

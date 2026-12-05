@@ -87,6 +87,8 @@ class Settings(BaseSettings):
     eur_usd_rate: float = Field(default=1.16, ge=0)
     price_cache_ttl_seconds: int = 86400
     card_cache_max_entries: int = 10_000
+    # Постійний кеш карток і цін у Postgres (cache_entries): переживає сон і перезапуск сервера.
+    db_cache: bool = True
     # Ціни PSA 9 / PSA 10 (ADR-0013). Без ключа — graded = null з поясненням у notes.
     pokemonpricetracker_api_key: SecretStr | None = None
     pokemonpricetracker_base_url: str = "https://www.pokemonpricetracker.com/api/v2"

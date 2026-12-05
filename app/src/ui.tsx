@@ -104,36 +104,13 @@ export function applyTheme(name: ThemeName): void {
   styles = makeStyles(colors);
 }
 
-const FONT_FAMILIES = {
-  nunito: {
-    regular: "Nunito_400Regular",
-    semibold: "Nunito_600SemiBold",
-    bold: "Nunito_700Bold",
-    extrabold: "Nunito_800ExtraBold",
-    black: "Nunito_900Black",
-  },
-  // У Manrope найжирніший — 800, тож black = extrabold.
-  manrope: {
-    regular: "Manrope_400Regular",
-    semibold: "Manrope_600SemiBold",
-    bold: "Manrope_700Bold",
-    extrabold: "Manrope_800ExtraBold",
-    black: "Manrope_800ExtraBold",
-  },
+export const fonts = {
+  regular: "Nunito_400Regular",
+  semibold: "Nunito_600SemiBold",
+  bold: "Nunito_700Bold",
+  extrabold: "Nunito_800ExtraBold",
+  black: "Nunito_900Black",
 };
-export type FontName = keyof typeof FONT_FAMILIES;
-
-export const fonts = { ...FONT_FAMILIES.nunito };
-let fontName: FontName = "nunito";
-
-/** Експеримент: інший шрифт для окремого екрана (сторінка картки — Manrope). Як і тема — живі прив'язки:
- *  міняємо значення `fonts` і перебудовуємо `styles`; усе, що рендериться після виклику, бере новий шрифт. */
-export function applyFont(name: FontName): void {
-  if (name === fontName) return;
-  fontName = name;
-  Object.assign(fonts, FONT_FAMILIES[name]);
-  styles = makeStyles(colors);
-}
 
 export function money(value: number | null | undefined, currency = "USD"): string {
   if (value === null || value === undefined) return "—";

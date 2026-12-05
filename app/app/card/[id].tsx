@@ -13,11 +13,12 @@ import { refreshCollection, useCollection } from "../../src/collection";
 import { recordView } from "../../src/history";
 import { t, tk } from "../../src/i18n";
 import { TAGS, toggleSaved, toggleTag, useMarks, type CardInfo } from "../../src/marks";
+import { useMoney } from "../../src/currency";
 import { usePrefs } from "../../src/prefs";
 import { PriceHistory } from "../../src/PriceHistory";
 import { SHOW_SOON, comingSoon, toast } from "../../src/toast";
 import type { Category, GradeAdvice, PricePoint, PriceResponse } from "../../src/types";
-import { Button, Card, Chip, ErrorBox, HeaderAction, IconButton, Loading, Pill, colors, fonts, money, shortDate, styles } from "../../src/ui";
+import { Button, Card, Chip, ErrorBox, HeaderAction, IconButton, Loading, Pill, colors, fonts, shortDate, styles } from "../../src/ui";
 
 // Ціни PSA 9/10 бекенд бере сам (Pokémon — PokemonPriceTracker, спорт — CardSight AI).
 // Імовірності й вартість грейдингу — типові значення [гіпотеза].
@@ -42,6 +43,7 @@ export default function CardScreen() {
 
 function CardDetail({ id, category }: { id: string; category: Category }) {
   const prefs = usePrefs();
+  const fmt = useMoney();
   const { data: collection } = useCollection();
   const [price, setPrice] = useState<PriceResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,9 +81,10 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
   );
   const usd = price?.raw.find((p) => p.currency === "USD" && p.market !== null);
   const eur = price?.raw.find((p) => p.currency === "EUR" && p.market !== null);
-  // Головна ціна — у валюті з налаштувань; якщо такої немає, показуємо іншу.
-  const headline: PricePoint | undefined = prefs.currency === "EUR" ? eur ?? usd : usd ?? eur;
-  const sources = price?.raw.filter((p) => p.market !== null) ?? [];
+  // Ціни джерел як є; перерахунок EUR→USD від бекенду не показуємо — застосунок перераховує сам у валюту з налаштувань.
+  const sources = price?.raw.filter((p) => p.market !== null && !p.source.includes("EUR→USD")) ?? [];
+  // Головна ціна — з джерела у валюті з налаштувань; якщо такого немає — інше джерело, перераховане («≈»).
+  const headline: PricePoint | undefined = sources.find((p) => p.currency === prefs.currency) ?? sources[0];
   // Порада «грейдити чи ні» — лише якщо є і raw, і обидві ціни PSA (для One Piece, Magic… їх немає).
   const psa9 = price?.graded?.["PSA 9"];
   const psa10 = price?.graded?.["PSA 10"];
@@ -169,7 +172,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
 
           <Card style={{ alignItems: "center", gap: 2 }}>
             <Text style={styles.muted}>{t("Market price · raw")}</Text>
-            <Text style={[styles.big, { fontSize: 38, color: colors.navy }]}>{money(headline?.market, headline?.currency)}</Text>
+            <Text style={[styles.big, { fontSize: 38, color: colors.navy }]}>{fmt(headline?.market, headline?.currency)}</Text>
             {headline ? (
               <Text style={styles.muted}>
                 {t("Source: {source}", { source: sourceLabel(headline.source) })}
@@ -191,8 +194,8 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
                     {p.variant && p.variant !== "normal" ? <Text style={styles.muted}> · {p.variant}</Text> : null}
                   </Text>
                   <Text style={styles.body}>
-                    <Text style={styles.muted}>{money(p.low, p.currency)} – </Text>
-                    <Text style={{ fontFamily: fonts.extrabold }}>{money(p.market, p.currency)}</Text>
+                    <Text style={styles.muted}>{fmt(p.low, p.currency)} – </Text>
+                    <Text style={{ fontFamily: fonts.extrabold }}>{fmt(p.market, p.currency, false)}</Text>
                   </Text>
                 </View>
               ))}
@@ -208,7 +211,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
               {Object.entries(price.graded).map(([g, value]) => (
                 <View key={g} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 4 }}>
                   <Text style={styles.body}>{g}</Text>
-                  <Text style={[styles.body, { fontFamily: fonts.extrabold }]}>{money(value)}</Text>
+                  <Text style={[styles.body, { fontFamily: fonts.extrabold }]}>{fmt(value, "USD")}</Text>
                 </View>
               ))}
               {price.graded_source && (
@@ -279,7 +282,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.h3, { color: VERDICT[advice.recommendation].color }]}>{t(VERDICT[advice.recommendation].label)}</Text>
                   <Text style={styles.muted}>
-                    {t("Expected profit {profit} · ROI {roi}%", { profit: money(advice.expected_profit), roi: Math.round(advice.roi * 100) })}
+                    {t("Expected profit {profit} · ROI {roi}%", { profit: fmt(advice.expected_profit, "USD"), roi: Math.round(advice.roi * 100) })}
                   </Text>
                 </View>
               </View>

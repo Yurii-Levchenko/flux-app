@@ -11,6 +11,7 @@ import { Pressable, Text, View } from "react-native";
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from "react-native-svg";
 
 import { getPriceHistory } from "./api";
+import { convert, useMoney } from "./currency";
 import { t, tk } from "./i18n";
 import { usePrefs } from "./prefs";
 import type { CardmarketTrend, PriceHistory as History, PriceSeries } from "./types";
@@ -56,7 +57,15 @@ export function PriceHistory({ cardId, trend }: { cardId: string; trend: Cardmar
   }, [cardId]);
 
   // Один ряд: у валюті з налаштувань (USD — TCGplayer, EUR — Cardmarket), з них — найдовший.
+  useMoney(); // курс EUR→USD прийшов — перемальовуємо
   const series = useMemo(() => pickSeries(history?.series ?? [], prefs.currency), [history, prefs.currency]);
+  // Усе — у валюті з налаштувань: ряд у валюті джерела множимо на курс; курсу немає — лишаємо валюту джерела.
+  const inPref = (from: string | undefined) => {
+    const k = from ? convert(1, from, prefs.currency) : null;
+    return k === null ? { k: 1, currency: from, converted: false } : { k, currency: prefs.currency, converted: k !== 1 };
+  };
+  const tv = inPref(trend?.currency);
+  const sv = inPref(series?.currency);
   const points = useMemo(() => {
     if (!series) return [];
     if (!days) return series.points;
@@ -100,7 +109,7 @@ export function PriceHistory({ cardId, trend }: { cardId: string; trend: Cardmar
             <Text style={styles.muted}>{t("Last 30 days · Cardmarket averages")}</Text>
             {change !== null && <ChangeBadge change={change} locked={locked} />}
           </View>
-          <LineChart values={trendLine.map((b) => b.value)} labels={trendLine.map((b) => t(b.label))} currency={trend?.currency} locked={locked} />
+          <LineChart values={trendLine.map((b) => b.value * tv.k)} labels={trendLine.map((b) => t(b.label))} currency={tv.currency} locked={locked} />
         </View>
       )}
 
@@ -115,18 +124,28 @@ export function PriceHistory({ cardId, trend }: { cardId: string; trend: Cardmar
         )}
         {shown && shown.length >= 2 ? (
           <>
-            <LineChart values={shown.map((p) => p.value)} days={shown.map((p) => p.day)} positions={positionsOf(shown)} dashedUntil={demoCount} currency={trend?.currency} locked={locked} />
+            <LineChart
+              values={shown.map((p) => p.value * tv.k)}
+              days={shown.map((p) => p.day)}
+              positions={positionsOf(shown)}
+              dashedUntil={demoCount}
+              currency={tv.currency}
+              locked={locked}
+            />
             <View style={{ flexDirection: "row", justifyContent: "space-between", paddingLeft: AXIS_WIDTH }}>
               <Text style={[styles.muted, { fontSize: 11 }]}>{shortDate(shown[0].day)}</Text>
               <Text style={[styles.muted, { fontSize: 11 }]}>{shortDate(shown[shown.length - 1].day)}</Text>
             </View>
             <Legend demo={demoCount > 0} />
+            {tv.converted && trend && (
+              <Text style={[styles.muted, { fontSize: 11 }]}>{t("≈ Converted from {from} at the app's exchange rate.", { from: trend.currency })}</Text>
+            )}
           </>
         ) : !history ? (
           <Text style={styles.muted}>{t("Loading…")}</Text>
         ) : points.length >= 2 ? (
           <>
-            <LineChart values={points.map((p) => p.market)} days={points.map((p) => p.day)} currency={series?.currency} locked={locked} />
+            <LineChart values={points.map((p) => p.market * sv.k)} days={points.map((p) => p.day)} currency={sv.currency} locked={locked} />
             <View style={{ flexDirection: "row", justifyContent: "space-between", paddingLeft: AXIS_WIDTH }}>
               <Text style={[styles.muted, { fontSize: 11 }]}>{shortDate(points[0].day)}</Text>
               <Text style={[styles.muted, { fontSize: 11 }]}>{shortDate(points[points.length - 1].day)}</Text>

@@ -10,12 +10,14 @@ import { CardGrid } from "../../src/cards";
 import { useUnreadChats } from "../../src/chats";
 import { useCollection } from "../../src/collection";
 import { useHistory, viewedTile } from "../../src/history";
+import { useMoney } from "../../src/currency";
 import { t, tn } from "../../src/i18n";
 import { portfolioTile } from "../../src/portfolioTiles";
 import { SHOW_SOON, comingSoon } from "../../src/toast";
-import { Button, Card, EmptyState, IconButton, LargeHeader, Pill, SectionHeader, colors, fonts, money, styles, type IconName } from "../../src/ui";
+import { Button, Card, EmptyState, IconButton, LargeHeader, Pill, SectionHeader, colors, fonts, styles, type IconName } from "../../src/ui";
 
 export default function Home() {
+  const fmt = useMoney();
   const { data, error } = useCollection();
   const items = data?.items ?? [];
   const viewed = useHistory();
@@ -53,13 +55,13 @@ export default function Home() {
                 <Text style={{ color: colors.cream, fontFamily: fonts.bold, fontSize: 13 }}>{t("Collection value")}</Text>
                 <Ionicons name="chevron-forward" size={18} color={colors.cream} />
               </View>
-              <Text style={[styles.big, { color: "#FFFFFF", fontSize: 38 }]}>{money(data?.total_value, data?.currency)}</Text>
+              <Text style={[styles.big, { color: "#FFFFFF", fontSize: 38 }]}>{fmt(data?.total_value, data?.currency)}</Text>
               <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
                 <Text style={{ color: colors.steel, fontFamily: fonts.semibold }}>
                   {tn(cardsCount, "{n} card", "{n} cards")}
                 </Text>
                 {data?.pnl !== null && data?.pnl !== undefined && (
-                  <Pill label={`${data.pnl >= 0 ? "▲" : "▼"} ${money(Math.abs(data.pnl), data.currency)}`} tone={data.pnl >= 0 ? "up" : "down"} />
+                  <Pill label={`${data.pnl >= 0 ? "▲" : "▼"} ${fmt(Math.abs(data.pnl), data.currency)}`} tone={data.pnl >= 0 ? "up" : "down"} />
                 )}
               </View>
             </Pressable>

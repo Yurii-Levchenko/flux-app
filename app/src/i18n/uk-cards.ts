@@ -89,6 +89,7 @@ export const ukCards: Record<string, string> = {
   "Trend": "Тренд",
   "Tap the chart to see the price on a day": "Торкнись графіка, щоб побачити ціну за день",
   "demo": "демо",
+  "≈ Converted from {from} at the app's exchange rate.": "≈ Перераховано з {from} за курсом застосунку.",
   "Last 30 days · Cardmarket": "Останні 30 днів · Cardmarket",
   "Demo data": "Демо-дані",
   "Dashed line: demo data, not real prices. Real history fills in daily.": "Пунктир — демо-дані, не справжні ціни. Справжня історія заповнюється щодня.",

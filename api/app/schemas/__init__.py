@@ -18,6 +18,7 @@ from app.schemas.portfolio import (
 )
 from app.schemas.price import (
     CardmarketTrend,
+    FxResponse,
     HistoryPoint,
     PriceHistoryResponse,
     PricePoint,
@@ -39,6 +40,7 @@ __all__ = [
     "Condition",
     "ExportedPortfolioItem",
     "ExportedScan",
+    "FxResponse",
     "GradeAdviceRequest",
     "GradeAdviceResponse",
     "HistoryPoint",

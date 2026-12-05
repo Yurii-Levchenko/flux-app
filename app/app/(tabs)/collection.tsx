@@ -12,11 +12,12 @@ import { CategoryChips, categoryLabel } from "../../src/categories";
 import { useCollection } from "../../src/collection";
 import { t, tk, tn } from "../../src/i18n";
 import { tagLabel, useMarks } from "../../src/marks";
+import { useMoney } from "../../src/currency";
 import { portfolioTile } from "../../src/portfolioTiles";
 import { Sheet } from "../../src/Sheet";
 import { SHOW_SOON, comingSoon } from "../../src/toast";
 import type { CardTag, Category, PortfolioItem } from "../../src/types";
-import { Button, Card, Chip, EmptyState, ErrorBox, IconButton, LargeHeader, Loading, Pill, SearchField, SectionLabel, Segmented, colors, money, styles } from "../../src/ui";
+import { Button, Card, Chip, EmptyState, ErrorBox, IconButton, LargeHeader, Loading, Pill, SearchField, SectionLabel, Segmented, colors, styles } from "../../src/ui";
 
 type Kind = "cards" | "slabs" | "saved" | "sealed";
 type Sort = "recent" | "value_desc" | "value_asc" | "name";
@@ -47,6 +48,7 @@ function sortItems(items: PortfolioItem[], sort: Sort): PortfolioItem[] {
 }
 
 export default function Collection() {
+  const fmt = useMoney();
   const { data, error, loading, refresh } = useCollection();
   const marks = useMarks().items;
   const [category, setCategory] = useState<Category>("pokemon");
@@ -198,7 +200,7 @@ export default function Collection() {
             <Card style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
               <View>
                 <Text style={styles.muted}>{narrowed ? t("Value of shown cards") : kind === "cards" ? t("Cards value") : t("Slabs value")}</Text>
-                <Text style={styles.big}>{money(shown.reduce((sum, i) => sum + (i.total_value ?? 0), 0), data.currency)}</Text>
+                <Text style={styles.big}>{fmt(shown.reduce((sum, i) => sum + (i.total_value ?? 0), 0), data.currency)}</Text>
               </View>
               <View style={{ alignItems: "flex-end", gap: 4 }}>
                 <Pill label={tn(qty, "{n} card", "{n} cards")} />

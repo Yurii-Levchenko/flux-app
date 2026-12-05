@@ -75,3 +75,10 @@ class PriceHistoryResponse(BaseModel):
 class SnapshotRunResponse(BaseModel):
     started: bool = Field(description="False — сьогодні прохід уже був (або ще триває)")
     cards: int = Field(description="Скільки карток із колекцій і вішлістів буде перевірено")
+
+
+class FxResponse(BaseModel):
+    eur_usd: float | None = Field(
+        description="Доларів за 1 євро. Курс з налаштувань сервера (EUR_USD_RATE), не біржовий; None — не задано"
+    )
+    source: str = "EUR_USD_RATE (server setting)"

@@ -112,6 +112,9 @@ const categoryQuery = (category: Category = "pokemon") => (category === "pokemon
 export const getPrice = (cardId: string, category?: Category) =>
   request<PriceResponse>(`/price/${encodeURIComponent(cardId)}${categoryQuery(category)}`);
 
+/** Курс EUR→USD з налаштувань сервера — для показу всіх цін в одній валюті. */
+export const getFx = () => request<{ eur_usd: number | null; source: string }>("/fx");
+
 export const getPriceHistory = (cardId: string, days = 3650) =>
   request<PriceHistory>(`/price-history/${encodeURIComponent(cardId)}?days=${days}`);
 

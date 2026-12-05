@@ -173,3 +173,9 @@ def test_cardmarket_trend_holo_fallback() -> None:
 def test_cardmarket_trend_needs_two_values() -> None:
     assert cardmarket_trend({"trend": 400}) is None
     assert cardmarket_trend({}) is None
+
+
+def test_fx_rate_from_settings(client: TestClient) -> None:
+    r = client.get("/fx")
+    assert r.status_code == 200
+    assert r.json()["eur_usd"] > 0

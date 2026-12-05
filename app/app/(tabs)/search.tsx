@@ -11,12 +11,13 @@ import { CardGrid, type Layout, type TileCard } from "../../src/cards";
 import { RARITIES, cardImage, cardLangLabel, listSets, sortByNameLabel, searchCards, setIdOf, type CardBrief, type Lang, type SetBrief, type SortField } from "../../src/catalog";
 import { ownedIds, useCollection } from "../../src/collection";
 import { t, tk } from "../../src/i18n";
+import { useMoney } from "../../src/currency";
 import { portfolioTile } from "../../src/portfolioTiles";
 import { SetTile } from "../../src/sets";
 import { SheetModal } from "../../src/Sheet";
 import { SHOW_SOON, comingSoon } from "../../src/toast";
 import type { PriceResponse } from "../../src/types";
-import { Button, Chip, EmptyState, ErrorBox, IconButton, LargeHeader, Loading, SearchField, Segmented, colors, fonts, money, styles } from "../../src/ui";
+import { Button, Chip, EmptyState, ErrorBox, IconButton, LargeHeader, Loading, SearchField, Segmented, colors, fonts, styles } from "../../src/ui";
 
 type Tab = "top" | "en" | "ja" | "sets" | "sealed";
 
@@ -36,6 +37,7 @@ const TABS: [Tab, string][] = [
 ];
 
 export default function Search() {
+  useMoney(); // плитки колекції — у валюті з налаштувань
   const { data } = useCollection();
   const owned = useMemo(() => ownedIds(data), [data]);
   const [tab, setTab] = useState<Tab>("top");
@@ -132,6 +134,7 @@ function MineList() {
 }
 
 function Popular({ owned }: { owned: Set<string> }) {
+  const fmt = useMoney();
   const [prices, setPrices] = useState<Record<string, PriceResponse>>({});
   useEffect(() => {
     POPULAR.forEach((id) =>
@@ -177,7 +180,7 @@ function Popular({ owned }: { owned: Set<string> }) {
                     </View>
                   )}
                 </View>
-                <Text style={{ fontFamily: fonts.black, fontSize: 15, color: colors.text, marginTop: 6 }}>{money(usd?.market)}</Text>
+                <Text style={{ fontFamily: fonts.black, fontSize: 15, color: colors.text, marginTop: 6 }}>{fmt(usd?.market, "USD")}</Text>
                 <Text style={[styles.muted, { fontSize: 11 }]} numberOfLines={1}>
                   {p.name}
                 </Text>

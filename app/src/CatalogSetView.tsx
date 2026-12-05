@@ -8,12 +8,14 @@ import { apiImage, getSetCards } from "./api";
 import { CardGrid } from "./cards";
 import { catalogError, categoryLabel } from "./categories";
 import { useCollection } from "./collection";
+import { useMoney } from "./currency";
 import { t, tn } from "./i18n";
 import type { CatalogCard, Category } from "./types";
 import { SaveSetButton } from "./sets";
-import { Button, Card, EmptyState, ErrorBox, HeaderAction, Loading, SearchField, money, styles } from "./ui";
+import { Button, Card, EmptyState, ErrorBox, HeaderAction, Loading, SearchField, styles } from "./ui";
 
 export function CatalogSetView({ id, category, name, logo }: { id: string; category: Category; name?: string; logo?: string }) {
+  const fmt = useMoney();
   const { data } = useCollection();
   const [cards, setCards] = useState<CatalogCard[] | null>(null);
   const [next, setNext] = useState<number | null>(null);
@@ -93,7 +95,7 @@ export function CatalogSetView({ id, category, name, logo }: { id: string; categ
           image: apiImage(c.image),
           subtitle: [c.number ? `#${c.number}` : null, c.rarity].filter(Boolean).join(" · ") || undefined,
           number: c.number ? `#${c.number}` : undefined,
-          price: c.price !== null ? money(c.price) : undefined,
+          price: c.price !== null ? fmt(c.price, "USD") : undefined,
           owned: owned.has(c.id),
           category,
         }))}

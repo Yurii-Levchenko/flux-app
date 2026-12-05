@@ -2,10 +2,17 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Path, Query, status
 
-from app.api.deps import CardPriceServiceDep, ContainerDep, PriceHistoryServiceDep, PricesDep, SessionDep
+from app.api.deps import CardPriceServiceDep, ContainerDep, PriceHistoryServiceDep, PricesDep, SessionDep, SettingsDep
 from app.db.session import SessionLocal
 from app.repositories.prices import PriceSnapshotRepository
-from app.schemas import DEFAULT_CATEGORY, PriceHistoryResponse, PriceResponse, SnapshotRunResponse, TcgCategory
+from app.schemas import (
+    DEFAULT_CATEGORY,
+    FxResponse,
+    PriceHistoryResponse,
+    PriceResponse,
+    SnapshotRunResponse,
+    TcgCategory,
+)
 from app.schemas.portfolio import CARD_ID_PATTERN
 from app.services.price_history import today
 
@@ -24,6 +31,12 @@ async def price(
     if category == "pokemon":
         await history.record(result)  # кожен перегляд поповнює історію цін (раз на день на картку)
     return result
+
+
+@router.get("/fx", response_model=FxResponse)
+async def fx(settings: SettingsDep) -> FxResponse:
+    """Курс EUR→USD, за яким застосунок показує всі ціни в одній валюті (налаштування «Валюта»)."""
+    return FxResponse(eur_usd=settings.eur_usd_rate or None)
 
 
 @router.get("/price-history/{card_id}", response_model=PriceHistoryResponse)

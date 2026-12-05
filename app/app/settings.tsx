@@ -166,9 +166,7 @@ export default function Settings() {
           tint={TINT.green}
           label={t("Currency")}
           value={
-            prefs.currency === "USD"
-              ? "$ USD · TCGplayer"
-              : "€ EUR · Cardmarket"
+            prefs.currency === "USD" ? "$ USD" : "€ EUR"
           }
           onPress={() =>
             setPref("currency", prefs.currency === "USD" ? "EUR" : "USD")

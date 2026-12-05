@@ -89,18 +89,7 @@ export function PriceHistory({ cardId, trend }: { cardId: string; trend: Cardmar
     <Card style={{ gap: 12 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <Text style={styles.h3}>{t("Price history")}</Text>
-        {locked ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push({ pathname: "/pro", params: { tier: "trader", from: "price-history" } })}
-            style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.gold, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}
-          >
-            <Ionicons name="lock-closed" size={13} color={colors.navyDark} />
-            <Text style={{ fontFamily: fonts.extrabold, fontSize: 13, color: colors.navyDark }}>{t("Unlock with Trader")}</Text>
-          </Pressable>
-        ) : (
-          <Text style={[styles.muted, { fontSize: 12 }]}>Trader</Text>
-        )}
+        <TraderGate locked={locked} from="price-history" />
       </View>
 
       {trendLine.length > 0 && (
@@ -342,6 +331,21 @@ function Legend({ demo }: { demo: boolean }) {
       </View>
       {demo && <Text style={[styles.muted, { fontSize: 11 }]}>{t("Dashed line: demo data, not real prices. Real history fills in daily.")}</Text>}
     </View>
+  );
+}
+
+/** Праворуч у шапці блоку Trader: без тарифу — кнопка «Unlock with Trader», з тарифом — тихий підпис. */
+export function TraderGate({ locked, from }: { locked: boolean; from: string }) {
+  if (!locked) return <Text style={[styles.muted, { fontSize: 12 }]}>Trader</Text>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => router.push({ pathname: "/pro", params: { tier: "trader", from } })}
+      style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.gold, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}
+    >
+      <Ionicons name="lock-closed" size={13} color={colors.navyDark} />
+      <Text style={{ fontFamily: fonts.extrabold, fontSize: 13, color: colors.navyDark }}>{t("Unlock with Trader")}</Text>
+    </Pressable>
   );
 }
 

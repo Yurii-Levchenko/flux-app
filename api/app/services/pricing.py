@@ -3,13 +3,16 @@
 
 import logging
 from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from app.core.errors import AppError, NotFoundError
 from app.integrations.tcgdex import Card, TcgdexClient
 from app.schemas import CardmarketTrend, PricePoint, PriceResponse, TcgCategory
 from app.services.ports import GradedPriceProvider, GradedPrices, PriceProvider, SetCatalog
 from app.services.sets import require_catalog
+
+if TYPE_CHECKING:
+    from app.services.card_art import SameArtImages
 
 log = logging.getLogger("flux.pricing")
 
@@ -28,10 +31,17 @@ class TcgdexPriceProvider:
 
     У японських карток TCGdex дає лише Cardmarket (EUR) — цього досить для ціни й портфеля."""
 
-    def __init__(self, tcgdex: TcgdexClient, japanese: TcgdexClient | None = None, eur_usd_rate: float = 0) -> None:
+    def __init__(
+        self,
+        tcgdex: TcgdexClient,
+        japanese: TcgdexClient | None = None,
+        eur_usd_rate: float = 0,
+        same_art: "SameArtImages | None" = None,
+    ) -> None:
         self._tcgdex = tcgdex
         self._japanese = japanese
         self._eur_usd = eur_usd_rate
+        self._same_art = same_art
 
     async def get_price(self, card_id: str) -> PriceResponse:
         card = await self._tcgdex.get_card(card_id)
@@ -39,7 +49,11 @@ class TcgdexPriceProvider:
             return parse_price(card_id, card)
         if self._japanese and (card := await self._japanese.get_card(card_id)) is not None:
             price = parse_price(card_id, card)
-            return price.model_copy(update={"lang": "ja", "raw": price.raw + usd_from_eur(price.raw, self._eur_usd)})
+            update: dict[str, Any] = {"lang": "ja", "raw": price.raw + usd_from_eur(price.raw, self._eur_usd)}
+            # Перевидання без фото (напр. увесь M2a) — фото того самого арту з іншого випуску, з підписом.
+            if price.image is None and self._same_art and (art := await self._same_art.find(card)):
+                update["image"], update["image_source"] = art
+            return price.model_copy(update=update)
         raise NotFoundError(f"Картку {card_id} не знайдено")
 
 

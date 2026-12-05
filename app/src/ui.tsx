@@ -1,9 +1,11 @@
 // Дизайн-система Mintbinder: кольори з брендингу (branding.pdf, Дарина), шрифт Nunito, спільні компоненти.
 import { Ionicons } from "@expo/vector-icons";
-import type { ComponentProps, ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Animated,
+  Easing,
   Platform,
   Pressable,
   StyleSheet,
@@ -272,11 +274,65 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
   );
 }
 
+const LOADER_W = 78;
+const LOADER_H = 109; // пропорції колекційної картки 63 × 88 мм
+const SLOW_HINT_MS = 8000;
+
+/** Завантаження: фірмова картка (navy, золота рамка), яка легенько гойдається, по ній пробігає відблиск.
+ *  Якщо довго (безкоштовний Render прокидається до хвилини) — підказка, що сервер прокидається. */
 export function Loading({ label }: { label?: string }) {
+  const t0 = useRef(new Animated.Value(0)).current;
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.timing(t0, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.ease), useNativeDriver: Platform.OS !== "web" }),
+    );
+    loop.start();
+    const timer = setTimeout(() => setSlow(true), SLOW_HINT_MS);
+    return () => {
+      loop.stop();
+      clearTimeout(timer);
+    };
+  }, [t0]);
+  const shine = t0.interpolate({ inputRange: [0, 1], outputRange: [-LOADER_W * 1.4, LOADER_W * 1.4] });
+  const bob = t0.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, -5, 0] });
+  const tilt = t0.interpolate({ inputRange: [0, 0.5, 1], outputRange: ["-5deg", "3deg", "-5deg"] });
   return (
-    <View style={{ padding: 40, alignItems: "center", gap: 10 }}>
-      <ActivityIndicator color={colors.navy} size="large" />
+    <View accessibilityRole="progressbar" accessibilityLabel={label ?? t("Loading…")} style={{ padding: 36, alignItems: "center", gap: 14 }}>
+      <Animated.View
+        style={{
+          width: LOADER_W,
+          height: LOADER_H,
+          borderRadius: 9,
+          borderWidth: 3,
+          borderColor: colors.gold,
+          backgroundColor: colors.hero,
+          overflow: "hidden",
+          alignItems: "center",
+          justifyContent: "center",
+          transform: [{ translateY: bob }, { rotate: tilt }],
+          shadowColor: colors.cardShadow,
+          shadowOpacity: 0.25,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 6 },
+          elevation: 4,
+        }}
+      >
+        <View style={{ position: "absolute", top: 6, left: 6, right: 6, bottom: 6, borderRadius: 5, borderWidth: 1, borderColor: "rgba(246,200,104,0.45)" }} />
+        <Ionicons name="sparkles" size={26} color={colors.gold} />
+        <Animated.View
+          style={{
+            position: "absolute",
+            top: -30,
+            bottom: -30,
+            width: 26,
+            backgroundColor: "rgba(255,255,255,0.28)",
+            transform: [{ translateX: shine }, { rotate: "20deg" }],
+          }}
+        />
+      </Animated.View>
       {label && <Text style={styles.muted}>{label}</Text>}
+      {slow && <Text style={[styles.muted, { fontSize: 12, textAlign: "center", maxWidth: 280 }]}>{t("The server is waking up — this can take up to a minute.")}</Text>}
     </View>
   );
 }

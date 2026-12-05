@@ -13,6 +13,7 @@ export const ukCommon: Record<string, string> = {
   "Continue": "Продовжити",
   "Try again": "Спробувати ще",
   "Loading…": "Завантаження…",
+  "The server is waking up — this can take up to a minute.": "Сервер прокидається — це може зайняти до хвилини.",
   "Search": "Пошук",
   "Filters": "Фільтри",
   "Filters · {n}": "Фільтри · {n}",

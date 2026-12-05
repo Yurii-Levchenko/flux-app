@@ -83,11 +83,14 @@ export function PriceHistory({ cardId, trend }: { cardId: string; trend: Cardmar
       )}
 
       <View style={{ gap: 8 }}>
-        <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
-          {PERIODS.map((p) => (
-            <Chip key={p.label} label={t(p.label)} active={days === p.days} onPress={() => setDays(p.days)} />
-          ))}
-        </View>
+        {/* Періоди — лише коли є з чого обирати: поки знімків менше двох, перемикачі нічого б не змінювали. */}
+        {(series?.points.length ?? 0) >= 2 && (
+          <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+            {PERIODS.map((p) => (
+              <Chip key={p.label} label={t(p.label)} active={days === p.days} onPress={() => setDays(p.days)} />
+            ))}
+          </View>
+        )}
         {!history ? (
           <Text style={styles.muted}>{t("Loading…")}</Text>
         ) : points.length >= 2 ? (
@@ -127,12 +130,14 @@ function trendPoints(tr: CardmarketTrend): { label: string; value: number }[] {
 }
 
 function ChangeBadge({ change, locked }: { change: number; locked: boolean }) {
-  const up = change >= 0;
-  const color = locked ? colors.faint : up ? colors.up : colors.down;
+  const pct = Math.round(change * 100);
+  const up = pct > 0;
+  const flat = pct === 0; // «+0%» зеленим вводило б в оману — без змін показуємо нейтрально
+  const color = locked || flat ? colors.faint : up ? colors.up : colors.down;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-      <Ionicons name={locked ? "lock-closed" : up ? "trending-up" : "trending-down"} size={locked ? 12 : 15} color={color} />
-      <Text style={{ fontFamily: fonts.extrabold, fontSize: 13, color }}>{locked ? MASK : `${up ? "+" : ""}${Math.round(change * 100)}%`}</Text>
+      <Ionicons name={locked ? "lock-closed" : flat ? "remove" : up ? "trending-up" : "trending-down"} size={locked ? 12 : 15} color={color} />
+      <Text style={{ fontFamily: fonts.extrabold, fontSize: 13, color }}>{locked ? MASK : `${up ? "+" : ""}${pct}%`}</Text>
     </View>
   );
 }

@@ -7,14 +7,14 @@ import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, PanResponder, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { PanResponder, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError, scanCard, warmUp, type PhotoAsset } from "../src/api";
 import { t, tk } from "../src/i18n";
 import { SHOW_SOON, comingSoon, toast } from "../src/toast";
 import type { ScanResponse } from "../src/types";
-import { Button, ErrorBox, Pill, colors, fonts, styles } from "../src/ui";
+import { Button, ErrorBox, Loading, Pill, colors, fonts, styles } from "../src/ui";
 import { focusWebCameraAt, tuneWebCamera } from "../src/webCamera";
 
 const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
@@ -39,6 +39,7 @@ export default function ScanScreen() {
   const [torch, setTorch] = useState(false);
   const [mode, setMode] = useState<Mode>("scan");
   const [photo, setPhoto] = useState<string | null>(null);
+  const [sheetHeight, setSheetHeight] = useState(0); // фото над шторкою результату, а не під нею
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ScanResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -150,7 +151,15 @@ export default function ScanScreen() {
           }}
         />
       )}
-      {photo && <Image source={{ uri: photo }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" />}
+      {/* Фото з галереї — цілим (contain) у верхній частині над шторкою результату: на широкому екрані
+          (браузер на компʼютері) cover розтягував його на весь екран і показував лише шматок картки. */}
+      {photo && (
+        <Image
+          source={{ uri: photo }}
+          style={{ position: "absolute", top: insets.top + 64, left: 16, right: 16, bottom: showSheet ? sheetHeight + 12 : insets.bottom + 16 }}
+          contentFit="contain"
+        />
+      )}
 
       {/* Тап — фокус, щипок — зум. Під кнопками: вони рендеряться пізніше й лежать зверху. */}
       {granted && !photo && !(busy || result || error) && (
@@ -260,11 +269,14 @@ export default function ScanScreen() {
 
       {/* Результат */}
       {showSheet && (
-        <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, maxHeight: "78%", backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28 }}>
+        <View
+          onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)}
+          style={{ position: "absolute", left: 0, right: 0, bottom: 0, maxHeight: "78%", backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28 }}
+        >
           <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
             {busy && (
-              <View style={{ alignItems: "center", gap: 10, paddingVertical: 24 }}>
-                <ActivityIndicator size="large" color={colors.navy} />
+              <View style={{ alignItems: "center", gap: 4 }}>
+                <Loading />
                 <Text style={styles.h3}>{t("Reading your card…")}</Text>
                 <Text style={[styles.muted, { textAlign: "center" }]}>{t("The first scan after a break can take up to a minute.")}</Text>
               </View>
@@ -312,7 +324,15 @@ function ScanResult({ result }: { result: ScanResponse }) {
           onPress={() => router.replace({ pathname: "/card/[id]", params: c.lang === "ja" ? { id: c.id, lang: "ja" } : { id: c.id } })}
           style={({ pressed }) => [styles.card, { flexDirection: "row", gap: 12, alignItems: "center" }, pressed && { opacity: 0.75 }]}
         >
-          {c.image && <Image source={{ uri: c.image }} style={{ width: 52, height: 72, borderRadius: 4 }} contentFit="cover" />}
+          {c.image ? (
+            <Image source={{ uri: c.image }} style={{ width: 52, height: 72, borderRadius: 4 }} contentFit="cover" />
+          ) : (
+            // У джерела немає фото (напр. частина японських карток) — заглушка того ж розміру з номером.
+            <View style={{ width: 52, height: 72, borderRadius: 4, backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", gap: 2 }}>
+              <Ionicons name="image-outline" size={18} color={colors.faint} />
+              {c.number && <Text style={{ fontFamily: fonts.bold, fontSize: 10, color: colors.faint }}>#{c.number}</Text>}
+            </View>
+          )}
           <View style={{ flex: 1 }}>
             <Text style={styles.h3}>{c.name}</Text>
             <Text style={styles.muted}>{[c.lang === "ja" ? t("Japanese card") : null, c.set_name, c.number && `#${c.number}`].filter(Boolean).join(" · ")}</Text>

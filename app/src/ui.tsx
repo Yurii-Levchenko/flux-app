@@ -104,13 +104,35 @@ export function applyTheme(name: ThemeName): void {
   styles = makeStyles(colors);
 }
 
-export const fonts = {
-  regular: "Nunito_400Regular",
-  semibold: "Nunito_600SemiBold",
-  bold: "Nunito_700Bold",
-  extrabold: "Nunito_800ExtraBold",
-  black: "Nunito_900Black",
+const FONT_FAMILIES = {
+  nunito: {
+    regular: "Nunito_400Regular",
+    semibold: "Nunito_600SemiBold",
+    bold: "Nunito_700Bold",
+    extrabold: "Nunito_800ExtraBold",
+    black: "Nunito_900Black",
+  },
+  urbanist: {
+    regular: "Urbanist_400Regular",
+    semibold: "Urbanist_600SemiBold",
+    bold: "Urbanist_700Bold",
+    extrabold: "Urbanist_800ExtraBold",
+    black: "Urbanist_900Black",
+  },
 };
+export type FontName = keyof typeof FONT_FAMILIES;
+
+export const fonts = { ...FONT_FAMILIES.nunito };
+let fontName: FontName = "nunito";
+
+/** Експеримент: інший шрифт для окремого екрана (сторінка картки — Urbanist). Як і тема — живі прив'язки:
+ *  міняємо значення `fonts` і перебудовуємо `styles`; усе, що рендериться після виклику, бере новий шрифт. */
+export function applyFont(name: FontName): void {
+  if (name === fontName) return;
+  fontName = name;
+  Object.assign(fonts, FONT_FAMILIES[name]);
+  styles = makeStyles(colors);
+}
 
 export function money(value: number | null | undefined, currency = "USD"): string {
   if (value === null || value === undefined) return "—";

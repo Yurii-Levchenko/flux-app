@@ -29,6 +29,8 @@ class Event(StrEnum):
     EVENT_CREATED = "event_created"
     EVENT_RSVP = "event_rsvp"
     EVENT_INVITES_SENT = "event_invites_sent"
+    CHAT_CREATED = "chat_created"
+    MESSAGE_SENT = "message_sent"
 
 
 Props = dict[str, str | int | float | bool | None]

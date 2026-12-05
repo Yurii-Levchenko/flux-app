@@ -5,7 +5,7 @@ import { router } from "expo-router";
 import { tk } from "./i18n";
 import type { IconName } from "./ui";
 
-export type AuthReason = "create_event" | "rsvp" | "friends" | "my_events";
+export type AuthReason = "create_event" | "rsvp" | "friends" | "my_events" | "chats";
 
 type ReasonInfo = { icon: IconName; title: string; text: string; next?: "/event/new" };
 
@@ -25,6 +25,11 @@ export const AUTH_REASONS: Record<AuthReason, ReasonInfo> = {
     icon: "people",
     title: tk("You need an account to add friends"),
     text: tk("Friends see what you're hunting for and trading, and you can invite each other to events."),
+  },
+  chats: {
+    icon: "chatbubbles",
+    title: tk("You need an account to chat"),
+    text: tk("Message collectors to arrange trades and meetups. Chats live in your account, so they follow you to every device."),
   },
   my_events: {
     icon: "calendar",

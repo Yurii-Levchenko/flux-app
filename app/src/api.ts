@@ -10,6 +10,8 @@ import type {
   CardTag,
   CityCount,
   Announcement,
+  Chat,
+  ChatMessage,
   EventDetail,
   EventInput,
   EventScope,
@@ -215,6 +217,24 @@ export const updateEvent = (id: number | string, data: Partial<EventInput>) =>
 export const deleteEvent = (id: number | string) => request<void>(`/events/${id}`, { method: "DELETE" });
 export const rsvpEvent = (id: number | string, status: "going" | "interested" | "declined" | "none") =>
   request<EventDetail>(`/events/${id}/rsvp`, { method: "PUT", ...json({ status }) });
+// ---------- Чати ----------
+export const listChats = () => request<{ items: Chat[]; unread_total: number }>("/chats");
+export const getUnreadChats = () => request<{ unread: number }>("/chats/unread");
+export const createChat = (handles: string[], title?: string | null) =>
+  request<Chat>("/chats", { method: "POST", ...json({ handles, title: title || null }) });
+export const getChat = (id: number | string) => request<Chat>(`/chats/${id}`);
+export const leaveChat = (id: number | string) => request<void>(`/chats/${id}/leave`, { method: "POST" });
+export const getMessages = (id: number | string, opts: { before_id?: number; after_id?: number; limit?: number } = {}) => {
+  const qs = Object.entries(opts)
+    .filter(([, v]) => v !== undefined)
+    .map(([k, v]) => `${k}=${v}`)
+    .join("&");
+  return request<{ items: ChatMessage[]; has_more: boolean }>(`/chats/${id}/messages${qs ? `?${qs}` : ""}`);
+};
+export const sendMessage = (id: number | string, body: string) =>
+  request<ChatMessage>(`/chats/${id}/messages`, { method: "POST", ...json({ body }) });
+export const markChatRead = (id: number | string) => request<void>(`/chats/${id}/read`, { method: "POST" });
+
 export const listAnnouncements = (id: number | string) =>
   request<{ items: Announcement[] }>(`/events/${id}/announcements`);
 export const createAnnouncement = (id: number | string, data: { title?: string | null; body: string }) =>

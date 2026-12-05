@@ -6,7 +6,7 @@ import { Pressable, Text, View } from "react-native";
 
 import { cityName } from "./events";
 import { t, tn } from "./i18n";
-import type { Profile } from "./types";
+import type { Chat, Profile } from "./types";
 import { colors, fonts, styles } from "./ui";
 
 const TINTS = ["#1B4284", "#C9952B", "#2F9E6E", "#6793E6", "#D0453B", "#8E5BD0", "#3E7CB1", "#B7791F"];
@@ -100,4 +100,19 @@ export function friendsLabel(friends: Profile[]): string | undefined {
   if (friends.length === 1) return t("{name} is going", { name: first });
   const others = friends.length - 1;
   return tn(others, "{name} and {n} friend are going", "{name} and {n} friends are going", { name: first });
+}
+
+/** Аватарка чату: людина або дві аватарки внахлист для групи. */
+export function ChatAvatar({ chat, size = 48 }: { chat: Pick<Chat, "is_group" | "members" | "title">; size?: number }) {
+  const [a, b] = chat.members;
+  if (!chat.is_group || !b) return <Avatar person={a ?? { handle: "?", display_name: chat.title }} size={size} />;
+  const small = Math.round(size * 0.72);
+  return (
+    <View style={{ width: size, height: size }}>
+      <Avatar person={a} size={small} />
+      <View style={{ position: "absolute", right: 0, bottom: 0, borderRadius: small, borderWidth: 2, borderColor: colors.surface }}>
+        <Avatar person={b} size={small - 4} />
+      </View>
+    </View>
+  );
 }

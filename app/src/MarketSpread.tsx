@@ -1,6 +1,8 @@
 // Market spread (тариф Trader): ринкова ціна картки на TCGplayer (США, USD) проти Cardmarket (Європа, EUR)
 // в одній валюті з налаштувань — де дешевше купити, де дорожче продати і яка різниця. Дані справжні (ті самі,
 // що в «Prices by source»), курс EUR→USD — з бекенду (GET /fx). Комісії майданчиків і доставку не враховуємо.
+// Вигляд — дві колонки «Купити на → Продати на» і різниця в шапці, без смуг і плашок.
+import { Ionicons } from "@expo/vector-icons";
 import { Text, View } from "react-native";
 
 import { sourceLabel } from "./categories";
@@ -36,52 +38,41 @@ export function MarketSpread({ raw }: { raw: PricePoint[] }) {
   const pct = Math.round((diff / buy.value) * 100);
   const name = (s: Side) => sourceLabel(s.point.source);
   const variant = (s: Side) => (s.point.variant && s.point.variant !== "normal" ? s.point.variant : null);
-  // Варіант не вказано (Cardmarket часто без нього) — не знаємо, тож і не попереджаємо.
-  const sameVariant = !tcg.point.variant || !cm.point.variant || tcg.point.variant === cm.point.variant;
+  // Попереджаємо, лише коли обидва джерела назвали різні конкретні варіанти; «normal» у Cardmarket — це «за замовчуванням».
+  const sameVariant = !variant(tcg) || !variant(cm) || variant(tcg) === variant(cm);
+
+  const column = (s: Side, label: string, align: "flex-start" | "flex-end") => (
+    <View style={{ flex: 1, alignItems: align, gap: 2 }}>
+      <Text style={[styles.muted, { fontSize: 11, letterSpacing: 0.8, textTransform: "uppercase" }]}>{label}</Text>
+      <Text style={[styles.body, { fontFamily: fonts.bold }]} numberOfLines={1}>
+        {name(s)}
+      </Text>
+      <Text style={{ fontFamily: fonts.black, fontSize: 22, color: locked ? colors.faint : colors.text }}>
+        {locked ? MASK : `${s.point.currency === cur ? "" : "≈"}${money(s.value, cur)}`}
+      </Text>
+      {variant(s) ? <Text style={[styles.muted, { fontSize: 12 }]}>{variant(s)}</Text> : null}
+    </View>
+  );
 
   return (
-    <Card style={{ gap: 12 }}>
+    <Card style={{ gap: 14 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <Text style={styles.h3}>{t("Market spread")}</Text>
-        <TraderGate locked={locked} from="market-spread" />
+        {locked ? (
+          <TraderGate locked from="market-spread" />
+        ) : (
+          <Text style={{ fontFamily: fonts.extrabold, fontSize: 15, color: pct > 0 ? colors.up : colors.faint }}>{`+${pct}%`}</Text>
+        )}
       </View>
 
-      {[buy, sell].map((s, i) => (
-        <View key={s.point.source} style={{ gap: 4 }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-            <Text style={[styles.body, { flexShrink: 1 }]}>
-              {name(s)}
-              {variant(s) ? <Text style={styles.muted}> · {variant(s)}</Text> : null}
-            </Text>
-            <Text style={{ fontFamily: fonts.extrabold, fontSize: 15, color: colors.text }}>
-              {locked ? MASK : `${s.point.currency === cur ? "" : "≈"}${money(s.value, cur)}`}
-            </Text>
-          </View>
-          {/* Смуга — частка від дорожчої ціни: різницю видно одразу. */}
-          <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.border, overflow: "hidden" }}>
-            <View
-              style={{
-                width: `${Math.max(4, (s.value / sell.value) * 100)}%`,
-                height: "100%",
-                borderRadius: 4,
-                backgroundColor: locked ? colors.faint : i === 0 ? colors.up : colors.gold,
-              }}
-            />
-          </View>
-        </View>
-      ))}
-
-      <View style={{ backgroundColor: colors.border, borderRadius: 12, padding: 12, gap: 2 }}>
-        <Text style={[styles.body, { fontFamily: fonts.extrabold }]}>
-          {locked ? MASK : t("Buy on {buy}, sell on {sell}", { buy: name(buy), sell: name(sell) })}
-        </Text>
-        <Text style={{ fontFamily: fonts.extrabold, fontSize: 20, color: locked ? colors.faint : colors.up }}>
-          {locked ? MASK : `+${pct}% · ≈${money(diff, cur)}`}
-        </Text>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
+        {column(buy, t("Buy on"), "flex-start")}
+        <Ionicons name="arrow-forward" size={18} color={colors.faint} style={{ marginTop: 40 }} />
+        {column(sell, t("Sell on"), "flex-end")}
       </View>
 
-      <Text style={[styles.muted, { fontSize: 11 }]}>
-        {t("Market prices before fees, shipping and import taxes. Euro prices are converted at the app's exchange rate.")}
+      <Text style={[styles.muted, { fontSize: 12 }]}>
+        {locked ? MASK : t("≈{diff} difference per card, before fees, shipping and import taxes.", { diff: money(diff, cur) })}
         {sameVariant ? "" : ` ${t("Sources price different printings of this card.")}`}
         {pct >= BIG_GAP ? ` ${t("A gap this big often means a different condition or edition — check listings before trading.")}` : ""}
       </Text>

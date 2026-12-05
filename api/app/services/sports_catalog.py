@@ -13,7 +13,7 @@ from collections.abc import Callable
 from datetime import date
 from typing import Any
 
-from app.core.cache import TTLCache
+from app.core.cache import Cache, CacheFactory, TTLCache, memory_caches
 from app.core.errors import AppError, NotFoundError
 from app.domain.set_codes import SPORTS_MAKERS, set_code
 from app.integrations.cardsight import SOURCE as CARDSIGHT
@@ -62,14 +62,18 @@ class CardSightCatalog:
         *,
         today: Callable[[], date] = date.today,
         request_gap: float = REQUEST_GAP_SECONDS,
+        caches: CacheFactory = memory_caches,
     ) -> None:
         self._client = client
         self._gap = request_gap
         self._page_size = page_size
         self._today = today
-        self._sets: TTLCache[list[SetBrief]] = TTLCache(ttl_seconds, 1)
-        self._pages: TTLCache[CardPage] = TTLCache(ttl_seconds, max_entries)
-        self._prices: TTLCache[PriceResponse | None] = TTLCache(ttl_seconds, max_entries)
+        self._sets: Cache[list[SetBrief]] = caches("cardsight:sets", list[SetBrief], ttl_seconds, 1)
+        self._pages: Cache[CardPage] = caches("cardsight:pages", CardPage, ttl_seconds, max_entries)
+        self._prices: Cache[PriceResponse | None] = caches(
+            "cardsight:prices", PriceResponse | None, ttl_seconds, max_entries
+        )
+        # Фото — байти, у БД не кладемо: браузер і так кешує їх на добу (Cache-Control).
         self._images: TTLCache[bytes | None] = TTLCache(ttl_seconds, IMAGE_CACHE_ENTRIES)
 
     async def list_sets(self) -> list[SetBrief]:

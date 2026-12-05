@@ -40,6 +40,7 @@ from app.api import deps
 from app.core.config import settings
 from app.db.models import (
     ActivityEvent,
+    CacheEntry,
     CardMark,
     Chat,
     ChatMember,
@@ -88,6 +89,7 @@ async def _wipe() -> None:
             ScanLog,
             PortfolioItem,
             PriceSnapshot,
+            CacheEntry,
             User,
         ):
             await conn.execute(delete(model))

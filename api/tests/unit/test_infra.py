@@ -59,6 +59,13 @@ class TestContainer:
         c = build_container(Settings(mock_mode=False, anthropic_api_key="test-key"))
         assert isinstance(c.recognizer, ClaudeRecognizer)
         assert isinstance(c.catalog, TcgdexCatalog)
+        assert c.cache_store is not None  # постійний кеш у БД увімкнено за замовчуванням
+        await c.aclose()
+
+    @pytest.mark.anyio
+    async def test_db_cache_can_be_disabled(self) -> None:
+        c = build_container(Settings(mock_mode=True, db_cache=False))
+        assert c.cache_store is None
         await c.aclose()
 
 

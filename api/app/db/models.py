@@ -14,6 +14,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
     false,
     func,
@@ -347,3 +348,17 @@ class PriceSnapshot(Base):
     variant: Mapped[str] = mapped_column(String(40))
     currency: Mapped[str] = mapped_column(String(3))
     market: Mapped[float] = mapped_column(Money)
+
+
+class CacheEntry(Base):
+    """Постійний кеш відповідей зовнішніх джерел (картки, сети, ціни). Без даних користувачів.
+
+    Кеш у пам'яті зникає, коли Render присипляє сервер чи деплоїть нову версію; цей — ні. Ключ — простір
+    (`tcgdex:en`, `justtcg:magic:prices`…) і ключ у ньому; значення — JSON, `fetched_at` — коли взяли з джерела."""
+
+    __tablename__ = "cache_entries"
+
+    namespace: Mapped[str] = mapped_column(String(48), primary_key=True)
+    key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

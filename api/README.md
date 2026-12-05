@@ -115,12 +115,13 @@ python -m app.scripts.scan_costs --days 30
 | `DATABASE_PGBOUNCER` | `false` | `true` для Supabase connection pooler |
 | `DOCS_ENABLED` | крім продакшну | Swagger і `/openapi.json` |
 | `ANTHROPIC_API_KEY` | — | Ключ Claude API; без нього `/scan` у тестовому режимі |
-| `CLAUDE_MODEL` | `claude-opus-5-5` | Модель для розпізнавання |
+| `CLAUDE_MODEL` | `claude-opus-5-5` (на проді — `claude-haiku-5-5`) | Модель для розпізнавання |
 | `CLAUDE_INPUT_PRICE_PER_MTOK`, `CLAUDE_OUTPUT_PRICE_PER_MTOK` | — | Ціни моделі за 1M токенів, USD — для вартості скану |
 | `MOCK_MODE` | `false` | Тестовий режим `/scan` |
 | `FREE_SCANS_PER_MONTH` | `0` | Ліміт справжніх сканів на користувача на місяць; 0 — без ліміту |
 | `DATABASE_URL` | SQLite `api/flux.db` | `postgresql://…` автоматично перетворюється на драйвер asyncpg |
 | `PRICE_CACHE_TTL_SECONDS` | `86400` | Скільки тримати ціни в кеші |
+| `DB_CACHE` | `true` | Постійний кеш карток, сетів і цін у таблиці `cache_entries`: пам'ять процесу + Postgres. Переживає сон і перезапуск сервера; якщо джерело впало, віддає останнє збережене значення |
 | `LOG_LEVEL` | `INFO` | Рівень логів |
 | `CORS_ORIGINS` | `*` | Дозволені домени фронтенду через кому |
 

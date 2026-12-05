@@ -92,6 +92,7 @@ export const ukCards: Record<string, string> = {
   "Price forecast · next 30 days": "Прогноз ціни · наступні 30 днів",
   "today": "сьогодні",
   "Buy on": "Купити на",
+  "The same card costs differently in the US and Europe. Buy where it's cheaper, sell where it's higher.": "Та сама картка коштує по-різному в США і Європі. Купуй, де дешевше, продавай, де дорожче.",
   "Sell on": "Продати на",
   "≈{diff} difference per card, before fees, shipping and import taxes.": "≈{diff} різниці на картці — без комісій, доставки й мита.",
   "Sources price different printings of this card.": "Джерела оцінюють різні варіанти друку цієї картки.",

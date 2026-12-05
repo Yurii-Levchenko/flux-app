@@ -112,12 +112,13 @@ const FONT_FAMILIES = {
     extrabold: "Nunito_800ExtraBold",
     black: "Nunito_900Black",
   },
-  urbanist: {
-    regular: "Urbanist_400Regular",
-    semibold: "Urbanist_600SemiBold",
-    bold: "Urbanist_700Bold",
-    extrabold: "Urbanist_800ExtraBold",
-    black: "Urbanist_900Black",
+  // У Manrope найжирніший — 800, тож black = extrabold.
+  manrope: {
+    regular: "Manrope_400Regular",
+    semibold: "Manrope_600SemiBold",
+    bold: "Manrope_700Bold",
+    extrabold: "Manrope_800ExtraBold",
+    black: "Manrope_800ExtraBold",
   },
 };
 export type FontName = keyof typeof FONT_FAMILIES;
@@ -125,7 +126,7 @@ export type FontName = keyof typeof FONT_FAMILIES;
 export const fonts = { ...FONT_FAMILIES.nunito };
 let fontName: FontName = "nunito";
 
-/** Експеримент: інший шрифт для окремого екрана (сторінка картки — Urbanist). Як і тема — живі прив'язки:
+/** Експеримент: інший шрифт для окремого екрана (сторінка картки — Manrope). Як і тема — живі прив'язки:
  *  міняємо значення `fonts` і перебудовуємо `styles`; усе, що рендериться після виклику, бере новий шрифт. */
 export function applyFont(name: FontName): void {
   if (name === fontName) return;

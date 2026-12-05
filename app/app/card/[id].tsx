@@ -33,11 +33,9 @@ const VERDICT = {
 const COMPANIES = ["PSA", "BGS", "CGC"];
 const GRADES = ["10", "9.5", "9", "8"];
 
-type JaCard = { id: string; name: string; image?: string; set?: { name: string }; localId: string };
-
 export default function CardScreen() {
-  const { id, lang, category } = useLocalSearchParams<{ id: string; lang?: string; category?: string }>();
-  if (lang === "ja") return <JapaneseCard id={id} />;
+  // lang=ja лишився в посиланнях на японські картки: ціну й дані для них бекенд бере з японського TCGdex.
+  const { id, category } = useLocalSearchParams<{ id: string; category?: string }>();
   return <CardDetail id={id} category={asCategory(category)} />;
 }
 
@@ -68,7 +66,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
   }, [load]);
 
   useEffect(() => {
-    if (price) recordView({ cardId: id, name: price.name, image: apiImage(price.image), setName: price.set_name, lang: "en", category });
+    if (price) recordView({ cardId: id, name: price.name, image: apiImage(price.image), setName: price.set_name, lang: price.lang ?? "en", category });
   }, [price, id, category]);
 
   const image = apiImage(price?.image);
@@ -288,47 +286,6 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
           {/* price.notes — службові примітки бекенду (українською, для розробників), користувачу не показуємо. */}
         </>
       )}
-    </ScrollView>
-  );
-}
-
-/** Японські картки: каталог TCGdex є, а ринкових цін на бекенді поки немає. */
-function JapaneseCard({ id }: { id: string }) {
-  const [card, setCard] = useState<JaCard | null>(null);
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    fetch(`https://api.tcgdex.net/v2/ja/cards/${encodeURIComponent(id)}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then(setCard, () => setError(true));
-  }, [id]);
-  useEffect(() => {
-    if (card) recordView({ cardId: id, name: card.name, image: card.image ? `${card.image}/low.webp` : null, setName: card.set?.name, lang: "ja" });
-  }, [card, id]);
-  if (error) return <ErrorBox message={t("Couldn't load this card.")} />;
-  if (!card) return <Loading />;
-  const info: CardInfo = { cardId: id, name: card.name, setName: card.set?.name ?? null, image: card.image ? `${card.image}/high.webp` : null };
-  return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: card.name, headerRight: () => <HeaderAction><SaveButton card={info} /></HeaderAction> }} />
-      <View style={{ alignItems: "center", paddingVertical: 8 }}>
-        {card.image && (
-          <Image source={{ uri: `${card.image}/high.webp` }} style={[{ width: 230, height: 321, borderRadius: 14 }, styles.shadow]} contentFit="cover" />
-        )}
-      </View>
-      <View style={{ alignItems: "center", gap: 4 }}>
-        <Text style={[styles.h1, { fontSize: 26 }]}>{card.name}</Text>
-        <Text style={styles.muted}>{[card.set?.name, `#${card.localId}`].filter(Boolean).join(" · ")}</Text>
-      </View>
-      <Card style={{ alignItems: "center", gap: 8 }}>
-        <Ionicons name="time-outline" size={26} color={colors.steel} />
-        <Text style={styles.h3}>{t("Japanese prices are coming")}</Text>
-        <Text style={[styles.muted, { textAlign: "center" }]}>
-          {t("We're adding a price source for Japanese cards. Scan the English version for a price today.")}
-        </Text>
-        {SHOW_SOON && <Button title={t("Notify me")} variant="secondary" icon="notifications-outline" onPress={() => comingSoon(t("Japanese prices"))} />}
-      </Card>
-      <TagsCard card={info} />
-      <Button title={t("Back")} variant="ghost" onPress={() => router.back()} />
     </ScrollView>
   );
 }

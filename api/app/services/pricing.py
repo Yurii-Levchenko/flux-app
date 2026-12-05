@@ -15,21 +15,32 @@ log = logging.getLogger("flux.pricing")
 
 TCGPLAYER = "TCGplayer (via TCGdex)"
 CARDMARKET = "Cardmarket (via TCGdex)"
+CARDMARKET_USD = "Cardmarket (via TCGdex), EUR→USD"
 NO_PRICES_NOTE = "Для цієї картки немає ринкових цін у TCGdex."
 GRADED_NOT_CONFIGURED_NOTE = "Ціни PSA 9/10 зараз недоступні: джерело цін грейдованих карток не налаштоване."
 GRADED_UNAVAILABLE_NOTE = "Ціни PSA 9/10 тимчасово недоступні: джерело не відповіло. Спробуй пізніше."
+GRADED_JAPANESE_NOTE = "Ціни PSA 9/10 для японських карток поки немає."
 GRADED_NOT_FOUND_NOTE = "Для цієї картки немає цін PSA 9/10: замало продажів з грейдом."
 
 
 class TcgdexPriceProvider:
-    def __init__(self, tcgdex: TcgdexClient) -> None:
+    """Англійський каталог, а якщо такої картки там немає — японський (ID різні: 'sv03-065' і 'SV3-065').
+
+    У японських карток TCGdex дає лише Cardmarket (EUR) — цього досить для ціни й портфеля."""
+
+    def __init__(self, tcgdex: TcgdexClient, japanese: TcgdexClient | None = None, eur_usd_rate: float = 0) -> None:
         self._tcgdex = tcgdex
+        self._japanese = japanese
+        self._eur_usd = eur_usd_rate
 
     async def get_price(self, card_id: str) -> PriceResponse:
         card = await self._tcgdex.get_card(card_id)
-        if card is None:
-            raise NotFoundError(f"Картку {card_id} не знайдено")
-        return parse_price(card_id, card)
+        if card is not None:
+            return parse_price(card_id, card)
+        if self._japanese and (card := await self._japanese.get_card(card_id)) is not None:
+            price = parse_price(card_id, card)
+            return price.model_copy(update={"lang": "ja", "raw": price.raw + usd_from_eur(price.raw, self._eur_usd)})
+        raise NotFoundError(f"Картку {card_id} не знайдено")
 
 
 def parse_price(card_id: str, card: Card) -> PriceResponse:
@@ -71,6 +82,31 @@ def tcgplayer_points(tcg: dict[str, Any]) -> list[PricePoint]:
     ]
 
 
+def usd_from_eur(raw: list[PricePoint], rate: float) -> list[PricePoint]:
+    """Японські картки мають лише Cardmarket (EUR), а портфель рахується в USD: орієнтовна ціна за курсом.
+
+    Курс — з налаштувань (EUR_USD_RATE), не біржовий; джерело так і підписане. 0 — не перераховуємо."""
+    if rate <= 0 or any(p.currency == "USD" for p in raw):
+        return []
+
+    def usd(value: float | None) -> float | None:
+        return round(value * rate, 2) if value is not None else None
+
+    return [
+        PricePoint(
+            source=CARDMARKET_USD,
+            currency="USD",
+            low=usd(p.low),
+            market=usd(p.market),
+            high=usd(p.high),
+            updated=p.updated,
+            variant=p.variant,
+        )
+        for p in raw
+        if p.currency == "EUR" and p.market
+    ]
+
+
 def cardmarket_point(cm: dict[str, Any]) -> PricePoint:
     return PricePoint(
         source=CARDMARKET,
@@ -105,6 +141,8 @@ class CardPriceService:
             # Інші ігри й спорт: raw (і PSA для спорту) дає сам каталог категорії.
             return await require_catalog(self._catalogs, category).get_price(card_id)
         price = await self._prices.get_price(card_id)
+        if price.lang == "ja":  # джерело PSA-цін знає лише англійські картки — не витрачаємо його кредити
+            return price.model_copy(update={"notes": [*price.notes, GRADED_JAPANESE_NOTE]})
         graded, notes = await self._graded_for(price)
         return price.model_copy(
             update={

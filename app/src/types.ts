@@ -49,6 +49,8 @@ export type PricePoint = {
 export type PriceResponse = {
   card_id: string;
   category?: Category;
+  /** ja — японська картка: лише Cardmarket (EUR), без PSA. */
+  lang?: "en" | "ja";
   name: string;
   number?: string | null;
   set_name: string | null;

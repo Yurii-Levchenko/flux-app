@@ -209,6 +209,8 @@ curl -X POST http://127.0.0.1:8000/scan -H "Authorization: Bearer $TOKEN" -F "im
 
 Параметр `category` (за замовчуванням `pokemon`) — з якого каталогу картка, див. «Каталог за категоріями». Для `onepiece`, `magic`, `yugioh`, `lorcana` ціни лише raw (JustTCG), `graded: null`; для `sports` — raw і PSA 9/10 з CardSight AI. Нові поля відповіді: `category`, `graded_source` (звідки PSA-ціни: `PokemonPriceTracker`, `CardSight AI` або `null`).
 
+Японські Pokémon-картки (ID з японського TCGdex, напр. `SV3-065`): `"lang": "ja"`, у `raw` — Cardmarket (EUR) і орієнтовна ціна в USD за курсом `EUR_USD_RATE` (джерело `Cardmarket (via TCGdex), EUR→USD`), щоб картка рахувалась у вартості портфеля; `graded: null`. Такі картки можна додавати в портфель і вішліст, як англійські.
+
 ```bash
 curl http://127.0.0.1:8000/price/base1-4
 ```

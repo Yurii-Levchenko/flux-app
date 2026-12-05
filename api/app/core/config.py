@@ -83,6 +83,8 @@ class Settings(BaseSettings):
     tcgdex_base_url: str = "https://api.tcgdex.net/v2/en"
     # Японські картки скану шукаємо в японському каталозі TCGdex.
     tcgdex_ja_base_url: str = "https://api.tcgdex.net/v2/ja"
+    # Японські картки мають лише ціни Cardmarket (EUR); для портфеля (USD) перераховуємо за цим курсом. 0 — не рахуємо.
+    eur_usd_rate: float = Field(default=1.16, ge=0)
     price_cache_ttl_seconds: int = 86400
     card_cache_max_entries: int = 10_000
     # Ціни PSA 9 / PSA 10 (ADR-0013). Без ключа — graded = null з поясненням у notes.

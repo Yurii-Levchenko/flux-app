@@ -1,5 +1,7 @@
 """Ціни картки."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from app.schemas.catalog import DEFAULT_CATEGORY, TcgCategory
@@ -18,6 +20,7 @@ class PricePoint(BaseModel):
 class PriceResponse(BaseModel):
     card_id: str
     category: TcgCategory = DEFAULT_CATEGORY
+    lang: Literal["en", "ja"] = Field(default="en", description="ja — японська картка (японський каталог TCGdex)")
     name: str
     number: str | None = Field(default=None, description="Номер картки в сеті, як надруковано")
     set_name: str | None = None

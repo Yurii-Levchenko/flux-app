@@ -20,7 +20,15 @@ from app.services.catalog import (
     same_number,
     set_match_rank,
 )
-from app.services.pricing import NO_PRICES_NOTE, TcgdexPriceProvider, parse_price
+from app.services.pricing import (
+    GRADED_JAPANESE_NOTE,
+    NO_PRICES_NOTE,
+    CardPriceService,
+    TcgdexPriceProvider,
+    parse_price,
+    usd_from_eur,
+)
+from tests.fakes import FakeGradedPrices
 
 CHARIZARD: dict[str, Any] = {
     "id": "base1-4",
@@ -342,6 +350,14 @@ JA_SET_SV9 = {
         {"id": "SV9-001", "localId": "001", "name": "フシギダネ"},
     ],
 }
+JA_CARD = {
+    "id": "SV3-065",
+    "localId": "065",
+    "name": "キラフロルex",
+    "image": "https://img/ja/SV3/065",
+    "set": {"name": "黒炎の支配者"},
+    "pricing": {"cardmarket": {"unit": "EUR", "updated": "2026-12-04", "low": 0.02, "trend": 0.14}, "tcgplayer": None},
+}
 JA_SEARCH = [{"id": "SV3-065", "localId": "065", "name": "キラフロルex", "image": "https://img/ja/SV3/065"}]
 
 
@@ -354,7 +370,7 @@ def ja_handler(requests: list[httpx.Request]) -> Handler:
         if not path.startswith("/ja"):
             return english(request)
         requests.append(request)
-        found: Any = {"/ja/sets": JA_SETS, "/ja/sets/SV9": JA_SET_SV9}.get(path)
+        found: Any = {"/ja/sets": JA_SETS, "/ja/sets/SV9": JA_SET_SV9, "/ja/cards/SV3-065": JA_CARD}.get(path)
         if path == "/ja/cards":
             found = JA_SEARCH if request.url.params.get("name") == "キラフロルex" else []
         return httpx.Response(200, json=found) if found is not None else httpx.Response(404)
@@ -362,12 +378,16 @@ def ja_handler(requests: list[httpx.Request]) -> Handler:
     return handle
 
 
+def ja_clients(requests: list[httpx.Request]) -> tuple[TcgdexClient, TcgdexClient]:
+    """Англійський і японський клієнти, як у container.py: спільний HTTP, окремі кеші."""
+    http = httpx.AsyncClient(transport=httpx.MockTransport(ja_handler(requests)), base_url="https://tcgdex.test")
+    en = TcgdexClient(http, TTLCache(ttl_seconds=60))
+    return en, TcgdexClient(http, TTLCache(ttl_seconds=60), "https://tcgdex.test/ja/")
+
+
 def ja_catalog(requests: list[httpx.Request]) -> TcgdexCatalog:
-    handler = ja_handler(requests)
-    http = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="https://tcgdex.test")
-    cache: TTLCache[Card | None] = TTLCache(ttl_seconds=60)
-    japanese = TcgdexCatalog(TcgdexClient(http, cache, "https://tcgdex.test/ja/"), lang="ja")
-    return TcgdexCatalog(TcgdexClient(http, cache), japanese=japanese)
+    en, ja = ja_clients(requests)
+    return TcgdexCatalog(en, japanese=TcgdexCatalog(ja, lang="ja"))
 
 
 class TestJapaneseCatalog:
@@ -416,3 +436,34 @@ class TestJapaneseCatalog:
     )
     def test_is_japanese_card(self, name: str, language: str | None, expected: bool) -> None:
         assert is_japanese_card(CardReading(category="pokemon", name=name, language=language, confidence=1)) is expected
+
+
+class TestJapanesePrices:
+    @pytest.mark.anyio
+    async def test_card_missing_in_english_is_priced_from_japanese(self, requests: list[httpx.Request]) -> None:
+        provider = TcgdexPriceProvider(*ja_clients(requests), eur_usd_rate=1.5)
+        price = await provider.get_price("SV3-065")
+        assert price.lang == "ja"
+        assert price.name == "キラフロルex"
+        assert price.set_name == "黒炎の支配者"
+        # Для портфеля в USD — орієнтовна ціна за курсом, із підписаним джерелом.
+        assert [(p.currency, p.market, p.low) for p in price.raw] == [("EUR", 0.14, 0.02), ("USD", 0.21, 0.03)]
+        assert price.raw[1].source == "Cardmarket (via TCGdex), EUR→USD"
+        assert [r.url.path for r in requests] == ["/cards/SV3-065", "/ja/cards/SV3-065"]
+        assert (await provider.get_price("base1-4")).lang == "en"
+        with pytest.raises(NotFoundError):
+            await provider.get_price("nope")
+
+    @pytest.mark.anyio
+    async def test_japanese_card_skips_graded_source(self, requests: list[httpx.Request]) -> None:
+        graded = FakeGradedPrices()
+        price = await CardPriceService(TcgdexPriceProvider(*ja_clients(requests)), graded).get_price("SV3-065")
+        assert [p.currency for p in price.raw] == ["EUR"]  # курс 0 — не перераховуємо
+        assert price.graded is None
+        assert price.notes == [GRADED_JAPANESE_NOTE]
+        assert graded.calls == []
+
+
+def test_usd_from_eur_keeps_existing_usd() -> None:
+    raw = parse_price("base1-4", CHARIZARD).raw
+    assert usd_from_eur(raw, 1.2) == []

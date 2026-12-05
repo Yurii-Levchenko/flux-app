@@ -1,6 +1,8 @@
 // Історія цін на сторінці картки (тариф Trader).
 // 1) Тренд за 30 днів — середні ціни Cardmarket за 30 / 7 / 1 день і тренд (є одразу, з TCGdex).
-// 2) Графік — наші щоденні знімки ціни (GET /price-history); історія росте з 05.12.2026, раніших даних немає.
+// 2) Графік за рік: останні 30 днів — крива з середніх Cardmarket (avg30 → avg7 → avg1 → trend) і наші щоденні знімки
+//    (GET /price-history, з 05.12.2026) поверх неї; від року до 30 днів тому — ДЕМО-дані пунктиром з підписом,
+//    поки справжньої історії немає. Без тренду Cardmarket — лише наші знімки.
 // Графіки — лінійні (react-native-svg), у кольорах бренду. Без Trader видно лише сіру лінію без цифр і кнопку «Unlock»: дані справжні, але не прочитати.
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -23,6 +25,10 @@ const PERIODS = [
 ] as const;
 const CHART_HEIGHT = 110;
 const MASK = "•••";
+const YEAR = 365;
+const DAY_MS = 86_400_000;
+
+type TimelinePoint = { day: string; value: number; demo: boolean };
 
 export function PriceHistory({ cardId, trend }: { cardId: string; trend: CardmarketTrend | null | undefined }) {
   const prefs = usePrefs();
@@ -50,6 +56,15 @@ export function PriceHistory({ cardId, trend }: { cardId: string; trend: Cardmar
     const from = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
     return series.points.filter((p) => p.day >= from);
   }, [series, days]);
+
+  // Рік: демо (пунктир) + 30 днів Cardmarket зі знімками. null — тренду немає, показуємо лише знімки.
+  const timeline = useMemo(() => (trend ? buildTimeline(cardId, trend, history?.series ?? []) : null), [cardId, trend, history]);
+  const shown = useMemo(() => {
+    if (!timeline) return null;
+    const from = isoDay(Date.now() - (days || YEAR) * DAY_MS);
+    return timeline.filter((p) => p.day >= from);
+  }, [timeline, days]);
+  const demoCount = shown?.filter((p) => p.demo).length ?? 0;
 
   const trendLine = trend ? trendPoints(trend) : [];
   const change = trend?.trend && trend.avg30 ? (trend.trend - trend.avg30) / trend.avg30 : null;
@@ -84,14 +99,23 @@ export function PriceHistory({ cardId, trend }: { cardId: string; trend: Cardmar
 
       <View style={{ gap: 8 }}>
         {/* Періоди — лише коли є з чого обирати: поки знімків менше двох, перемикачі нічого б не змінювали. */}
-        {(series?.points.length ?? 0) >= 2 && (
+        {(timeline || (series?.points.length ?? 0) >= 2) && (
           <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
             {PERIODS.map((p) => (
               <Chip key={p.label} label={t(p.label)} active={days === p.days} onPress={() => setDays(p.days)} />
             ))}
           </View>
         )}
-        {!history ? (
+        {shown && shown.length >= 2 ? (
+          <>
+            <LineChart values={shown.map((p) => p.value)} positions={positionsOf(shown)} dashedUntil={demoCount} currency={trend?.currency} locked={locked} />
+            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+              <Text style={[styles.muted, { fontSize: 11 }]}>{shortDate(shown[0].day)}</Text>
+              <Text style={[styles.muted, { fontSize: 11 }]}>{shortDate(shown[shown.length - 1].day)}</Text>
+            </View>
+            <Legend demo={demoCount > 0} />
+          </>
+        ) : !history ? (
           <Text style={styles.muted}>{t("Loading…")}</Text>
         ) : points.length >= 2 ? (
           <>
@@ -108,9 +132,89 @@ export function PriceHistory({ cardId, trend }: { cardId: string; trend: Cardmar
               : t("We record this card's price daily from now on. Check back in a few days.")}
           </Text>
         )}
-        {series && <Text style={[styles.muted, { fontSize: 11 }]}>{t("Daily market price · {source}", { source: series.source.replace(" (via TCGdex)", "") })}</Text>}
+        {!shown && series && <Text style={[styles.muted, { fontSize: 11 }]}>{t("Daily market price · {source}", { source: series.source.replace(" (via TCGdex)", "") })}</Text>}
       </View>
     </Card>
+  );
+}
+
+/** Позиція точки по осі X — за датою (0…1), бо демо щотижневе, а останні 30 днів — щоденні. */
+function positionsOf(points: TimelinePoint[]): number[] {
+  const first = Date.parse(points[0].day);
+  const span = Math.max(1, Date.parse(points[points.length - 1].day) - first);
+  return points.map((p) => (Date.parse(p.day) - first) / span);
+}
+
+function isoDay(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/** Рік щоденних точок. 30 днів: лінійна інтерполяція між avg30 (−30 дн.), avg7 (−7), avg1 (−1) і trend (сьогодні),
+ *  а де є наш знімок Cardmarket у тій самій валюті — справжня ціна. Раніше −30 дн.: демо-блукання, що приходить в avg30. */
+function buildTimeline(cardId: string, tr: CardmarketTrend, all: PriceSeries[]): TimelinePoint[] | null {
+  const raw: [number, number | null][] = [[30, tr.avg30], [7, tr.avg7], [1, tr.avg1], [0, tr.trend]];
+  const anchors = raw.filter((a): a is [number, number] => a[1] !== null && a[1] > 0);
+  if (anchors.length < 2 || anchors[0][0] !== 30) return null;
+  const at = (ago: number) => {
+    const i = anchors.findIndex(([d]) => d <= ago);
+    if (i <= 0) return anchors[Math.max(0, i)][1];
+    const [d0, v0] = anchors[i - 1];
+    const [d1, v1] = anchors[i];
+    return v0 + ((v1 - v0) * (d0 - ago)) / (d0 - d1);
+  };
+  const snaps = new Map<string, number>();
+  for (const s of all) {
+    if (s.currency === tr.currency && s.source.startsWith("Cardmarket")) for (const p of s.points) snaps.set(p.day, p.market);
+  }
+  const now = Date.now();
+  const out: TimelinePoint[] = [];
+  // Демо: щотижневі точки від avg30 назад у минуле, кроки ±5% з легким дрейфом (рідкі точки — пунктир читається).
+  // Зерно — id картки, тож графік не стрибає між відкриттями.
+  const rand = seeded(cardId);
+  const drift = (rand() - 0.5) * 0.03;
+  let v = anchors[0][1];
+  const demo: TimelinePoint[] = [];
+  for (let ago = 37; ago <= YEAR; ago += 7) {
+    v = Math.max(0.01, v * (1 - drift + (rand() - 0.5) * 0.1));
+    demo.unshift({ day: isoDay(now - ago * DAY_MS), value: v, demo: true });
+  }
+  out.push(...demo);
+  for (let ago = 30; ago >= 0; ago--) {
+    const day = isoDay(now - ago * DAY_MS);
+    out.push({ day, value: snaps.get(day) ?? at(ago), demo: false });
+  }
+  return out;
+}
+
+/** Детермінований генератор (mulberry32) із зерном від рядка. */
+function seeded(key: string): () => number {
+  let a = 0;
+  for (let i = 0; i < key.length; i++) a = (Math.imul(a, 31) + key.charCodeAt(i)) | 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let r = Math.imul(a ^ (a >>> 15), 1 | a);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
+function Legend({ demo }: { demo: boolean }) {
+  const item = (dashed: boolean, label: string) => (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <Svg width={22} height={6}>
+        <Line x1={1} x2={21} y1={3} y2={3} stroke={dashed ? colors.faint : colors.navy} strokeWidth={2.5} strokeDasharray={dashed ? "5 4" : undefined} strokeLinecap="round" />
+      </Svg>
+      <Text style={[styles.muted, { fontSize: 11 }]}>{label}</Text>
+    </View>
+  );
+  return (
+    <View style={{ gap: 4 }}>
+      <View style={{ flexDirection: "row", gap: 14, flexWrap: "wrap" }}>
+        {item(false, t("Last 30 days · Cardmarket"))}
+        {demo && item(true, t("Demo data"))}
+      </View>
+      {demo && <Text style={[styles.muted, { fontSize: 11 }]}>{t("Dashed line: demo data, not real prices. Real history fills in daily.")}</Text>}
+    </View>
   );
 }
 
@@ -144,16 +248,42 @@ function ChangeBadge({ change, locked }: { change: number; locked: boolean }) {
 
 /** Лінійний графік у кольорах бренду: лінія navy, м'яка заливка blue, остання точка — gold.
  *  labels — точки стоять по центру колонок підписів (тренд 30/7/1 день); без них — щоденний ряд на всю ширину. */
-function LineChart({ values, labels, currency, locked }: { values: number[]; labels?: string[]; currency?: string; locked: boolean }) {
+function LineChart({
+  values,
+  labels,
+  currency,
+  locked,
+  positions,
+  dashedUntil = 0,
+}: {
+  values: number[];
+  labels?: string[];
+  currency?: string;
+  locked: boolean;
+  /** Частки ширини 0…1 для кожної точки; без них — рівномірно. */
+  positions?: number[];
+  /** Перші N точок — демо: малюємо пунктиром і не беремо в мін./макс. підпису. */
+  dashedUntil?: number;
+}) {
   const [width, setWidth] = useState(0);
   const gradientId = `fill-${useId().replace(/:/g, "")}`;
   const min = Math.min(...values);
   const max = Math.max(...values);
   const pad = 8; // щоб товста лінія й точки не обрізались по краях
   const n = values.length;
-  const x = (i: number) => (labels ? ((i + 0.5) * width) / n : pad + ((width - 2 * pad) * i) / Math.max(1, n - 1));
+  const x = (i: number) =>
+    labels ? ((i + 0.5) * width) / n : pad + (width - 2 * pad) * (positions ? positions[i] : i / Math.max(1, n - 1));
   const y = (v: number) => (max === min ? CHART_HEIGHT / 2 : pad + (CHART_HEIGHT - 2 * pad) * (1 - (v - min) / (max - min)));
-  const line = values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const path = (from: number, to: number) =>
+    values
+      .slice(from, to)
+      .map((v, k) => `${k ? "L" : "M"}${x(from + k).toFixed(1)},${y(v).toFixed(1)}`)
+      .join(" ");
+  const line = path(0, n);
+  // Пунктир до першої справжньої точки включно — щоб дві лінії зійшлися без розриву.
+  const demoLine = dashedUntil > 0 ? path(0, Math.min(n, dashedUntil + 1)) : "";
+  const realLine = dashedUntil > 0 ? path(Math.min(dashedUntil, n - 1), n) : line;
+  const real = values.slice(Math.min(dashedUntil, n - 1));
   const area = `${line} L${x(n - 1).toFixed(1)},${CHART_HEIGHT} L${x(0).toFixed(1)},${CHART_HEIGHT} Z`;
   const stroke = locked ? colors.faint : colors.navy;
   const dots = labels ? values.map((_, i) => i) : [n - 1];
@@ -173,7 +303,8 @@ function LineChart({ values, labels, currency, locked }: { values: number[]; lab
               <Line key={f} x1={0} x2={width} y1={CHART_HEIGHT * f} y2={CHART_HEIGHT * f} stroke={colors.border} strokeWidth={1} strokeDasharray="4 4" />
             ))}
             <Path d={area} fill={`url(#${gradientId})`} />
-            <Path d={line} fill="none" stroke={stroke} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+            {demoLine ? <Path d={demoLine} fill="none" stroke={colors.faint} strokeWidth={2} strokeDasharray="5 4" strokeLinejoin="round" /> : null}
+            <Path d={realLine} fill="none" stroke={stroke} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
             {dots.map((i) => (
               <Circle key={i} cx={x(i)} cy={y(values[i])} r={4.5} fill={locked ? colors.faint : colors.gold} stroke={stroke} strokeWidth={2} />
             ))}
@@ -191,7 +322,7 @@ function LineChart({ values, labels, currency, locked }: { values: number[]; lab
         </View>
       ) : (
         <Text style={[styles.muted, { fontSize: 11 }]}>
-          {locked ? MASK : t("Low {low} · high {high}", { low: money(min, currency), high: money(max, currency) })}
+          {locked ? MASK : t("Low {low} · high {high}", { low: money(Math.min(...real), currency), high: money(Math.max(...real), currency) })}
         </Text>
       )}
     </View>

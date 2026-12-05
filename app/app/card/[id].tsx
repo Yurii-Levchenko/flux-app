@@ -3,7 +3,7 @@
 // category: Pokémon — як раніше; One Piece, Magic, Yu-Gi-Oh!, Lorcana — ціни raw (JustTCG); спорт — raw і PSA (CardSight AI).
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { Stack, router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Platform, Pressable, ScrollView, Text, View } from "react-native";
 
@@ -19,7 +19,7 @@ import { MarketSpread } from "../../src/MarketSpread";
 import { PriceHistory } from "../../src/PriceHistory";
 import { SHOW_SOON, comingSoon, toast } from "../../src/toast";
 import type { Category, GradeAdvice, PricePoint, PriceResponse } from "../../src/types";
-import { Button, Card, Chip, ErrorBox, HeaderAction, IconButton, Loading, Pill, applyFont, colors, fonts, shortDate, styles } from "../../src/ui";
+import { Button, Card, Chip, ErrorBox, HeaderAction, IconButton, Loading, Pill, colors, fonts, shortDate, styles } from "../../src/ui";
 
 // Ціни PSA 9/10 бекенд бере сам (Pokémon — PokemonPriceTracker, спорт — CardSight AI).
 // Імовірності й вартість грейдингу — типові значення [гіпотеза].
@@ -37,14 +37,6 @@ const COMPANIES = ["PSA", "BGS", "CGC"];
 const GRADES = ["10", "9.5", "9", "8"];
 
 export default function CardScreen() {
-  // Експеримент: сторінка картки — шрифтом Manrope. Вмикаємо до першого рендера, на фокусі; на виході — назад Nunito.
-  useState(() => applyFont("manrope"));
-  useFocusEffect(
-    useCallback(() => {
-      applyFont("manrope");
-      return () => applyFont("nunito");
-    }, []),
-  );
   // lang=ja лишився в посиланнях на японські картки: ціну й дані для них бекенд бере з японського TCGdex.
   const { id, category } = useLocalSearchParams<{ id: string; category?: string }>();
   return <CardDetail id={id} category={asCategory(category)} />;

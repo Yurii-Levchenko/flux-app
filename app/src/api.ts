@@ -23,6 +23,7 @@ import type {
   Me,
   PortfolioItem,
   PortfolioResponse,
+  PriceHistory,
   PriceResponse,
   Profile,
   PublicProfile,
@@ -110,6 +111,9 @@ const categoryQuery = (category: Category = "pokemon") => (category === "pokemon
 
 export const getPrice = (cardId: string, category?: Category) =>
   request<PriceResponse>(`/price/${encodeURIComponent(cardId)}${categoryQuery(category)}`);
+
+export const getPriceHistory = (cardId: string, days = 3650) =>
+  request<PriceHistory>(`/price-history/${encodeURIComponent(cardId)}?days=${days}`);
 
 /** Зображення з бекенду (спортивні картки) приходять відносним шляхом — клеїмо до адреси API. */
 export const apiImage = (image: string | null | undefined): string | undefined =>

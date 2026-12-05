@@ -1,5 +1,5 @@
 // Картка: велике фото, ринкова ціна з джерелом, ціни за джерелами, ціни PSA 9/10 і порада «грейдити чи ні» (лише де є
-// PSA-ціни), додати в колекцію (raw або слаб), зберегти у вішліст, теги. Кожен перегляд потрапляє в історію.
+// PSA-ціни), історія цін (Pokémon, Trader), додати в колекцію (raw або слаб), зберегти у вішліст, теги. Кожен перегляд потрапляє в історію.
 // category: Pokémon — як раніше; One Piece, Magic, Yu-Gi-Oh!, Lorcana — ціни raw (JustTCG); спорт — raw і PSA (CardSight AI).
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
@@ -14,6 +14,7 @@ import { recordView } from "../../src/history";
 import { t, tk } from "../../src/i18n";
 import { TAGS, toggleSaved, toggleTag, useMarks, type CardInfo } from "../../src/marks";
 import { usePrefs } from "../../src/prefs";
+import { PriceHistory } from "../../src/PriceHistory";
 import { SHOW_SOON, comingSoon, toast } from "../../src/toast";
 import type { Category, GradeAdvice, PricePoint, PriceResponse } from "../../src/types";
 import { Button, Card, Chip, ErrorBox, HeaderAction, IconButton, Loading, Pill, colors, fonts, money, shortDate, styles } from "../../src/ui";
@@ -198,6 +199,8 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
               <Text style={[styles.muted, { fontSize: 11 }]}>{t("Low – market. Updated daily.")}</Text>
             </Card>
           )}
+
+          {category === "pokemon" && <PriceHistory cardId={id} trend={price.trend} />}
 
           {price.graded && Object.keys(price.graded).length > 0 && (
             <Card>

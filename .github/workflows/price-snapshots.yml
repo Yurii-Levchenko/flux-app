@@ -1,0 +1,21 @@
+name: price-snapshots
+
+# Щоденний знімок цін карток з колекцій і вішлістів (історія цін для Trader).
+# Безкоштовний Render засинає: перший запит будить сервер до хвилини, тому повтори з паузою.
+on:
+  schedule:
+    - cron: "17 6 * * *"  # щодня 06:17 UTC (не рівна година — менше черги в GitHub)
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Знімок цін
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 120 \
+            --retry 5 --retry-delay 20 --retry-all-errors \
+            -X POST https://flux-api-6s2b.onrender.com/price-history/snapshot

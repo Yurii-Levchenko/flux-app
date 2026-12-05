@@ -22,6 +22,7 @@ from app.observability.context import user_ref, user_ref_var
 from app.repositories.chats import ChatRepository
 from app.repositories.events import EventRepository
 from app.repositories.portfolio import PortfolioRepository
+from app.repositories.prices import PriceSnapshotRepository
 from app.repositories.scans import ScanLogRepository
 from app.repositories.social import CardMarkRepository, FriendshipRepository, ProfileRepository, SavedSetRepository
 from app.repositories.users import UserRepository
@@ -33,6 +34,7 @@ from app.services.events import EventService
 from app.services.grading import GradeAdviceService
 from app.services.portfolio import PortfolioService
 from app.services.ports import CardCatalog, CardRecognizer, GradedPriceProvider, PriceProvider, SetCatalog
+from app.services.price_history import PriceHistoryService
 from app.services.pricing import CardPriceService
 from app.services.scan import ScanService
 from app.services.sets import SetsService
@@ -92,6 +94,13 @@ def get_card_price_service(prices: PricesDep, graded: GradedPricesDep, catalogs:
 
 
 CardPriceServiceDep = Annotated[CardPriceService, Depends(get_card_price_service)]
+
+
+def get_price_history_service(session: SessionDep) -> PriceHistoryService:
+    return PriceHistoryService(PriceSnapshotRepository(session))
+
+
+PriceHistoryServiceDep = Annotated[PriceHistoryService, Depends(get_price_history_service)]
 
 
 def get_grade_advice_service(card_prices: CardPriceServiceDep) -> GradeAdviceService:

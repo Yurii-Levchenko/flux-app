@@ -61,8 +61,24 @@ export type PriceResponse = {
   /** Ключі "PSA 9", "PSA 10", USD. null — цін з грейдом немає. */
   graded: Record<string, number> | null;
   graded_source?: string | null;
+  /** Середні ціни Cardmarket за 1 / 7 / 30 днів і тренд — короткий тренд за місяць. */
+  trend?: CardmarketTrend | null;
   notes: string[];
 };
+
+export type CardmarketTrend = {
+  source: string;
+  currency: string;
+  avg1: number | null;
+  avg7: number | null;
+  avg30: number | null;
+  trend: number | null;
+  updated: string | null;
+};
+
+/** Власні щоденні знімки ціни (історія для Trader): ряд на кожне джерело й варіант. */
+export type PriceSeries = { source: string; variant: string; currency: string; points: { day: string; market: number }[] };
+export type PriceHistory = { card_id: string; since: string | null; series: PriceSeries[] };
 
 export type GradeAdviceRequest = {
   card_id?: string;

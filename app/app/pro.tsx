@@ -1,5 +1,6 @@
 // Демо-пейвол: два тарифи (Pro — для колекціонерів, Trader — для тих, хто купує й продає) × рік / місяць.
-// Оплата не підключена: кнопка лише показує, що платежі ще не працюють.
+// Оплата не підключена: кнопка вмикає демо-тариф на цьому пристрої (prefs.plan) і нічого не списує —
+// так на захисті видно функції Trader (історія цін). Повторне натискання на активному тарифі вимикає демо.
 // Відкривається з Home / Settings і один раз після онбордингу (?from=onboarding): тоді є ще «Continue with Free».
 // ?tier=trader відкриває одразу Trader (напр. з дії, що потребує цього тарифу).
 // Ціни погоджені командою 04.12.2026: Pro $9,99/міс · $59,99/рік, Trader $19,99/міс · $119,99/рік; trial 7 днів лише на рік.
@@ -11,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Logo } from "../src/brand";
 import { locale, t, tk } from "../src/i18n";
+import { setPref, usePrefs } from "../src/prefs";
 import { comingSoon, toast } from "../src/toast";
 import { Button, colors, fonts, styles, type IconName } from "../src/ui";
 
@@ -31,12 +33,13 @@ const PERKS: Record<Tier, Perk[]> = {
     { icon: "scan", title: tk("Unlimited scans"), text: tk("Every game, no daily cap") },
     { icon: "ribbon", title: tk("PSA 9 & 10 prices"), text: tk("Know what a slab really sells for") },
     { icon: "medal", title: tk("Grade or not?"), text: tk("See if grading pays off before you submit") },
-    { icon: "trending-up", title: tk("Price history & alerts"), text: tk("We ping you on real moves, never fake timers"), soon: true },
+    { icon: "notifications", title: tk("Price alerts"), text: tk("We ping you on real moves, never fake timers"), soon: true },
     { icon: "book", title: tk("Unlimited binders"), text: tk("Organize cards the way you do at home"), soon: true },
     { icon: "download", title: tk("Export your collection"), text: tk("CSV for insurance or resale"), soon: true },
   ],
   trader: [
     { icon: "diamond", title: tk("Everything in Pro"), text: tk("Unlimited scans, PSA prices, grading advice") },
+    { icon: "trending-up", title: tk("Price history"), text: tk("Daily price chart and 30-day trend for every card") },
     { icon: "calendar", title: tk("Host events"), text: tk("Create trade nights, tournaments and card shows") },
     { icon: "analytics", title: tk("Price forecast"), text: tk("Where a card is heading in the next 30 days"), soon: true },
     { icon: "megaphone", title: tk("Buy requests"), text: tk("Post the card you want, sellers come to you"), soon: true },
@@ -60,6 +63,19 @@ export default function Pro() {
   const p = PRICES[tier];
   const save = Math.round((1 - p.year / (p.month * 12)) * 100);
   const name = tier === "pro" ? "Pro" : "Trader";
+  const plan = usePrefs().plan;
+  const active = plan === tier;
+
+  function subscribe() {
+    if (active) {
+      setPref("plan", "free");
+      toast(t("Demo {name} turned off.", { name }));
+      return;
+    }
+    setPref("plan", tier);
+    toast(t("Demo: {name} is on. Payments aren't live yet, so nothing is charged.", { name }));
+    close();
+  }
 
   return (
     <View style={[styles.screen, { backgroundColor: NAVY }]}>
@@ -124,10 +140,10 @@ export default function Pro() {
         </View>
 
         <Button
-          title={period === "year" ? t("Try {name} free for 7 days", { name }) : t("Join Mintbinder {name}", { name })}
+          title={active ? t("Turn off demo {name}", { name }) : period === "year" ? t("Try {name} free for 7 days", { name }) : t("Join Mintbinder {name}", { name })}
           variant="gold"
           icon="diamond"
-          onPress={() => toast(t("Demo: payments aren't live yet, so nothing is charged."))}
+          onPress={subscribe}
         />
         <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 12, textAlign: "center" }}>
           {period === "year"

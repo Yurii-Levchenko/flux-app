@@ -3,7 +3,7 @@
 Контейнер створюється один раз при старті застосунку (lifespan) і закривається при зупинці.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import anthropic
 import httpx
@@ -32,6 +32,7 @@ from app.services.ports import (
     PriceProvider,
     SetCatalog,
 )
+from app.services.price_history import SnapshotRunner
 from app.services.pricing import TcgdexPriceProvider
 from app.services.scan import ScanCostCalculator
 from app.services.sports_catalog import CardSightCatalog
@@ -53,6 +54,7 @@ class Container:
     token_verifier: SupabaseJwtVerifier | None
     scan_limiter: RateLimiter
     write_limiter: RateLimiter
+    snapshots: SnapshotRunner = field(default_factory=SnapshotRunner)
 
     async def aclose(self) -> None:
         await self.http.aclose()

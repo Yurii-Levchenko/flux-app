@@ -6,7 +6,9 @@ export type Category = "pokemon" | "onepiece" | "magic" | "yugioh" | "lorcana" |
 export type Reading = {
   category: "pokemon" | "sports" | "other";
   name: string | null;
+  name_en?: string | null;
   set_name: string | null;
+  set_code?: string | null;
   number: string | null;
   language: string | null;
   year: number | null;
@@ -19,6 +21,8 @@ export type Reading = {
 
 export type Candidate = {
   id: string;
+  /** ja — картка з японського каталогу TCGdex. */
+  lang?: "en" | "ja";
   name: string;
   number: string | null;
   set_name: string | null;

@@ -77,7 +77,12 @@ def build_container(settings: Settings, transport: httpx.AsyncBaseTransport | No
         recognizer, catalog = MockRecognizer(), StaticCatalog()
     else:
         client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key.get_secret_value())
-        recognizer, catalog = ClaudeRecognizer(client, settings.claude_model), TcgdexCatalog(tcgdex)
+        recognizer, catalog = (
+            ClaudeRecognizer(client, settings.claude_model),
+            TcgdexCatalog(
+                tcgdex, japanese=TcgdexCatalog(TcgdexClient(http, card_cache, settings.tcgdex_ja_base_url), lang="ja")
+            ),
+        )
 
     catalogs, sports = _catalogs(settings, http, tcgdex)
     return Container(

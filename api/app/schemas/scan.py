@@ -11,8 +11,10 @@ class CardReading(BaseModel):
     """Що модель прочитала з фото."""
 
     category: Category
-    name: str = Field(description="Назва картки або ім'я гравця")
+    name: str = Field(description="Назва картки або ім'я гравця — мовою картки, як надруковано")
+    name_en: str | None = Field(default=None, description="Англійська назва, якщо картка не англійською")
     set_name: str | None = Field(default=None, description="Назва сету / серії")
+    set_code: str | None = Field(default=None, description="Код сету внизу ліворуч, напр. 'sv3', 'SV9', 'PAL'")
     number: str | None = Field(default=None, description="Номер картки, як надруковано, напр. '4/102'")
     hp: int | None = Field(default=None, description="HP, надруковане вгорі праворуч (Pokémon)")
     language: str | None = Field(default=None, description="Мова картки, напр. 'en', 'ja'")
@@ -26,6 +28,7 @@ class CardReading(BaseModel):
 
 class CatalogCandidate(BaseModel):
     id: str
+    lang: Literal["en", "ja"] = Field(default="en", description="Мова каталогу: ja — картка з японського TCGdex")
     name: str
     number: str | None = None
     set_name: str | None = None

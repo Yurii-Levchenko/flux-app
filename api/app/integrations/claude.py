@@ -16,9 +16,13 @@ ALLOWED_MEDIA_TYPES: frozenset[str] = frozenset({"image/jpeg", "image/png", "ima
 PROMPT = """You are reading a photo of a single collectible trading card (Pokémon TCG or a sports card).
 Extract only what is printed or clearly visible on the card:
 - category: "pokemon", "sports" or "other";
-- name: the card name (Pokémon cards) or the player's name (sports cards);
+- name: the card name (Pokémon cards) or the player's name (sports cards), exactly as printed in the card's own
+  language and script — do not translate (a Japanese card keeps its Japanese name, e.g. "リーリエのピッピex");
+- name_en: for a non-English card, the official English name of that card (e.g. "Lillie's Clefairy ex"), else null;
+- language: the card's language code ("en", "ja", ...);
+- set_code: the small set code printed at the bottom left (e.g. "sv3", "SV9", "PAL"), without the regulation mark;
 - hp: the HP number printed at the top right (Pokémon cards);
-- set_name, number (exactly as printed at the bottom, e.g. "4/102" or "037/128"), language, year if printed;
+- set_name, number (exactly as printed at the bottom, e.g. "4/102" or "037/128"), year if printed;
 - variant (holo, reverse holo, 1st edition, parallel, refractor, etc.);
 - is_graded / grade_company / grade if the card is in a grading slab.
 Leave a field null if you cannot read it. Do not guess values that are not visible.

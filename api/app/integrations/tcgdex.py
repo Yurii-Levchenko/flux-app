@@ -15,9 +15,11 @@ Card = dict[str, Any]
 
 
 class TcgdexClient:
-    def __init__(self, http: httpx.AsyncClient, cache: AsyncCache[Card | None]) -> None:
+    def __init__(self, http: httpx.AsyncClient, cache: AsyncCache[Card | None], base_url: str = "") -> None:
+        """`base_url` — інша мова каталогу (напр. .../v2/ja); порожній — base_url самого http-клієнта."""
         self._http = http
         self._cache = cache
+        self._base = base_url.rstrip("/")
 
     async def get_card(self, card_id: str) -> Card | None:
         """Повна картка з цінами; None — такої картки немає. Кешується (і відсутність теж)."""
@@ -47,7 +49,7 @@ class TcgdexClient:
 
     async def _request(self, path: str, params: dict[str, str] | None = None, *, allow_404: bool = False) -> Any:
         try:
-            resp = await self._http.get(path, params=params)
+            resp = await self._http.get(f"{self._base}{path}", params=params)
         except httpx.HTTPError as e:
             raise UpstreamError("Каталог карток недоступний, спробуй пізніше") from e
         if resp.status_code == httpx.codes.NOT_FOUND and allow_404:

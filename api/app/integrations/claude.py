@@ -24,6 +24,8 @@ Extract only what is printed or clearly visible on the card:
 - set_code: the small set code printed at the bottom left (e.g. "sv3", "SV9", "PAL"), without the regulation mark;
 - hp: the HP number printed at the top right (Pokémon cards);
 - set_name, number (exactly as printed at the bottom, e.g. "4/102" or "037/128"), year if printed;
+  reprints keep the original number but add a small stamp on the artwork — e.g. a Pikachu "25" anniversary logo
+  on a classic card (Charizard 4/102) means set_name "Celebrations: Classic Collection", not the original set;
 - variant (holo, reverse holo, 1st edition, parallel, refractor, etc.);
 - is_graded / grade_company / grade if the card is in a grading slab.
 Leave a field null if you cannot read it. Do not guess values that are not visible.

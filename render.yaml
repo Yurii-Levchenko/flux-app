@@ -42,7 +42,7 @@ services:
       - key: ANTHROPIC_API_KEY
         sync: false
       - key: CLAUDE_MODEL
-        value: claude-opus-5-5
+        value: claude-haiku-5-5
       - key: CLAUDE_INPUT_PRICE_PER_MTOK
         sync: false
       - key: CLAUDE_OUTPUT_PRICE_PER_MTOK

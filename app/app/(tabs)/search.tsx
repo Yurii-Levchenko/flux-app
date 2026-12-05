@@ -273,6 +273,7 @@ function CardResults({ query, lang, filters, owned, mine }: { query: string; lan
     name: c.name,
     image: cardImage(c.image),
     subtitle: `${setIdOf(c.id).toUpperCase()} · #${c.localId}`,
+    number: `#${c.localId}`,
     owned: owned.has(c.id),
     lang,
   }));

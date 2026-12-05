@@ -74,6 +74,8 @@ export const ukCards: Record<string, string> = {
   "Fetching live prices…": "Завантажуємо актуальні ціни…",
   "Search is unavailable right now. Try again in a moment.": "Пошук зараз недоступний. Спробуй ще раз за хвилину.",
   "Searching…": "Шукаємо…",
+  "Show more cards": "Показати більше карток",
+  "No cards with this name.": "Карток з такою назвою немає.",
   "Search Japanese cards": "Шукай японські картки",
   "Search any card": "Шукай будь-яку картку",
   "Type a Pokémon or card name.": "Введи ім'я покемона або назву картки.",

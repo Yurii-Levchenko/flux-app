@@ -1,12 +1,27 @@
 // Sets: ряд категорій (Pokémon, One Piece, Magic, Yu-Gi-Oh!, Lorcana, спорт). Pokémon — усі сети TCGdex (англійські або
-// японські), прогрес збору, фільтри за серією, сортування, приховування промо. Інші категорії — з нашого бекенду (CatalogSets).
+// японські), прогрес збору, фільтри за серією, сортування, приховування промо. Пошук — спершу сети, нижче картки
+// з такою назвою (з назвою свого сету): можна ввести «Charizard» і перейти до потрібного сету чи картки. Інші категорії — з нашого бекенду (CatalogSets).
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
+import { CardGrid, type TileCard } from "../../src/cards";
 import { CatalogSets } from "../../src/CatalogSets";
 import { CategoryChips } from "../../src/categories";
-import { cardLangLabel, isSpecialSet, listSets, seriesIndex, setIdOf, setLogo, type Lang, type Serie, type SetBrief } from "../../src/catalog";
+import {
+  cardImage,
+  cardLangLabel,
+  isSpecialSet,
+  listSets,
+  searchCards,
+  seriesIndex,
+  setIdOf,
+  setLogo,
+  type CardBrief,
+  type Lang,
+  type Serie,
+  type SetBrief,
+} from "../../src/catalog";
 import { useCollection } from "../../src/collection";
 import { lang as uiLang, t, tc, tk, tn } from "../../src/i18n";
 import { SetTile } from "../../src/sets";
@@ -20,6 +35,9 @@ type Tab = "saved" | "progress" | "all" | "done";
 type Sort = "newest" | "oldest" | "az" | "collected" | "size";
 type Filters = { series: string[]; sort: Sort; hideSpecial: boolean };
 const PAGE = 40;
+// Картки в пошуку сетів: скільки показуємо одразу і з якої довжини запиту шукаємо.
+const CARD_HITS = 12;
+const MIN_CARD_QUERY = 2;
 const DEFAULT: Filters = { series: [], sort: "newest", hideSpecial: false };
 const SORTS: { value: Sort; label: string }[] = [
   { value: "newest", label: tk("Newest") },
@@ -43,6 +61,30 @@ export default function Sets() {
   const [draft, setDraft] = useState<Filters>(DEFAULT);
   const [sheet, setSheet] = useState(false);
   const [series, setSeries] = useState<{ series: Serie[]; setSerie: Map<string, string> } | null>(null);
+  const [cardHits, setCardHits] = useState<CardBrief[] | null>(null);
+  const [cardLimit, setCardLimit] = useState(CARD_HITS);
+
+  // Картки з такою назвою — другим блоком під сетами; запит — коли людина перестала друкувати.
+  const cardQuery = query.trim();
+  useEffect(() => {
+    setCardLimit(CARD_HITS);
+    if (category !== "pokemon" || cardQuery.length < MIN_CARD_QUERY) {
+      setCardHits(null);
+      return;
+    }
+    let live = true;
+    setCardHits(null);
+    const timer = setTimeout(() => {
+      searchCards({ lang, name: cardQuery, perPage: 200 }).then(
+        (c) => live && setCardHits(c),
+        () => live && setCardHits([]),
+      );
+    }, 350);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [cardQuery, lang, category]);
 
   useEffect(() => {
     setSeries(null);
@@ -90,6 +132,19 @@ export default function Sets() {
     return [...list].sort((a, b) => Number(!setLogo(a)) - Number(!setLogo(b)));
   }, [sets, query, tab, owned, filters, series, savedSets, lang]);
   const nFilters = activeCount(filters);
+  const searching = tab === "all" && cardQuery.length >= MIN_CARD_QUERY;
+  const setNames = useMemo(() => new Map((sets ?? []).map((s) => [s.id, s.name])), [sets]);
+  const ownedCards = useMemo(() => new Set(lang === "en" ? data?.items.map((i) => i.card_id) : []), [data, lang]);
+  const cardTiles: TileCard[] = (cardHits ?? []).slice(0, cardLimit).map((c) => ({
+    key: c.id,
+    cardId: c.id,
+    name: c.name,
+    image: cardImage(c.image),
+    subtitle: `${setNames.get(setIdOf(c.id)) ?? setIdOf(c.id).toUpperCase()} · #${c.localId}`,
+    number: `#${c.localId}`,
+    owned: ownedCards.has(c.id),
+    lang,
+  }));
   const serieName = (id: string) => series?.series.find((s) => s.id === id)?.name ?? id;
 
   return (
@@ -168,7 +223,7 @@ export default function Sets() {
         {sets && filtered.length === 0 && tab === "done" && (
           <EmptyState art="set" title={t("No set finished yet")} text={t("Complete every card of a set and it shows up here.")} />
         )}
-        {sets && filtered.length === 0 && tab === "all" && (
+        {sets && filtered.length === 0 && tab === "all" && !(searching && cardHits?.length !== 0) && (
           <EmptyState art="search" title={t("No sets match")} text={nFilters ? t("Try removing a filter.") : t("Try another name.")}>
             {nFilters > 0 && <Button title={t("Clear filters")} variant="secondary" onPress={() => setFilters(DEFAULT)} />}
           </EmptyState>
@@ -185,6 +240,24 @@ export default function Sets() {
           ))}
         </View>
         {filtered.length > limit && <Button title={t("Show more sets")} variant="secondary" onPress={() => setLimit((l) => l + PAGE)} />}
+
+        {searching && sets && (
+          <>
+            <SectionLabel>{t("Cards")}</SectionLabel>
+            {!cardHits ? (
+              <Loading label={t("Searching…")} />
+            ) : cardHits.length === 0 ? (
+              <Text style={styles.muted}>{t("No cards with this name.")}</Text>
+            ) : (
+              <>
+                <CardGrid cards={cardTiles} layout="list" />
+                {cardHits.length > cardLimit && (
+                  <Button title={t("Show more cards")} variant="secondary" onPress={() => setCardLimit((l) => l + CARD_HITS * 2)} />
+                )}
+              </>
+            )}
+          </>
+        )}
       </ScrollView>
       )}
 

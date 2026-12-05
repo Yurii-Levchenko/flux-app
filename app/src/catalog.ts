@@ -111,8 +111,10 @@ export async function searchCards(opts: {
   q.set("pagination:page", String(opts.page ?? 1));
   q.set("pagination:itemsPerPage", String(opts.perPage ?? 30));
   const [cards, skip] = await Promise.all([get<CardBrief[]>(`/${opts.lang}/cards?${q.toString()}`), pocketSetIds(opts.lang)]);
-  // Без картинки картка в сітці виглядає зламаною.
-  return cards.filter((c) => c.image && !skip.has(setIdOf(c.id)));
+  // Картки без фото в TCGdex (напр. увесь Celebrations Classic Collection) не ховаємо — показуємо заглушкою
+  // з назвою й номером, але після карток з фото.
+  const shown = cards.filter((c) => !skip.has(setIdOf(c.id)));
+  return [...shown.filter((c) => c.image), ...shown.filter((c) => !c.image)];
 }
 
 export const listIllustrators = () => get<string[]>("/en/illustrators");

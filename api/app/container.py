@@ -21,6 +21,7 @@ from app.integrations.pokemonpricetracker import PokemonPriceTrackerClient
 from app.integrations.scryfall import ScryfallClient
 from app.integrations.tcgdex import Card, TcgdexClient
 from app.schemas import TcgCategory
+from app.services.card_art import SameArt, SameArtImages
 from app.services.card_images import CardImageProvider, MagicImages, OnePieceImages
 from app.services.catalog import TcgdexCatalog
 from app.services.graded_prices import PokemonPriceTrackerGradedProvider
@@ -75,6 +76,8 @@ def build_container(settings: Settings, transport: httpx.AsyncBaseTransport | No
     # Окремий кеш: відсутність картки в англійському каталозі не має ховати її в японському.
     ja_cache: TTLCache[Card | None] = TTLCache(settings.price_cache_ttl_seconds, settings.card_cache_max_entries)
     tcgdex_ja = TcgdexClient(http, ja_cache, settings.tcgdex_ja_base_url)
+    art_cache: TTLCache[SameArt] = TTLCache(settings.catalog_cache_ttl_seconds, settings.card_cache_max_entries)
+    same_art = SameArtImages(tcgdex_ja, art_cache)
 
     recognizer: CardRecognizer
     catalog: CardCatalog
@@ -84,14 +87,14 @@ def build_container(settings: Settings, transport: httpx.AsyncBaseTransport | No
         client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key.get_secret_value())
         recognizer, catalog = (
             ClaudeRecognizer(client, settings.claude_model),
-            TcgdexCatalog(tcgdex, japanese=TcgdexCatalog(tcgdex_ja, lang="ja")),
+            TcgdexCatalog(tcgdex, japanese=TcgdexCatalog(tcgdex_ja, lang="ja", same_art=same_art)),
         )
 
     catalogs, sports = _catalogs(settings, http, tcgdex)
     return Container(
         settings=settings,
         http=http,
-        prices=TcgdexPriceProvider(tcgdex, tcgdex_ja, settings.eur_usd_rate),
+        prices=TcgdexPriceProvider(tcgdex, tcgdex_ja, settings.eur_usd_rate, same_art),
         graded_prices=_graded_prices(settings, http),
         catalogs=catalogs,
         sports=sports,

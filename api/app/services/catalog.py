@@ -18,6 +18,7 @@ from typing import Literal
 from app.core.errors import UpstreamError
 from app.integrations.tcgdex import Card, TcgdexClient
 from app.schemas import CardReading, CatalogCandidate
+from app.services.card_art import SameArtImages
 from app.services.pricing import card_image
 
 # Номер не прочитався — показуємо більше варіантів, щоб людина вибрала за картинкою.
@@ -37,10 +38,18 @@ JAPANESE = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
 
 
 class TcgdexCatalog:
-    def __init__(self, tcgdex: TcgdexClient, *, lang: Lang = "en", japanese: "TcgdexCatalog | None" = None) -> None:
+    def __init__(
+        self,
+        tcgdex: TcgdexClient,
+        *,
+        lang: Lang = "en",
+        japanese: "TcgdexCatalog | None" = None,
+        same_art: SameArtImages | None = None,
+    ) -> None:
         self._tcgdex = tcgdex
         self._lang: Lang = lang
         self._japanese = japanese
+        self._same_art = same_art
         self._sets: list[Card] = []
         self._sets_loaded_at: float | None = None
 
@@ -52,7 +61,7 @@ class TcgdexCatalog:
             # У японських назвах пробілів немає ('ブロロロームex'), а модель інколи ставить 'ブロロローム ex'.
             ja_name = "".join(reading.name.split()) if is_japanese(reading.name) else reading.name
             if self._japanese and (found := await self._japanese.find_in_catalog(reading, ja_name, limit)):
-                return found
+                return await self._japanese.with_same_art(found)
             # Англійський каталог японських назв не знає — лише англійська назва від моделі.
             name = reading.name_en if reading.name_en or is_japanese(reading.name) else reading.name
         return await self.find_in_catalog(reading, name, limit) if name else []
@@ -91,6 +100,23 @@ class TcgdexCatalog:
             )
         )
         return candidates[: limit if local_id else max(limit, UNSURE_CANDIDATES)]
+
+    async def with_same_art(self, candidates: list[CatalogCandidate]) -> list[CatalogCandidate]:
+        """Кандидатам без фото — фото того самого арту з іншого випуску (лише японський каталог)."""
+        if not self._same_art:
+            return candidates
+        out = []
+        for c in candidates:
+            card = await self._card_or_none(c.id) if c.image is None else None
+            art = await self._same_art.find(card) if card else None
+            out.append(c.model_copy(update={"image": art[0]}) if art else c)
+        return out
+
+    async def _card_or_none(self, card_id: str) -> Card | None:
+        try:
+            return await self._tcgdex.get_card(card_id)
+        except UpstreamError:
+            return None
 
     async def _search(self, name: str, local_id: str | None, hp: int | None) -> list[Card]:
         """Назва + номер → назва + HP → лише назва: номер часто не видно або прочитано неточно."""

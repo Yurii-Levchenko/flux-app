@@ -81,6 +81,8 @@ class Settings(BaseSettings):
 
     # --- Каталог і ціни ---
     tcgdex_base_url: str = "https://api.tcgdex.net/v2/en"
+    # Японські картки скану шукаємо в японському каталозі TCGdex.
+    tcgdex_ja_base_url: str = "https://api.tcgdex.net/v2/ja"
     price_cache_ttl_seconds: int = 86400
     card_cache_max_entries: int = 10_000
     # Ціни PSA 9 / PSA 10 (ADR-0013). Без ключа — graded = null з поясненням у notes.

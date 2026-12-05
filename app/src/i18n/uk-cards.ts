@@ -17,6 +17,7 @@ export const ukCards: Record<string, string> = {
   "All": "Усі",
   "Price alerts": "Сповіщення про ціну",
   "Japanese": "Японські",
+  "Japanese card": "Японська картка",
   "English cards": "Англійські",
   "{n} card|{n} cards": "{n} картка|{n} картки|{n} карток",
   "{n} set|{n} sets": "{n} сет|{n} сети|{n} сетів",

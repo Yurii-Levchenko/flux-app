@@ -4,11 +4,16 @@
 і потрібна могла не потрапити в перші результати. Сет не знайшли або в ньому немає такої назви —
 шукаємо по всьому каталогу за назвою й номером, далі за назвою й HP (його видно навіть на обрізаному фото),
 далі лише за назвою; новіші сети — вище (свіжі картки сканують частіше).
+
+Японську картку (мова 'ja' або японські літери в назві) шукаємо в японському каталозі TCGdex: спершу за кодом
+сету з картки (SV3, SV9 — це ID японських сетів), далі так само за назвою. Не знайшли — англійська картка
+за англійською назвою від моделі, щоб людина не лишилась без результату.
 """
 
 import logging
 import re
 import time
+from typing import Literal
 
 from app.core.errors import UpstreamError
 from app.integrations.tcgdex import Card, TcgdexClient
@@ -26,24 +31,42 @@ MIN_SET_NAME = 3
 
 log = logging.getLogger(__name__)
 
+Lang = Literal["en", "ja"]
+# Хірагана, катакана (з подовжувачем ー) і кандзі.
+JAPANESE = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
+
 
 class TcgdexCatalog:
-    def __init__(self, tcgdex: TcgdexClient) -> None:
+    def __init__(self, tcgdex: TcgdexClient, *, lang: Lang = "en", japanese: "TcgdexCatalog | None" = None) -> None:
         self._tcgdex = tcgdex
+        self._lang: Lang = lang
+        self._japanese = japanese
         self._sets: list[Card] = []
         self._sets_loaded_at: float | None = None
 
     async def find_candidates(self, reading: CardReading, limit: int = 5) -> list[CatalogCandidate]:
         if reading.category != "pokemon" or not reading.name:
             return []
+        name: str | None = reading.name
+        if is_japanese_card(reading):
+            if self._japanese and (found := await self._japanese.find_in_catalog(reading, reading.name, limit)):
+                return found
+            # Англійський каталог японських назв не знає — лише англійська назва від моделі.
+            name = reading.name_en if reading.name_en or is_japanese(reading.name) else reading.name
+        return await self.find_in_catalog(reading, name, limit) if name else []
 
+    async def find_in_catalog(self, reading: CardReading, name: str, limit: int) -> list[CatalogCandidate]:
         local_id = local_number(reading.number)
+        if self._lang == "ja" and reading.set_code:
+            in_set = await self._from_set(name, [reading.set_code.strip()], local_id)
+            if in_set:
+                return in_set
         if reading.set_name:
-            in_set = await self._from_set(reading.name, reading.set_name, local_id)
+            in_set = await self._from_set(name, reading.set_name, local_id)
             if in_set:
                 return in_set
 
-        items = await self._search(reading.name, local_id, reading.hp)
+        items = await self._search(name, local_id, reading.hp)
         sets = await self._sets_or_empty()
         names = {s["id"]: s.get("name") for s in sets if "id" in s}
         age = {s["id"]: i for i, s in enumerate(sets) if "id" in s}  # TCGdex віддає сети від старих до нових
@@ -51,6 +74,7 @@ class TcgdexCatalog:
         candidates = [
             CatalogCandidate(
                 id=i["id"],
+                lang=self._lang,
                 name=i["name"],
                 number=i.get("localId"),
                 set_name=names.get(set_of(i["id"])),
@@ -81,10 +105,15 @@ class TcgdexCatalog:
             log.warning("Сети TCGdex недоступні, кандидати без назв сетів", exc_info=True)
             return []
 
-    async def _from_set(self, name: str, set_name: str, local_id: str | None) -> list[CatalogCandidate]:
-        """Картки з такою назвою в прочитаному сеті: спершу з тим самим номером, далі за номером."""
+    async def _from_set(self, name: str, wanted_set: str | list[str], local_id: str | None) -> list[CatalogCandidate]:
+        """Картки з такою назвою в сеті (назва сету або список кодів): спершу той самий номер, далі за номером."""
         try:
-            set_ids = match_sets(await self._all_sets(), set_name)
+            sets = await self._all_sets()
+            if isinstance(wanted_set, str):
+                set_ids = match_sets(sets, wanted_set)
+            else:
+                codes = {c.lower() for c in wanted_set}
+                set_ids = [s["id"] for s in sets if str(s.get("id", "")).lower() in codes]
             for set_id in set_ids[:2]:
                 data = await self._tcgdex.get_set(set_id)
                 if not data:
@@ -105,6 +134,7 @@ class TcgdexCatalog:
                 return [
                     CatalogCandidate(
                         id=c["id"],
+                        lang=self._lang,
                         name=c["name"],
                         number=c.get("localId"),
                         set_name=data.get("name"),
@@ -122,6 +152,14 @@ class TcgdexCatalog:
             self._sets = await self._tcgdex.list_sets()
             self._sets_loaded_at = now
         return self._sets
+
+
+def is_japanese(text: str | None) -> bool:
+    return bool(text and JAPANESE.search(text))
+
+
+def is_japanese_card(reading: CardReading) -> bool:
+    return (reading.language or "").strip().lower() in {"ja", "jp", "japanese"} or is_japanese(reading.name)
 
 
 def set_of(card_id: str) -> str:

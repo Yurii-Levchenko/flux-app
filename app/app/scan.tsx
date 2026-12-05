@@ -196,6 +196,7 @@ function ScanResult({ result }: { result: ScanResponse }) {
           {r.name ?? t("Unknown card")}
           {r.number ? ` · ${r.number}` : ""}
         </Text>
+        {r.name_en && r.name_en !== r.name && <Text style={styles.body}>{r.name_en}</Text>}
         <Text style={styles.muted}>
           {[r.set_name, r.year, r.is_graded ? `${r.grade_company} ${r.grade}` : null].filter(Boolean).join(" · ")}
         </Text>
@@ -206,13 +207,13 @@ function ScanResult({ result }: { result: ScanResponse }) {
       {result.candidates.map((c) => (
         <Pressable
           key={c.id}
-          onPress={() => router.replace({ pathname: "/card/[id]", params: { id: c.id } })}
+          onPress={() => router.replace({ pathname: "/card/[id]", params: c.lang === "ja" ? { id: c.id, lang: "ja" } : { id: c.id } })}
           style={({ pressed }) => [styles.card, { flexDirection: "row", gap: 12, alignItems: "center" }, pressed && { opacity: 0.75 }]}
         >
           {c.image && <Image source={{ uri: c.image }} style={{ width: 52, height: 72, borderRadius: 4 }} contentFit="cover" />}
           <View style={{ flex: 1 }}>
             <Text style={styles.h3}>{c.name}</Text>
-            <Text style={styles.muted}>{[c.set_name, c.number && `#${c.number}`].filter(Boolean).join(" · ")}</Text>
+            <Text style={styles.muted}>{[c.lang === "ja" ? t("Japanese card") : null, c.set_name, c.number && `#${c.number}`].filter(Boolean).join(" · ")}</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.faint} />
         </Pressable>

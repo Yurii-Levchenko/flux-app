@@ -12,6 +12,7 @@ from app.integrations.tcgdex import Card, TcgdexClient
 from app.schemas import CardReading
 from app.services.catalog import (
     TcgdexCatalog,
+    is_japanese_card,
     local_number,
     match_sets,
     normalize,
@@ -329,3 +330,89 @@ class TestCatalog:
     )
     def test_set_match_rank(self, got: str | None, wanted: str | None, rank: int) -> None:
         assert set_match_rank(got, wanted) == rank
+
+
+JA_SETS = [{"id": "SV3", "name": "黒炎の支配者"}, {"id": "SV9", "name": "バトルパートナーズ"}]
+JA_SET_SV9 = {
+    "id": "SV9",
+    "name": "バトルパートナーズ",
+    "cards": [
+        {"id": "SV9-126", "localId": "126", "name": "リーリエのピッピex"},
+        {"id": "SV9-033", "localId": "033", "name": "リーリエのピッピex", "image": "https://img/ja/SV9/033"},
+        {"id": "SV9-001", "localId": "001", "name": "フシギダネ"},
+    ],
+}
+JA_SEARCH = [{"id": "SV3-065", "localId": "065", "name": "キラフロルex", "image": "https://img/ja/SV3/065"}]
+
+
+def ja_handler(requests: list[httpx.Request]) -> Handler:
+    """Японський каталог живе під /ja, англійський — як у tcgdex_handler."""
+    english = tcgdex_handler(requests)
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if not path.startswith("/ja"):
+            return english(request)
+        requests.append(request)
+        found: Any = {"/ja/sets": JA_SETS, "/ja/sets/SV9": JA_SET_SV9}.get(path)
+        if path == "/ja/cards":
+            found = JA_SEARCH if request.url.params.get("name") == "キラフロルex" else []
+        return httpx.Response(200, json=found) if found is not None else httpx.Response(404)
+
+    return handle
+
+
+def ja_catalog(requests: list[httpx.Request]) -> TcgdexCatalog:
+    handler = ja_handler(requests)
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="https://tcgdex.test")
+    cache: TTLCache[Card | None] = TTLCache(ttl_seconds=60)
+    japanese = TcgdexCatalog(TcgdexClient(http, cache, "https://tcgdex.test/ja/"), lang="ja")
+    return TcgdexCatalog(TcgdexClient(http, cache), japanese=japanese)
+
+
+class TestJapaneseCatalog:
+    @pytest.mark.anyio
+    async def test_set_code_finds_japanese_card(self, requests: list[httpx.Request]) -> None:
+        reading = CardReading(
+            category="pokemon", name="リーリエのピッピex", set_code="sv9", number="033/100", language="ja", confidence=1
+        )
+        candidates = await ja_catalog(requests).find_candidates(reading)
+        assert [(c.id, c.lang) for c in candidates] == [("SV9-033", "ja"), ("SV9-126", "ja")]
+        assert candidates[0].set_name == "バトルパートナーズ"
+        assert candidates[0].image == "https://img/ja/SV9/033/high.webp"
+        assert [r.url.path for r in requests] == ["/ja/sets", "/ja/sets/SV9"]
+
+    @pytest.mark.anyio
+    async def test_japanese_name_without_set_searches_japanese_catalog(self, requests: list[httpx.Request]) -> None:
+        reading = CardReading(category="pokemon", name="キラフロルex", number="065/108", confidence=1)
+        candidates = await ja_catalog(requests).find_candidates(reading)
+        assert [(c.id, c.lang, c.set_name) for c in candidates] == [("SV3-065", "ja", "黒炎の支配者")]
+
+    @pytest.mark.anyio
+    async def test_not_in_japanese_catalog_falls_back_to_english_name(self, requests: list[httpx.Request]) -> None:
+        reading = CardReading(
+            category="pokemon", name="リザードン", name_en="Charizard", language="ja", number="4/102", confidence=1
+        )
+        candidates = await ja_catalog(requests).find_candidates(reading)
+        assert candidates
+        assert {c.lang for c in candidates} == {"en"}
+        assert [r.url.params["name"] for r in requests if r.url.path == "/cards"] == ["Charizard"]
+
+    @pytest.mark.anyio
+    async def test_japanese_name_without_english_name_gives_nothing(self, requests: list[httpx.Request]) -> None:
+        reading = CardReading(category="pokemon", name="リザードン", confidence=1)
+        assert await ja_catalog(requests).find_candidates(reading) == []
+        assert all(r.url.path.startswith("/ja") for r in requests)
+
+    @pytest.mark.anyio
+    async def test_english_card_skips_japanese_catalog(self, requests: list[httpx.Request]) -> None:
+        reading = CardReading(category="pokemon", name="Charizard", number="4/102", confidence=1)
+        assert await ja_catalog(requests).find_candidates(reading)
+        assert not any(r.url.path.startswith("/ja") for r in requests)
+
+    @pytest.mark.parametrize(
+        ("name", "language", "expected"),
+        [("キラフロルex", None, True), ("Clefairy ex", "JA", True), ("Pikachu", "en", False), ("Pikachu", None, False)],
+    )
+    def test_is_japanese_card(self, name: str, language: str | None, expected: bool) -> None:
+        assert is_japanese_card(CardReading(category="pokemon", name=name, language=language, confidence=1)) is expected

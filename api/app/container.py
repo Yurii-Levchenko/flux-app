@@ -70,6 +70,9 @@ def build_container(settings: Settings, transport: httpx.AsyncBaseTransport | No
     )
     card_cache: TTLCache[Card | None] = TTLCache(settings.price_cache_ttl_seconds, settings.card_cache_max_entries)
     tcgdex = TcgdexClient(http, card_cache)
+    # Окремий кеш: відсутність картки в англійському каталозі не має ховати її в японському.
+    ja_cache: TTLCache[Card | None] = TTLCache(settings.price_cache_ttl_seconds, settings.card_cache_max_entries)
+    tcgdex_ja = TcgdexClient(http, ja_cache, settings.tcgdex_ja_base_url)
 
     recognizer: CardRecognizer
     catalog: CardCatalog
@@ -79,16 +82,14 @@ def build_container(settings: Settings, transport: httpx.AsyncBaseTransport | No
         client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key.get_secret_value())
         recognizer, catalog = (
             ClaudeRecognizer(client, settings.claude_model),
-            TcgdexCatalog(
-                tcgdex, japanese=TcgdexCatalog(TcgdexClient(http, card_cache, settings.tcgdex_ja_base_url), lang="ja")
-            ),
+            TcgdexCatalog(tcgdex, japanese=TcgdexCatalog(tcgdex_ja, lang="ja")),
         )
 
     catalogs, sports = _catalogs(settings, http, tcgdex)
     return Container(
         settings=settings,
         http=http,
-        prices=TcgdexPriceProvider(tcgdex),
+        prices=TcgdexPriceProvider(tcgdex, tcgdex_ja, settings.eur_usd_rate),
         graded_prices=_graded_prices(settings, http),
         catalogs=catalogs,
         sports=sports,

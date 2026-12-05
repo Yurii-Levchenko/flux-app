@@ -1,11 +1,13 @@
 // Сканер: камера на весь екран з рамкою, затвор, вибір фото з галереї, результат розпізнавання.
+// Тап по кадру — фокус у цю точку (кільце фокуса), щипок — зум: зблизька камера телефона не фокусується,
+// тож краще тримати телефон далі й наблизити.
 import { Ionicons } from "@expo/vector-icons";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, PanResponder, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError, scanCard, warmUp, type PhotoAsset } from "../src/api";
@@ -13,6 +15,7 @@ import { t, tk } from "../src/i18n";
 import { SHOW_SOON, comingSoon, toast } from "../src/toast";
 import type { ScanResponse } from "../src/types";
 import { Button, ErrorBox, Pill, colors, fonts, styles } from "../src/ui";
+import { focusWebCameraAt, tuneWebCamera } from "../src/webCamera";
 
 const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
   mediaTypes: ["images"],
@@ -20,6 +23,13 @@ const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
 };
 
 type Mode = "scan" | "bulk";
+
+// Зум — частка максимального зуму камери (0…1). Більше половини — уже шум і тремтіння руки.
+const MAX_ZOOM = 0.5;
+// Скільки пікселів розведення пальців дає MAX_ZOOM: приблизно ширина екрана.
+const PINCH_PX = 400;
+const FOCUS_RING = 72;
+const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(0, z));
 
 export default function ScanScreen() {
   const insets = useSafeAreaInsets();
@@ -32,8 +42,61 @@ export default function ScanScreen() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ScanResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(0);
+  const [autofocus, setAutofocus] = useState<"on" | "off">("off");
+  const [focus, setFocus] = useState<{ x: number; y: number; key: number } | null>(null);
+  const { width, height } = useWindowDimensions();
 
   useEffect(warmUp, []);
+
+  // Кільце фокуса зникає за секунду.
+  useEffect(() => {
+    if (!focus) return;
+    const timer = setTimeout(() => setFocus(null), 1100);
+    return () => clearTimeout(timer);
+  }, [focus]);
+
+  function focusAt(x: number, y: number) {
+    setFocus({ x, y, key: Date.now() });
+    if (Platform.OS === "web") {
+      focusWebCameraAt(x / width, y / height);
+    } else {
+      // iOS: "on" — сфокусуватись один раз зараз, потім назад у безперервний автофокус.
+      setAutofocus("on");
+      setTimeout(() => setAutofocus("off"), 1500);
+    }
+  }
+
+  // PanResponder створюється один раз — актуальні значення беремо з ref.
+  const latest = useRef({ zoom, focusAt });
+  latest.current = { zoom, focusAt };
+  const pinch = useRef<{ dist: number; zoom: number } | null>(null);
+  const pinched = useRef(false);
+  const gestures = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: () => {
+        pinch.current = null;
+        pinched.current = false;
+      },
+      onPanResponderMove: (e) => {
+        const touches = e.nativeEvent.touches;
+        if (touches.length < 2) return;
+        const dist = Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY);
+        if (!pinch.current) {
+          pinch.current = { dist, zoom: latest.current.zoom };
+          pinched.current = true;
+          return;
+        }
+        setZoom(clampZoom(pinch.current.zoom + ((dist - pinch.current.dist) / PINCH_PX) * MAX_ZOOM));
+      },
+      onPanResponderRelease: (e, g) => {
+        if (pinched.current || Math.abs(g.dx) > 12 || Math.abs(g.dy) > 12) return;
+        latest.current.focusAt(e.nativeEvent.pageX, e.nativeEvent.pageY);
+      },
+    }),
+  ).current;
 
   async function run(asset: PhotoAsset) {
     setPhoto(asset.uri);
@@ -77,10 +140,39 @@ export default function ScanScreen() {
           style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
           facing="back"
           enableTorch={torch}
-          onCameraReady={() => setReady(true)}
+          // У вебі expo-camera читає "on" як безперервний автофокус, а "off" — як ручний фокус.
+          autofocus={Platform.OS === "web" ? "on" : autofocus}
+          // У вебі expo-camera ігнорує zoom = 0, тож «без зуму» — найменше ненульове значення.
+          zoom={Platform.OS === "web" ? Math.max(zoom, 0.0001) : zoom}
+          onCameraReady={() => {
+            setReady(true);
+            tuneWebCamera();
+          }}
         />
       )}
       {photo && <Image source={{ uri: photo }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" />}
+
+      {/* Тап — фокус, щипок — зум. Під кнопками: вони рендеряться пізніше й лежать зверху. */}
+      {granted && !photo && !(busy || result || error) && (
+        <View {...gestures.panHandlers} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
+          {focus && (
+            <View
+              key={focus.key}
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                left: focus.x - FOCUS_RING / 2,
+                top: focus.y - FOCUS_RING / 2,
+                width: FOCUS_RING,
+                height: FOCUS_RING,
+                borderRadius: 12,
+                borderWidth: 2,
+                borderColor: colors.gold,
+              }}
+            />
+          )}
+        </View>
+      )}
 
       {/* Верхня панель */}
       <View style={{ position: "absolute", top: insets.top + 10, left: 16, right: 16, flexDirection: "row", gap: 10 }}>
@@ -100,7 +192,7 @@ export default function ScanScreen() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "rgba(0,0,0,0.55)", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
               <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: !granted ? colors.faint : ready ? colors.up : colors.gold }} />
               <Text style={{ color: "#FFFFFF", fontFamily: fonts.bold, fontSize: 12 }}>
-                {granted ? (ready ? t("Ready") : t("Starting camera…")) : t("Camera is off")}
+                {granted ? (ready ? t("Tap to focus · pinch to zoom") : t("Starting camera…")) : t("Camera is off")}
               </Text>
             </View>
           </View>
@@ -135,6 +227,17 @@ export default function ScanScreen() {
               </Pressable>
             ))}
           </View>}
+          {zoom > 0.01 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("Reset zoom")}
+              onPress={() => setZoom(0)}
+              style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "rgba(0,0,0,0.55)", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}
+            >
+              <Ionicons name="contract-outline" size={14} color="#FFFFFF" />
+              <Text style={{ color: "#FFFFFF", fontFamily: fonts.bold, fontSize: 12 }}>{t("Reset zoom")}</Text>
+            </Pressable>
+          )}
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", width: "80%", maxWidth: 360 }}>
             <RoundButton icon="images-outline" label={t("Choose from photos")} onPress={pickPhoto} big />
             <Pressable
@@ -182,7 +285,7 @@ export default function ScanScreen() {
 }
 
 const TIPS = tk(
-  "Tips: lay the card on a plain dark surface, fill the frame, avoid glare on holo cards. Take the card out of a thick top-loader if it's blurry.",
+  "Tips: lay the card on a plain dark surface and avoid glare on holo cards. If the photo is blurry, hold the phone a bit farther (15–20 cm), pinch to zoom in and tap the card to focus.",
 );
 
 function ScanResult({ result }: { result: ScanResponse }) {

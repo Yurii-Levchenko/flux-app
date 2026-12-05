@@ -7,6 +7,9 @@
 4. tester1 організовує івент «Mintbinder demo trade night», tester2 і tester3 — співорганізатори (+ демо-профіль
    ash.binder → у «Hosts» четверо, ряд аватарок), tester1 і tester2 публікують анонси.
 5. Реєструє всіх трьох («Going») на кілька реальних івентів — щоб було видно список Going і вкладку «Going».
+6. Листування між ними: особистий чат tester1 ↔ tester2 і група всіх трьох (якщо там ще порожньо).
+   Демо-чати з колекціонерами (ash.binder, lillie.binder…) вже є в усіх, хто мав акаунт на момент міграції
+   c9e1a3b5d7f9; нові тестери отримають лише це листування.
 
 Секрети — лише зі змінних середовища, у файли й лог не потрапляють. Пароль обираєш сам:
 
@@ -85,6 +88,37 @@ def find_event(client: httpx.Client, title: str, scope: str = "all") -> dict[str
     return next((e for e in r.json()["items"] if e["title"] == title), None)
 
 
+# (хто пише: індекс тестера, текст)
+DIRECT = [
+    (1, "Hey! Are you bringing the Japanese 151 binder to the trade night?"),
+    (0, "Yes! Wigglytuff ex and Glimmora ex are in there 🙂"),
+    (1, "Perfect, I'd love to swap for the Wigglytuff."),
+]
+GROUP_TITLE = "Trade night crew"
+GROUP = [
+    (0, "Doors open at 17:00 — I'll set up the tables."),
+    (2, "I'll bring sleeves and a few spare top-loaders."),
+    (1, "See you there! 🎉"),
+]
+
+
+def seed_chats(clients: list[httpx.Client]) -> None:
+    """Повідомлення лише в порожні чати — повторний запуск нічого не дублює."""
+    chat = clients[0].post("/chats", json={"handles": [TESTERS[1][1]]})
+    chat.raise_for_status()
+    direct_id = chat.json()["id"]
+    if not clients[0].get(f"/chats/{direct_id}/messages").json()["items"]:
+        for who, body in DIRECT:
+            clients[who].post(f"/chats/{direct_id}/messages", json={"body": body}).raise_for_status()
+
+    mine = clients[0].get("/chats").json()["items"]
+    if not any(c["is_group"] and c["title"] == GROUP_TITLE for c in mine):
+        group = clients[0].post("/chats", json={"handles": [TESTERS[1][1], TESTERS[2][1]], "title": GROUP_TITLE})
+        group.raise_for_status()
+        for who, body in GROUP:
+            clients[who].post(f"/chats/{group.json()['id']}/messages", json={"body": body}).raise_for_status()
+
+
 def main() -> None:
     key = need("SUPABASE_SERVICE_ROLE_KEY")
     password = need("DEMO_PASSWORD")
@@ -152,6 +186,9 @@ def main() -> None:
         for c in clients:
             c.put(f"/events/{found['id']}/rsvp", json={"status": "going"})
         print(f"  Going: {title}")
+
+    print("6. Чати")
+    seed_chats(clients)
 
     print("\nГотово. Увійди в застосунку як tester1@mintbinder.test (організатор), tester2 (співорганізатор)")
     print("або tester3 (гість) з паролем, який ти задав.")

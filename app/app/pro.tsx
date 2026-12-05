@@ -41,7 +41,7 @@ const PERKS: Record<Tier, Perk[]> = {
     { icon: "diamond", title: tk("Everything in Pro"), text: tk("Unlimited scans, PSA prices, grading advice") },
     { icon: "trending-up", title: tk("Price history"), text: tk("Daily price chart and 30-day trend for every card") },
     { icon: "calendar", title: tk("Host events"), text: tk("Create trade nights, tournaments and card shows") },
-    { icon: "analytics", title: tk("Price forecast"), text: tk("Where a card is heading in the next 30 days"), soon: true },
+    { icon: "analytics", title: tk("Price forecast"), text: tk("Where a card is heading in the next 30 days") },
     { icon: "megaphone", title: tk("Buy requests"), text: tk("Post the card you want, sellers come to you"), soon: true },
     { icon: "swap-horizontal", title: tk("Market spread"), text: tk("TCGplayer vs Cardmarket: buy low, sell high"), soon: true },
     { icon: "chatbubbles", title: tk("Group chats & stickers"), text: tk("Trade talk with your crew"), soon: true },

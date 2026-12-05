@@ -8,7 +8,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from "react-native-svg";
 
 import { getPriceHistory } from "./api";
 import { convert, useMoney } from "./currency";
@@ -160,7 +160,108 @@ export function PriceHistory({ cardId, trend }: { cardId: string; trend: Cardmar
         )}
         {!shown && series && <Text style={[styles.muted, { fontSize: 11 }]}>{t("Daily market price · {source}", { source: series.source.replace(" (via TCGdex)", "") })}</Text>}
       </View>
+      {timeline && trend && <Forecast past={timeline.slice(-31)} trend={trend} k={tv.k} currency={tv.currency} locked={locked} />}
     </Card>
+  );
+}
+
+const FORECAST_DAYS = 30;
+const DAMPING = 0.5; // ринок карток часто повертається до середнього — нахил тренду беремо наполовину
+
+type Forecast = { center: number[]; low: number[]; high: number[] };
+
+/** Прогноз на 30 днів — проста статистична модель на реальних середніх Cardmarket, без LLM і навчання:
+ *  1) пряма (найменші квадрати) через avg30 (−30 дн.), avg7 (−7), avg1 (−1) і trend (сьогодні);
+ *  2) від сьогоднішньої ціни йдемо з половиною цього нахилу;
+ *  3) коридор: розкид чотирьох середніх відносно їх середнього (5–40%), що розширюється як √(днів/30). */
+export function forecastFrom(tr: CardmarketTrend): Forecast | null {
+  const raw: [number, number | null][] = [[-30, tr.avg30], [-7, tr.avg7], [-1, tr.avg1], [0, tr.trend]];
+  const pts = raw.filter((p): p is [number, number] => p[1] !== null && p[1] > 0);
+  if (pts.length < 2) return null;
+  const n = pts.length;
+  const mx = pts.reduce((s, [x]) => s + x, 0) / n;
+  const my = pts.reduce((s, [, y]) => s + y, 0) / n;
+  const sxx = pts.reduce((s, [x]) => s + (x - mx) ** 2, 0);
+  const slope = sxx ? pts.reduce((s, [x, y]) => s + (x - mx) * (y - my), 0) / sxx : 0;
+  const ys = pts.map(([, y]) => y);
+  const vol = Math.min(0.4, Math.max(0.05, (Math.max(...ys) - Math.min(...ys)) / my));
+  const start = pts[n - 1][1];
+  const center: number[] = [];
+  const low: number[] = [];
+  const high: number[] = [];
+  for (let d = 0; d <= FORECAST_DAYS; d++) {
+    const c = Math.max(0.01, start + slope * DAMPING * d);
+    const half = c * vol * Math.sqrt(d / FORECAST_DAYS);
+    center.push(c);
+    low.push(Math.max(0.01, c - half));
+    high.push(c + half);
+  }
+  return { center, low, high };
+}
+
+/** Прогноз ціни (Trader): останні 30 днів суцільною лінією, далі — пунктир прогнозу й коридор «від — до». */
+function Forecast({ past, trend, k, currency, locked }: { past: TimelinePoint[]; trend: CardmarketTrend; k: number; currency?: string; locked: boolean }) {
+  const [width, setWidth] = useState(0);
+  const f = useMemo(() => forecastFrom(trend), [trend]);
+  if (!f || past.length < 2) return null;
+  const pastV = past.map((p) => p.value * k);
+  const center = f.center.map((v) => v * k);
+  const low = f.low.map((v) => v * k);
+  const high = f.high.map((v) => v * k);
+  const now = center[0];
+  const end = center[FORECAST_DAYS];
+  const change = (end - now) / now;
+  const min = Math.min(...pastV, ...low);
+  const max = Math.max(...pastV, ...high);
+  const pad = 8;
+  const total = past.length - 1 + FORECAST_DAYS;
+  const x = (i: number) => pad + ((width - 2 * pad) * i) / total;
+  const y = (v: number) => (max === min ? CHART_HEIGHT / 2 : pad + (CHART_HEIGHT - 2 * pad) * (1 - (v - min) / (max - min)));
+  const today = past.length - 1;
+  const line = (vals: number[], from: number) => vals.map((v, i) => `${i ? "L" : "M"}${x(from + i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const band = `${line(high, today)} ${[...low]
+    .reverse()
+    .map((v, i) => `L${x(today + FORECAST_DAYS - i).toFixed(1)},${y(v).toFixed(1)}`)
+    .join(" ")} Z`;
+  const accent = locked ? colors.faint : colors.gold;
+  const endDay = isoDay(Date.now() + FORECAST_DAYS * DAY_MS);
+
+  return (
+    <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Text style={[styles.body, { fontFamily: fonts.extrabold }]}>{t("Price forecast · next 30 days")}</Text>
+        <ChangeBadge change={change} locked={locked} />
+      </View>
+      <View style={{ height: CHART_HEIGHT }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {width > 0 && (
+          <Svg width={width} height={CHART_HEIGHT}>
+            <Path d={band} fill={locked ? colors.faint : colors.blue} fillOpacity={0.22} />
+            <Line x1={x(today)} x2={x(today)} y1={0} y2={CHART_HEIGHT} stroke={colors.border} strokeWidth={1} strokeDasharray="3 3" />
+            <SvgText x={x(today) + 4} y={11} fontSize={10} fontFamily={fonts.semibold} fill={colors.faint}>
+              {t("today")}
+            </SvgText>
+            <Path d={line(pastV, 0)} fill="none" stroke={locked ? colors.faint : colors.navy} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+            <Path d={line(center, today)} fill="none" stroke={accent} strokeWidth={2.5} strokeDasharray="6 4" strokeLinecap="round" />
+            <Circle cx={x(total)} cy={y(end)} r={4.5} fill={accent} stroke={locked ? colors.faint : colors.navy} strokeWidth={2} />
+          </Svg>
+        )}
+      </View>
+      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+        <View>
+          <Text style={[styles.muted, { fontSize: 11 }]}>{t("Expected on {date}", { date: shortDate(endDay) })}</Text>
+          <Text style={{ fontFamily: fonts.extrabold, fontSize: 17, color: colors.text }}>{locked ? MASK : `≈${money(end, currency)}`}</Text>
+        </View>
+        <View style={{ alignItems: "flex-end" }}>
+          <Text style={[styles.muted, { fontSize: 11 }]}>{t("Likely range")}</Text>
+          <Text style={{ fontFamily: fonts.extrabold, fontSize: 15, color: colors.text }}>
+            {locked ? MASK : `${money(low[FORECAST_DAYS], currency)} – ${money(high[FORECAST_DAYS], currency)}`}
+          </Text>
+        </View>
+      </View>
+      <Text style={[styles.muted, { fontSize: 11 }]}>
+        {t("Estimate from a simple trend model on Cardmarket 30-day averages. Not financial advice.")}
+      </Text>
+    </View>
   );
 }
 

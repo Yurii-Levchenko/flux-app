@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
 
 import type { LangPref } from "./i18n";
+import type { Pain } from "./pains";
 import type { Category } from "./types";
 
 export type ThemePref = "system" | "light" | "dark";
@@ -24,12 +25,14 @@ export type Prefs = {
   freeScansUsed: number;
   /** Що людина збирає (крок онбордингу «What do you collect?»): перша з обраних ігор відкривається на «Сетах». */
   collects: Category[];
+  /** Що найбільше заважає (крок онбордингу «What slows you down?»): пейвол показує, як тариф це закриває. */
+  pains: Pain[];
 };
 
 export type Plan = "free" | "pro" | "trader";
 
 const KEY = "mintbinder.prefs";
-const DEFAULTS: Prefs = { theme: "system", language: "en", languageChosen: false, onboarded: false, currency: "USD", dailySummary: false, targetReached: true, priceAlerts: true, sounds: true, plan: "free", freeScansUsed: 0, collects: [] };
+const DEFAULTS: Prefs = { theme: "system", language: "en", languageChosen: false, onboarded: false, currency: "USD", dailySummary: false, targetReached: true, priceAlerts: true, sounds: true, plan: "free", freeScansUsed: 0, collects: [], pains: [] };
 
 let current: Prefs = DEFAULTS;
 let loading: Promise<Prefs> | null = null;

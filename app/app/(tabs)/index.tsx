@@ -12,7 +12,9 @@ import { useCollection } from "../../src/collection";
 import { useHistory, viewedTile } from "../../src/history";
 import { useMoney } from "../../src/currency";
 import { t, tn } from "../../src/i18n";
+import { planSummary } from "../../src/plans";
 import { portfolioTile } from "../../src/portfolioTiles";
+import { usePrefs } from "../../src/prefs";
 import { SHOW_SOON, comingSoon } from "../../src/toast";
 import { Button, Card, EmptyState, IconButton, LargeHeader, Pill, SectionHeader, colors, fonts, styles, type IconName } from "../../src/ui";
 
@@ -23,6 +25,7 @@ export default function Home() {
   const viewed = useHistory();
   const cardsCount = data?.cards_count ?? 0;
   const unreadChats = useUnreadChats();
+  const plan = planSummary(usePrefs().plan, t("Try Pro"));
   useEffect(warmUp, []); // будимо сервер, поки людина роздивляється головний екран
 
   return (
@@ -117,10 +120,10 @@ export default function Home() {
             <Ionicons name="diamond" size={20} color={colors.gold} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.h3}>Mintbinder Pro · Trader</Text>
-            <Text style={styles.muted}>{t("Unlimited scans, PSA prices, price history")}</Text>
+            <Text style={styles.h3}>{plan.title}</Text>
+            <Text style={styles.muted}>{plan.text}</Text>
           </View>
-          <Pill label={t("Try Pro")} tone="gold" />
+          <Pill label={plan.cta ?? t("Active")} tone={plan.cta ? "gold" : "up"} />
         </Pressable>
 
         <Text style={[styles.muted, { textAlign: "center", marginTop: 12, color: colors.faint }]}>{t(SLOGAN)}</Text>

@@ -47,16 +47,20 @@ class ProfileRepository:
         return profile
 
     async def ensure(self, user_id: str) -> Profile:
-        """Профіль створюється при першому використанні соцфункцій: нік collector123456, його можна змінити."""
+        """Профіль створюється при першому використанні соцфункцій: нік collector123456 і ім'я «Collector 123456».
+
+        Ім'я з тими самими цифрами, що й нік: з однаковим «Collector» людей у чатах і друзях не розрізнити,
+        а частину email в ім'я не беремо — профіль публічний."""
         existing = await self.get(user_id)
         if existing is not None:
             return existing
         for _ in range(5):
-            handle = f"collector{secrets.randbelow(900_000) + 100_000}"
+            number = secrets.randbelow(900_000) + 100_000
+            handle = f"collector{number}"
             if await self.handle_taken(handle):
                 continue
             try:
-                return await self.save(Profile(user_id=user_id, handle=handle, display_name="Collector"))
+                return await self.save(Profile(user_id=user_id, handle=handle, display_name=f"Collector {number}"))
             except IntegrityError:
                 existing = await self.get(user_id)  # паралельний запит уже створив профіль
                 if existing is not None:

@@ -17,6 +17,7 @@ import { useMoney } from "../../src/currency";
 import { usePrefs } from "../../src/prefs";
 import { MarketSpread } from "../../src/MarketSpread";
 import { PriceHistory } from "../../src/PriceHistory";
+import { useSession } from "../../src/supabase";
 import { SHOW_SOON, comingSoon, toast } from "../../src/toast";
 import type { Category, GradeAdvice, PricePoint, PriceResponse } from "../../src/types";
 import { Button, Card, Chip, ErrorBox, HeaderAction, IconButton, Loading, Pill, colors, fonts, shortDate, styles } from "../../src/ui";
@@ -316,15 +317,19 @@ function SaveButton({ card }: { card: CardInfo }) {
   );
 }
 
-/** Теги: друзі бачать їх у профілі — так знаходять, з ким обмінятися. */
+/** Теги: видно в публічному профілі (будь-кому, хто його відкриє) — так знаходять, з ким обмінятися.
+ *  Гість теги теж ставить, але профілю в нього немає — вони лише на пристрої, поки не увійде. */
 function TagsCard({ card }: { card: CardInfo }) {
   const { items } = useMarks();
+  const session = useSession();
   const mark = items.get(card.cardId);
   return (
     <Card style={{ gap: 10 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         <Text style={styles.h3}>{t("Tags")}</Text>
-        <Text style={[styles.muted, { fontSize: 12 }]}>{t("Friends see these on your profile")}</Text>
+        <Text style={[styles.muted, { fontSize: 12, flexShrink: 1, textAlign: "right" }]}>
+          {session ? t("Shown on your public profile") : t("Log in to show them on your profile")}
+        </Text>
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {TAGS.map((tag) => {

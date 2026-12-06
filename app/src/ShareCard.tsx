@@ -63,7 +63,7 @@ export function ShareCard({ total, cards, pnl, pnlPct, top, handle }: Props) {
 
       <View style={{ flexDirection: "row", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
         <Tag text={tn(cards, "{n} card", "{n} cards")} color="#FFFFFF" />
-        {pnl && pnlPct !== null && <Tag text={`${pnl} · ${up ? "+" : ""}${pnlPct.toFixed(0)}%`} color={up ? GREEN : RED} />}
+        {pnl && pnlPct !== null && <Tag text={`${pnl} (${up ? "+" : ""}${pnlPct.toFixed(0)}%)`} color={up ? GREEN : RED} />}
       </View>
 
       <Fan cards={top} />

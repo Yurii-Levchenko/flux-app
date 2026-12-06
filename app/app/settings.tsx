@@ -14,7 +14,6 @@ import { SHOW_SOON, comingSoon } from "../src/toast";
 import {
   ListGroup,
   ListRow,
-  Pill,
   SectionLabel,
   Segmented,
   colors,
@@ -176,7 +175,7 @@ export default function Settings() {
           icon="language-outline"
           tint={TINT.purple}
           label={t("Card languages")}
-          value="EN · JP"
+          value="EN, JP"
           onPress={() => router.push("/sets")}
         />
         <ListRow
@@ -314,7 +313,7 @@ export default function Settings() {
             version: Constants.expoConfig?.version ?? "0.1.0",
           })}
         </Text>
-        <Pill label={t("Scan · Trade · Track · Connect")} tone="muted" />
+        <Text style={[styles.muted, { fontSize: 12 }]}>{t("Know the value. Seize the moment.")}</Text>
       </View>
     </ScrollView>
   );

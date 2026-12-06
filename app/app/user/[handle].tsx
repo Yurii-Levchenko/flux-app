@@ -9,7 +9,7 @@ import { CardGrid } from "../../src/cards";
 import { EventRow } from "../../src/EventCard";
 import { t, tn } from "../../src/i18n";
 import { TAGS } from "../../src/marks";
-import { Avatar } from "../../src/people";
+import { Avatar, HandleLine } from "../../src/people";
 import { markImage } from "../../src/SavedList";
 import { useSession } from "../../src/supabase";
 import { toast } from "../../src/toast";
@@ -77,13 +77,13 @@ export default function UserScreen() {
   const action = {
     self: <Button title={t("Edit profile")} icon="create-outline" variant="secondary" onPress={() => router.push("/friends")} />,
     friend: (
-      <Button title={t("Friends ✓")} variant="secondary" loading={busy} onPress={() => act(() => removeFriend(user.handle), t("Removed from friends"))} />
+      <Button title={t("Friends")} icon="checkmark" variant="secondary" loading={busy} onPress={() => act(() => removeFriend(user.handle), t("Removed from friends"))} />
     ),
     incoming: (
       <Button title={t("Accept friend request")} icon="checkmark" loading={busy} onPress={() => act(() => acceptFriend(user.request_id!), t("You're friends now"))} />
     ),
     outgoing: (
-      <Button title={t("Request sent · Cancel")} variant="secondary" loading={busy} onPress={() => act(() => dropFriendRequest(user.request_id!), t("Request cancelled"))} />
+      <Button title={t("Cancel request")} variant="secondary" loading={busy} onPress={() => act(() => dropFriendRequest(user.request_id!), t("Request cancelled"))} />
     ),
     none: <Button title={t("Add friend")} icon="person-add-outline" loading={busy} onPress={() => act(() => requestFriend(user.handle), t("Friend request sent"))} />,
   }[user.relation];
@@ -94,10 +94,7 @@ export default function UserScreen() {
       <Card style={{ alignItems: "center", gap: 8, paddingVertical: 22 }}>
         <Avatar person={user} size={76} />
         <Text style={styles.h2}>{user.display_name}</Text>
-        <Text style={styles.muted}>
-          @{user.handle}
-          {user.city ? ` · ${user.city}` : ""}
-        </Text>
+        <HandleLine handle={user.handle} city={user.city} center />
         {user.bio ? <Text style={[styles.body, { textAlign: "center" }]}>{user.bio}</Text> : null}
         <View style={{ flexDirection: "row", gap: 24, marginTop: 6 }}>
           <Stat value={user.friends_count} label={tn(user.friends_count, "friend", "friends")} />
@@ -114,7 +111,7 @@ export default function UserScreen() {
         <View style={{ gap: 10 }}>
           <SectionLabel>{t("Cards")}</SectionLabel>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            <Chip label={t("All · {n}", { n: user.tagged_cards.length })} active={!tag} onPress={() => setTag(null)} />
+            <Chip label={t("All")} count={user.tagged_cards.length} active={!tag} onPress={() => setTag(null)} />
             {tags.map((tg) => (
               <Chip key={tg.value} label={t(tg.label)} active={tag === tg.value} onPress={() => setTag(tg.value)} />
             ))}
@@ -126,7 +123,7 @@ export default function UserScreen() {
               cardId: m.card_id,
               name: m.name,
               image: markImage(m),
-              subtitle: m.tags.map((x) => { const l = TAGS.find((tg) => tg.value === x)?.label; return l ? t(l) : ""; }).join(" · "),
+              subtitle: m.tags.map((x) => { const l = TAGS.find((tg) => tg.value === x)?.label; return l ? t(l) : ""; }).join(", "),
               lang: m.image?.includes("/ja/") ? "ja" : "en",
             }))}
           />

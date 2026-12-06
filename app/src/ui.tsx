@@ -258,8 +258,19 @@ export function SectionHeader({ title, subtitle, onSeeAll }: { title: string; su
   );
 }
 
-export function SectionLabel({ children }: { children: string }) {
-  return <Text style={styles.sectionLabel}>{children.toUpperCase()}</Text>;
+export function SectionLabel({ children, count }: { children: string; count?: number }) {
+  if (count === undefined) return <Text style={styles.sectionLabel}>{children.toUpperCase()}</Text>;
+  return (
+    <View
+      accessible
+      accessibilityRole="header"
+      accessibilityLabel={`${children}, ${count}`}
+      style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: styles.sectionLabel.marginTop }}
+    >
+      <Text style={[styles.sectionLabel, { marginTop: 0 }]}>{children.toUpperCase()}</Text>
+      <CountBadge n={count} />
+    </View>
+  );
 }
 
 export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
@@ -374,16 +385,60 @@ export function Segmented<T extends string>({
   );
 }
 
-export function Chip({ label, active, onPress }: { label: string; active?: boolean; onPress: () => void }) {
+/** Чип фільтра. count — кількість у власному бейджі праворуч, а не «Назва · 3» в одному рядку. */
+export function Chip({
+  label,
+  active,
+  onPress,
+  count,
+  removable,
+}: {
+  label: string;
+  active?: boolean;
+  onPress: () => void;
+  count?: number;
+  /** Активний фільтр: іконка хрестика замість гліфа «✕» у тексті. */
+  removable?: boolean;
+}) {
+  const a11y = removable ? t("Remove filter {label}", { label }) : count === undefined ? undefined : `${label}, ${count}`;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
-      style={[styles.chip, active && { backgroundColor: colors.hero, borderColor: colors.hero }]}
+      accessibilityLabel={a11y}
+      style={[styles.chip, (count !== undefined || removable) && styles.chipWithCount, active && { backgroundColor: colors.hero, borderColor: colors.hero }]}
     >
       <Text style={[styles.chipText, active && { color: "#FFFFFF" }]}>{label}</Text>
+      {count !== undefined && <CountBadge n={count} tint={active ? "#FFFFFF" : undefined} />}
+      {removable && <Ionicons name="close" size={14} color={active ? "#FFFFFF" : colors.muted} />}
     </Pressable>
+  );
+}
+
+/** Число в маленькій пігулці: лічильник у чипі чи над групою рядків. */
+export function CountBadge({ n, tint }: { n: number; /** Колір тексту чипа (#RRGGBB) на кольоровій заливці: бейдж бере його ж напівпрозорим. */ tint?: string }) {
+  const tinted = tint && /^#[0-9a-f]{6}$/i.test(tint);
+  return (
+    <View style={[styles.countBadge, tinted && { backgroundColor: `${tint}2E` }]}>
+      <Text style={[styles.countText, tinted && { color: tint }]}>{n}</Text>
+    </View>
+  );
+}
+
+/** Мета-рядок під назвою: сет звичайним текстом, номер — окремим тегом. Без роздільників-крапок. */
+export function Meta({ text, tag, pill, center }: { text?: string | null; tag?: string | null; pill?: string | null; center?: boolean }) {
+  if (!text && !tag && !pill) return null;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: center ? "center" : "flex-start" }}>
+      {text ? <Text style={styles.muted}>{text}</Text> : null}
+      {tag ? (
+        <View style={styles.metaTag}>
+          <Text style={styles.metaTagText}>{tag}</Text>
+        </View>
+      ) : null}
+      {pill ? <Pill label={pill} /> : null}
+    </View>
   );
 }
 
@@ -649,6 +704,11 @@ const makeStyles = (colors: Palette) =>
     paddingVertical: 8,
   },
   chipText: { fontSize: 13, fontFamily: fonts.bold, color: colors.text },
+  chipWithCount: { flexDirection: "row", alignItems: "center", gap: 6, paddingRight: 8 },
+  countBadge: { minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 999, backgroundColor: colors.surfaceAlt, alignItems: "center", justifyContent: "center" },
+  countText: { fontSize: 11, fontFamily: fonts.extrabold, color: colors.muted, fontVariant: ["tabular-nums"] },
+  metaTag: { borderRadius: 6, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 6, paddingVertical: 1 },
+  metaTagText: { fontSize: 12, fontFamily: fonts.bold, color: colors.muted, fontVariant: ["tabular-nums"], letterSpacing: 0.3 },
   searchField: {
     flexDirection: "row",
     alignItems: "center",

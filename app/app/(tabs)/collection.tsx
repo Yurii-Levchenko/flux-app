@@ -156,16 +156,16 @@ export default function Collection() {
             {n > 0 && (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                 {filters.sort !== "recent" && (
-                  <Chip label={`${t(SORTS.find((s) => s.value === filters.sort)!.label)} ✕`} active onPress={() => setFilters({ ...filters, sort: "recent" })} />
+                  <Chip label={t(SORTS.find((s) => s.value === filters.sort)!.label)} active removable onPress={() => setFilters({ ...filters, sort: "recent" })} />
                 )}
                 {filters.sets.map((s) => (
-                  <Chip key={s} label={`${s} ✕`} active onPress={() => setFilters({ ...filters, sets: toggle(filters.sets, s) })} />
+                  <Chip key={s} label={s} active removable onPress={() => setFilters({ ...filters, sets: toggle(filters.sets, s) })} />
                 ))}
                 {filters.graders.map((g) => (
-                  <Chip key={g} label={`${g} ✕`} active onPress={() => setFilters({ ...filters, graders: toggle(filters.graders, g) })} />
+                  <Chip key={g} label={g} active removable onPress={() => setFilters({ ...filters, graders: toggle(filters.graders, g) })} />
                 ))}
                 {filters.tags.map((tag) => (
-                  <Chip key={tag} label={`${tagLabel(tag)} ✕`} active onPress={() => setFilters({ ...filters, tags: toggle(filters.tags, tag) })} />
+                  <Chip key={tag} label={tagLabel(tag)} active removable onPress={() => setFilters({ ...filters, tags: toggle(filters.tags, tag) })} />
                 ))}
                 <Chip label={t("Clear all")} onPress={() => setFilters(NONE)} />
               </ScrollView>
@@ -266,7 +266,7 @@ export default function Collection() {
             <SectionLabel>{t("Grading company")}</SectionLabel>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               {options.graders.map(([g, count]) => (
-                <Chip key={g} label={`${g} · ${count}`} active={draft.graders.includes(g)} onPress={() => setDraft({ ...draft, graders: toggle(draft.graders, g) })} />
+                <Chip key={g} label={g} count={count} active={draft.graders.includes(g)} onPress={() => setDraft({ ...draft, graders: toggle(draft.graders, g) })} />
               ))}
             </View>
           </>
@@ -278,7 +278,7 @@ export default function Collection() {
             <SectionLabel>{t("Set")}</SectionLabel>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               {options.sets.map(([s, count]) => (
-                <Chip key={s} label={`${s} · ${count}`} active={draft.sets.includes(s)} onPress={() => setDraft({ ...draft, sets: toggle(draft.sets, s) })} />
+                <Chip key={s} label={s} count={count} active={draft.sets.includes(s)} onPress={() => setDraft({ ...draft, sets: toggle(draft.sets, s) })} />
               ))}
             </View>
           </>

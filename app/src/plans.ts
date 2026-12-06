@@ -21,7 +21,7 @@ export function planSummary(plan: Plan, freeCta: string): PlanSummary {
   if (plan === "pro") {
     return { title: "Mintbinder Pro", text: t("Your plan (demo). Trader adds price history and forecasts."), cta: t("Upgrade") };
   }
-  return { title: "Mintbinder Pro · Trader", text: t("PSA prices, grading advice, price history"), cta: freeCta };
+  return { title: "Mintbinder Pro", text: t("PSA prices, grading advice, price history"), cta: freeCta };
 }
 
 /** Де скасувати підписку: App Store, Google Play, а у вебі — у налаштуваннях застосунку. */

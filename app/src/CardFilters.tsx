@@ -5,7 +5,7 @@ import { Pressable, Text, View } from "react-native";
 import { t } from "./i18n";
 import { TAGS } from "./marks";
 import type { CardTag } from "./types";
-import { colors, fonts } from "./ui";
+import { CountBadge, colors, fonts } from "./ui";
 
 type Tone = (typeof TAGS)[number]["tone"];
 
@@ -32,7 +32,7 @@ export function FilterButton({ count, onPress }: { count: number; onPress: () =>
       onPress={onPress}
       hitSlop={10}
       accessibilityRole="button"
-      accessibilityLabel={count ? t("Filters · {n}", { n: count }) : t("Filters")}
+      accessibilityLabel={count ? t("Filters, {n} on", { n: count }) : t("Filters")}
       style={({ pressed }) => [{ width: 32, height: 32, alignItems: "center", justifyContent: "center", marginRight: -6 }, pressed && { opacity: 0.6 }]}
     >
       <Ionicons name="options-outline" size={22} color={count ? colors.navy : colors.muted} />
@@ -118,10 +118,8 @@ export function TagChips({ value, onToggle, counts }: { value: CardTag[]; onTogg
             ]}
           >
             <Ionicons name={x.icon} size={15} color={on ? c.fg : colors.muted} />
-            <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: on ? c.fg : colors.text }}>
-              {t(x.label)}
-              {counts ? ` · ${n}` : ""}
-            </Text>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: on ? c.fg : colors.text }}>{t(x.label)}</Text>
+            {counts ? <CountBadge n={n} tint={on ? c.fg : undefined} /> : null}
           </Pressable>
         );
       })}

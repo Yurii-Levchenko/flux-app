@@ -17,6 +17,26 @@ function tint(handle: string): string {
   return TINTS[h % TINTS.length];
 }
 
+/** «@handle» і місто з іконкою мітки — замість «@handle · Kyiv». */
+export function HandleLine({ handle, city, small, center }: { handle: string; city?: string | null; small?: boolean; center?: boolean }) {
+  const size = small ? 13 : 15;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, justifyContent: center ? "center" : "flex-start", flexShrink: 1 }}>
+      <Text style={[styles.muted, { fontSize: size, flexShrink: 1 }]} numberOfLines={1}>
+        @{handle}
+      </Text>
+      {city ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 1 }}>
+          <Ionicons name="location-outline" size={size - 1} color={colors.muted} />
+          <Text style={[styles.muted, { fontSize: size, flexShrink: 1 }]} numberOfLines={1}>
+            {cityName(city)}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export function initials(p: Pick<Profile, "display_name" | "handle">): string {
   const words = (p.display_name || p.handle).trim().split(/\s+/);
   return ((words[0]?.[0] ?? "") + (words[1]?.[0] ?? "")).toUpperCase() || "?";
@@ -84,10 +104,7 @@ export function PersonRow({ person, right, onPress, last }: { person: Profile; r
         <Text style={[styles.body, { fontFamily: fonts.bold }]} numberOfLines={1}>
           {person.display_name}
         </Text>
-        <Text style={[styles.muted, { fontSize: 13 }]} numberOfLines={1}>
-          @{person.handle}
-          {person.city ? ` · ${cityName(person.city)}` : ""}
-        </Text>
+        <HandleLine handle={person.handle} city={person.city} small />
       </View>
       {right ?? <Ionicons name="chevron-forward" size={16} color={colors.faint} />}
     </Pressable>

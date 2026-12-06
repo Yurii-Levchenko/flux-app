@@ -1,5 +1,5 @@
 // Сет: лого, дата виходу, прогрес колекції, пошук по картках сету (назва або номер) і фільтри
-// (сортування, лише збережені, теги) у шторці; активні фільтри — «таблетки» з ✕ під пошуком.
+// (сортування, лише збережені, теги) у шторці; активні фільтри — «таблетки» з хрестиком під пошуком.
 import { Image } from "expo-image";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
@@ -112,7 +112,7 @@ function PokemonSet({ id, lang }: { id: string; lang: Lang }) {
             {logo && <Image source={{ uri: logo }} style={{ width: "70%", height: 70 }} contentFit="contain" />}
             <Text style={[styles.h2, { textAlign: "center" }]}>{set.name}</Text>
             <Text style={styles.muted}>
-              {[set.serie?.name, set.releaseDate ? shortDate(set.releaseDate) : null, tn(total, "{n} card", "{n} cards")].filter(Boolean).join(" · ")}
+              {[set.serie?.name, set.releaseDate ? shortDate(set.releaseDate) : null, tn(total, "{n} card", "{n} cards")].filter(Boolean).join(", ")}
             </Text>
             {lang === "en" && (
               <View style={{ width: "100%", gap: 6, marginTop: 4 }}>
@@ -152,10 +152,10 @@ function PokemonSet({ id, lang }: { id: string; lang: Lang }) {
           />
           {n > 0 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              {filters.sort === "name" && <Chip label={`${t("Name A–Z")} ✕`} active onPress={() => setFilters({ ...filters, sort: "number" })} />}
-              {filters.savedOnly && <Chip label={`${t("Saved only")} ✕`} active onPress={() => setFilters({ ...filters, savedOnly: false })} />}
+              {filters.sort === "name" && <Chip label={t("Name A–Z")} active removable onPress={() => setFilters({ ...filters, sort: "number" })} />}
+              {filters.savedOnly && <Chip label={t("Saved only")} active removable onPress={() => setFilters({ ...filters, savedOnly: false })} />}
               {filters.tags.map((tag) => (
-                <Chip key={tag} label={`${tagLabel(tag)} ✕`} active onPress={() => setFilters({ ...filters, tags: filters.tags.filter((x) => x !== tag) })} />
+                <Chip key={tag} label={tagLabel(tag)} active removable onPress={() => setFilters({ ...filters, tags: filters.tags.filter((x) => x !== tag) })} />
               ))}
               <Chip label={t("Clear all")} onPress={() => setFilters(NONE)} />
             </ScrollView>
@@ -190,7 +190,7 @@ function PokemonSet({ id, lang }: { id: string; lang: Lang }) {
         />
         <SectionLabel>{t("Show")}</SectionLabel>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          <Chip label={`${t("Saved only")} · ${counts.saved}`} active={draft.savedOnly} onPress={() => setDraft({ ...draft, savedOnly: !draft.savedOnly })} />
+          <Chip label={t("Saved only")} count={counts.saved} active={draft.savedOnly} onPress={() => setDraft({ ...draft, savedOnly: !draft.savedOnly })} />
         </View>
         <SectionLabel>{t("Tags")}</SectionLabel>
         <TagChips value={draft.tags} onToggle={toggleDraftTag} counts={counts.tags} />

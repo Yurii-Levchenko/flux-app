@@ -316,7 +316,7 @@ export function EventForm({
             )}
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border }}>
               <Ionicons name="globe-outline" size={16} color={colors.muted} />
-              <Text style={[styles.muted, { fontSize: 13, flex: 1 }]}>{city && tz ? t("{tz} · local time in {city}", { tz, city: cityName(city) }) : t("Times are local to the event's city")}</Text>
+              <Text style={[styles.muted, { fontSize: 13, flex: 1 }]}>{city && tz ? t("Local time in {city} ({tz})", { tz, city: cityName(city) }) : t("Times are local to the event's city")}</Text>
             </View>
           </View>
 
@@ -331,7 +331,7 @@ export function EventForm({
                     ? t("Tap the map to drop a pin")
                     : venue.trim()
                       ? [address.trim(), cityName(city)].filter(Boolean).join(", ")
-                      : t("Pin is set · add the venue name")
+                      : t("Pin is set. Add the venue name")
               }
               placeholder={!city}
               open={open === "location"}

@@ -151,12 +151,12 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       <Button title={signup ? t("Create account") : t("Log in")} variant={signup ? "gold" : "primary"} onPress={submit} loading={busy} />
       {signup && (
         <Text style={[styles.muted, { textAlign: "center", fontSize: 12, lineHeight: 18 }]}>
-          {t("By creating an account, you accept:")}{" "}
-          <Text style={{ color: colors.navy, fontFamily: fonts.bold }} onPress={() => router.push("/terms")}>
+          {t("By creating an account, you accept the")}{" "}
+          <Text accessibilityRole="link" style={{ color: colors.navy, fontFamily: fonts.bold }} onPress={() => router.push("/terms")}>
             {t("Terms of Use")}
           </Text>
-          {" · "}
-          <Text style={{ color: colors.navy, fontFamily: fonts.bold }} onPress={() => router.push("/privacy")}>
+          {` ${t("and")} `}
+          <Text accessibilityRole="link" style={{ color: colors.navy, fontFamily: fonts.bold }} onPress={() => router.push("/privacy")}>
             {t("Privacy Policy")}
           </Text>
         </Text>

@@ -74,11 +74,17 @@ export function CardGrid({ cards, layout = "3" }: { cards: TileCard[]; layout?: 
         <Pressable key={c.key} onPress={() => open(c)} style={({ pressed }) => [{ width }, pressed && { opacity: 0.8 }]}>
           <Thumb card={c} tags={tagsOf(c)} />
           <Text style={[styles.muted, { fontSize: 11, marginTop: 6 }]} numberOfLines={1}>
-            {priceOnImage(c) ? c.subtitle : [c.price, c.subtitle].filter(Boolean).join(" · ")}
+            {c.subtitle}
           </Text>
           <Text style={{ fontFamily: fonts.extrabold, fontSize: 13, color: colors.text }} numberOfLines={1}>
             {c.name}
           </Text>
+          {/* Ціна не на фото (Magic) — окремим рядком під назвою, а не «$12 · сет». */}
+          {!priceOnImage(c) && c.price ? (
+            <Text style={{ fontFamily: fonts.black, fontSize: 12, color: colors.navy }} numberOfLines={1}>
+              {c.price}
+            </Text>
+          ) : null}
         </Pressable>
       ))}
     </View>

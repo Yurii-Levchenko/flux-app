@@ -140,7 +140,7 @@ export default function Sets() {
     cardId: c.id,
     name: c.name,
     image: cardImage(c.image),
-    subtitle: `${setNames.get(setIdOf(c.id)) ?? setIdOf(c.id).toUpperCase()} · #${c.localId}`,
+    subtitle: `${setNames.get(setIdOf(c.id)) ?? setIdOf(c.id).toUpperCase()} #${c.localId}`,
     number: `#${c.localId}`,
     owned: ownedCards.has(c.id),
     lang,
@@ -187,12 +187,12 @@ export default function Sets() {
         {nFilters > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {filters.series.map((id) => (
-              <Chip key={id} label={`${serieName(id)} ✕`} active onPress={() => setFilters({ ...filters, series: filters.series.filter((s) => s !== id) })} />
+              <Chip key={id} label={serieName(id)} active removable onPress={() => setFilters({ ...filters, series: filters.series.filter((s) => s !== id) })} />
             ))}
             {filters.sort !== "newest" && (
-              <Chip label={`${t(SORTS.find((s) => s.value === filters.sort)?.label ?? "")} ✕`} active onPress={() => setFilters({ ...filters, sort: "newest" })} />
+              <Chip label={t(SORTS.find((s) => s.value === filters.sort)?.label ?? "")} active removable onPress={() => setFilters({ ...filters, sort: "newest" })} />
             )}
-            {filters.hideSpecial && <Chip label={`${t("Main sets only")} ✕`} active onPress={() => setFilters({ ...filters, hideSpecial: false })} />}
+            {filters.hideSpecial && <Chip label={t("Main sets only")} active removable onPress={() => setFilters({ ...filters, hideSpecial: false })} />}
             <Chip label={t("Clear all")} onPress={() => setFilters(DEFAULT)} />
           </ScrollView>
         )}

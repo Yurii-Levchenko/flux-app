@@ -144,10 +144,12 @@ export default function ScanScreen() {
 
   const showSheet = busy || result || error;
   const granted = permission?.granted;
+  // Безкоштовні скани скінчились: не просимо камеру й не показуємо затвор, що тихо веде на пейвол, — кажемо прямо.
+  const outOfScans = free && scansLeft <= 0 && !showSheet;
 
   return (
     <View style={{ flex: 1, backgroundColor: "#0B1426" }}>
-      {granted && !photo && (
+      {granted && !photo && !outOfScans && (
         <CameraView
           ref={camera}
           style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
@@ -197,7 +199,7 @@ export default function ScanScreen() {
 
       {/* Верхня панель */}
       <View style={{ position: "absolute", top: insets.top + 10, left: 16, right: 16, flexDirection: "row", gap: 10 }}>
-        <RoundButton icon="close" label={t("Close scanner")} onPress={free ? toPaywall : () => router.back()} />
+        <RoundButton icon="close" label={free ? t("See plans") : t("Close scanner")} onPress={free ? toPaywall : () => router.back()} />
         <RoundButton icon="help" label={t("Scanning tips")} onPress={() => toast(`${t(GAMES)} ${t(TIPS)}`)} />
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
           {free && <Pill label={scansLeft > 0 ? tn(scansLeft, "{n} free scan left", "{n} free scans left") : t("No free scans left")} tone="gold" />}
@@ -206,7 +208,7 @@ export default function ScanScreen() {
       </View>
 
       {/* Рамка під картку */}
-      {!showSheet && (
+      {!showSheet && !outOfScans && (
         <View pointerEvents="none" style={{ position: "absolute", top: "16%", bottom: "30%", left: "12%", right: "12%" }}>
           {(["tl", "tr", "bl", "br"] as const).map((c) => (
             <View key={c} style={[cornerBase, corner[c]]} />
@@ -223,7 +225,7 @@ export default function ScanScreen() {
       )}
 
       {/* Немає доступу до камери */}
-      {permission && !granted && !photo && (
+      {permission && !granted && !photo && !outOfScans && (
         <View style={{ position: "absolute", top: "30%", left: 24, right: 24, alignItems: "center", gap: 12 }}>
           <Ionicons name="camera-outline" size={42} color={colors.cream} />
           <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 18, textAlign: "center" }}>{t("Let Mintbinder see your card")}</Text>
@@ -234,8 +236,20 @@ export default function ScanScreen() {
         </View>
       )}
 
+      {/* Скани скінчились */}
+      {outOfScans && (
+        <View style={{ position: "absolute", top: "26%", left: 24, right: 24, alignItems: "center", gap: 12 }}>
+          <Ionicons name="diamond" size={42} color={colors.gold} />
+          <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 20, textAlign: "center" }}>{t("No free scans left")}</Text>
+          <Text style={{ color: colors.steel, fontFamily: fonts.semibold, textAlign: "center" }}>
+            {t("Pro adds unlimited scans, PSA 9 & 10 prices and grading advice. Try it free for 7 days.")}
+          </Text>
+          <Button title={t("Try Pro free for 7 days")} icon="diamond" variant="gold" onPress={toPaywall} style={{ alignSelf: "stretch" }} />
+        </View>
+      )}
+
       {/* Нижня панель: режим, затвор, галерея */}
-      {!showSheet && (
+      {!showSheet && !outOfScans && (
         <View style={{ position: "absolute", left: 0, right: 0, bottom: insets.bottom + 24, alignItems: "center", gap: 18 }}>
           {SHOW_SOON && <View style={{ flexDirection: "row", backgroundColor: "rgba(0,0,0,0.5)", borderRadius: 999, padding: 3 }}>
             {(["scan", "bulk"] as Mode[]).map((m) => (

@@ -234,7 +234,10 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
 
           {canAdvise && (
           <Card style={{ gap: 10 }}>
-            <Text style={styles.h3}>{t("Should I grade it?")}</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+              <Text style={styles.h3}>{t("Should I grade it?")}</Text>
+              {free && <UnlockButton tier="pro" from="grade-advice" />}
+            </View>
             <Text style={styles.muted}>
               {t("We use the PSA 9 and PSA 10 prices above, a ${fee} fee and typical odds: PSA 10 — {p10}%, PSA 9 — {p9}%.", {
                 fee: GRADING_FEE,
@@ -243,7 +246,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
               })}
             </Text>
             {free ? (
-              <Button title={t("Unlock with Pro")} variant="gold" icon="lock-closed" onPress={() => openPaywall("pro", "grade-advice")} />
+              <LockedVerdict />
             ) : (
               <Button title={t("Check")} variant="secondary" icon="calculator-outline" onPress={checkGrading} loading={adviceBusy} />
             )}
@@ -271,7 +274,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
               </View>
             )}
             <Button
-              title={slab ? t("Add {company} {grade} to collection", { company, grade }) : t("Add to my collection")}
+              title={free ? t("Add to collection · Pro") : slab ? t("Add {company} {grade} to collection", { company, grade }) : t("Add to my collection")}
               icon={free ? "lock-closed" : "add-circle-outline"}
               onPress={free ? () => openPaywall("pro", "collection") : add}
               loading={adding}
@@ -327,15 +330,33 @@ function Verdict({ advice, profit }: { advice: GradeAdvice; profit: string }) {
   );
 }
 
+/** Без тарифу: каркас вердикту, як у кроці онбордингу «Grade or not?», — видно, що саме відкриє Pro. */
+function LockedVerdict() {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t("Unlock with Pro")}
+      onPress={() => openPaywall("pro", "grade-advice")}
+      style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.surfaceAlt, borderRadius: 16, padding: 14 }, pressed && { opacity: 0.8 }]}
+    >
+      <Ionicons name="lock-closed" size={28} color={colors.faint} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[styles.h2, { color: colors.faint }]}>{t("Verdict")} {MASK}</Text>
+        <Text style={styles.muted}>{t("Expected profit {profit} · ROI {roi}%", { profit: MASK, roi: MASK })}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 /** Без тарифу: скільки безкоштовних сканів лишилось і куди далі — ще скан або trial. */
 function FreeScansCard({ left }: { left: number }) {
   return (
     <Card style={{ gap: 10 }}>
-      <Text style={styles.h3}>{left > 0 ? tn(left, "{n} free scan left", "{n} free scans left") : t("That was your last free scan")}</Text>
+      <Text style={styles.h3}>{left > 0 ? tn(left, "{n} free scan left", "{n} free scans left") : t("No free scans left")}</Text>
       <Text style={styles.muted}>
         {t("Pro adds unlimited scans, PSA 9 & 10 prices and grading advice. Try it free for 7 days.")}
       </Text>
-      <Button title={t("Try Pro free")} icon="diamond" variant="gold" onPress={() => openPaywall("pro", "free-scans")} />
+      <Button title={t("Try Pro free for 7 days")} icon="diamond" variant="gold" onPress={() => openPaywall("pro", "free-scans")} />
       {left > 0 && <Button title={t("Scan another")} icon="scan" variant="secondary" onPress={() => router.replace("/scan")} />}
     </Card>
   );

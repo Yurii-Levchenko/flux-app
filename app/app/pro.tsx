@@ -37,6 +37,7 @@ const PERKS: Record<Tier, Perk[]> = {
     { icon: "scan", title: tk("Unlimited scans"), text: tk("No monthly limit") },
     { icon: "ribbon", title: tk("PSA 9 & 10 prices"), text: tk("Know what a slab really sells for") },
     { icon: "medal", title: tk("Grade or not?"), text: tk("See if grading pays off before you submit") },
+    { icon: "albums", title: tk("Your collection, valued daily"), text: tk("Add cards raw or graded and watch the total") },
     { icon: "notifications", title: tk("Price alerts"), text: tk("We ping you on real moves, never fake timers"), soon: true },
     { icon: "book", title: tk("Unlimited binders"), text: tk("Organize cards the way you do at home"), soon: true },
     { icon: "download", title: tk("Export your collection"), text: tk("CSV for insurance or resale"), soon: true },
@@ -75,6 +76,9 @@ export default function Pro() {
   // Без тарифу хрестик лише тоді, коли пейвол відкрили із замка на картці (PSA, порада, графік): він повертає до неї.
   // Зі сканера й після онбордингу — без хрестика. close() без історії веде на «/», а звідти перевірка тарифу — далі.
   const closable = !locked || (!!params.from && params.from !== "onboarding" && params.from !== "scan");
+  const head = headline(tier, params.from, locked && scansLeft <= 0);
+  const perks = PERKS[tier].filter((perk) => !perk.soon);
+  const soon = PERKS[tier].filter((perk) => perk.soon);
 
   function subscribe() {
     if (active) {
@@ -97,43 +101,42 @@ export default function Pro() {
             <Logo size={24} onLight />
           </View>
           {closable && (
-            <Pressable accessibilityLabel={t("Close")} onPress={close} hitSlop={10} style={{ padding: 6 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("Close")} onPress={close} hitSlop={10} style={{ padding: 6 }}>
               <Ionicons name="close" size={26} color={colors.cream} />
             </Pressable>
           )}
         </View>
 
         <View style={{ gap: 6 }}>
-          <Text style={[styles.h1, { color: "#FFFFFF", fontSize: 30 }]}>
-            {tier === "pro" ? t("Know the value of every card") : t("Buy, sell and grow your trade")}
-          </Text>
+          <Text style={[styles.h1, { color: "#FFFFFF", fontSize: 30 }]}>{t(head.title)}</Text>
           <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 15 }}>
-            {afterOnboarding
-              ? t("Get the most out of every card you scan.")
-              : tier === "pro"
-                ? t("For collectors who want real prices.")
-                : t("For dealers, flippers and event hosts.")}
+            {afterOnboarding && head.text === DEFAULT_TEXT.pro ? t("Get the most out of every card you scan.") : t(head.text)}
           </Text>
         </View>
 
         <TierSwitch tier={tier} onChange={setTier} />
 
         <View style={{ gap: 12 }}>
-          {PERKS[tier].map((perk) => (
+          {perks.map((perk) => (
             <View key={perk.title} style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
               <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: "rgba(246,200,104,0.15)", alignItems: "center", justifyContent: "center" }}>
                 <Ionicons name={perk.icon} size={19} color={colors.gold} />
               </View>
               <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 15, flexShrink: 1 }}>{t(perk.title)}</Text>
-                  {perk.soon && <SoonTag />}
-                </View>
+                <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 15 }}>{t(perk.title)}</Text>
                 <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 13 }}>{t(perk.text)}</Text>
               </View>
             </View>
           ))}
         </View>
+
+        {soon.length > 0 && (
+          // Чого ще немає — одним рядком: не відсуває кнопку тріалу за край екрана й не розмиває те, що вже працює.
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <SoonTag />
+            <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 13, flexShrink: 1 }}>{soon.map((perk) => t(perk.title)).join(" · ")}</Text>
+          </View>
+        )}
 
         <View style={{ flexDirection: "row", gap: 10, marginTop: 8 }}>
           <PlanCard
@@ -165,18 +168,18 @@ export default function Pro() {
             : t("{price} per month. Renews automatically, cancel anytime in {place}.", { price: money(p.month), place: cancelPlace() })}
         </Text>
         {locked && scansLeft > 0 && (
-          <Text style={[link, { textAlign: "center", fontSize: 14 }]} onPress={() => router.replace("/scan")}>
+          <Text accessibilityRole="link" style={[link, { textAlign: "center", fontSize: 14 }]} onPress={() => router.replace("/scan")}>
             {t("Scan a card for free · {n} left", { n: scansLeft })}
           </Text>
         )}
         <View style={{ flexDirection: "row", justifyContent: "center", gap: 18 }}>
-          <Text style={link} onPress={() => comingSoon(t("Purchases"))}>
+          <Text accessibilityRole="link" style={link} onPress={() => comingSoon(t("Purchases"))}>
             {t("Restore")}
           </Text>
-          <Text style={link} onPress={() => router.push("/terms")}>
+          <Text accessibilityRole="link" style={link} onPress={() => router.push("/terms")}>
             {t("Terms")}
           </Text>
-          <Text style={link} onPress={() => router.push("/privacy")}>
+          <Text accessibilityRole="link" style={link} onPress={() => router.push("/privacy")}>
             {t("Privacy")}
           </Text>
         </View>
@@ -186,6 +189,21 @@ export default function Pro() {
 }
 
 const link = { color: colors.cream, fontFamily: fonts.bold, fontSize: 13 };
+
+const DEFAULT_TEXT = { pro: tk("For collectors who want real prices."), trader: tk("For dealers, flippers and event hosts.") };
+
+/** Заголовок пейволу — під те, звідки людина прийшла: скінчились скани, замок PSA, порада, колекція. */
+function headline(tier: Tier, from: string | undefined, outOfScans: boolean): { title: string; text: string } {
+  if (tier === "trader") return { title: tk("Buy, sell and grow your trade"), text: DEFAULT_TEXT.trader };
+  // Спершу — замок, з якого прийшли (людина хоче саме це), потім — скінчились скани.
+  if (from === "graded-prices") return { title: tk("Unlock PSA 9 & 10 prices"), text: tk("See what a slab really sells for, from real eBay sales.") };
+  if (from === "grade-advice") return { title: tk("Find out if grading pays off"), text: tk("PSA 9 and 10 prices, the grading fee and typical odds in one verdict.") };
+  if (from === "collection") return { title: tk("Build your collection with Pro"), text: tk("Add cards raw or graded and watch the total value every day.") };
+  if (outOfScans || from === "scan") {
+    return { title: tk("Your free scans are used up"), text: tk("Keep scanning with Pro: unlimited scans, PSA prices and grading advice.") };
+  }
+  return { title: tk("Know the value of every card"), text: DEFAULT_TEXT.pro };
+}
 
 function TierSwitch({ tier, onChange }: { tier: Tier; onChange: (t: Tier) => void }) {
   const items: { value: Tier; label: string; sub: string }[] = [

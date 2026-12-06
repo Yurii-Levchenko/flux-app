@@ -3,6 +3,7 @@ import { useFocusEffect, router } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, Platform, ScrollView, Text, View } from "react-native";
 
+import { reloadAccountData } from "../src/accountData";
 import { ApiError, deleteAccount, getMe } from "../src/api";
 import { t } from "../src/i18n";
 import { supabase, useSession } from "../src/supabase";
@@ -46,6 +47,7 @@ export default function ProfileScreen() {
   async function logout() {
     setBusy("logout");
     await supabase.auth.signOut();
+    await reloadAccountData();
     setBusy(null);
     router.replace("/");
   }
@@ -56,6 +58,7 @@ export default function ProfileScreen() {
     try {
       await deleteAccount();
       await supabase.auth.signOut();
+      await reloadAccountData();
       router.replace("/");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t("Could not delete the account."));

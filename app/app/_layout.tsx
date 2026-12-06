@@ -22,6 +22,7 @@ import { StackBottomNavGate } from "../src/BottomNav";
 import { SwipeNav } from "../src/SwipeNav";
 import { ToastHost } from "../src/toast";
 import { applyTheme, colors, fonts, type ThemeName } from "../src/ui";
+import "../src/accountData"; // слухач виходу з акаунта: перечитати колекцію, вішліст і сети
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({ Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black });

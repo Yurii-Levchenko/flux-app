@@ -6,6 +6,7 @@ import { Link, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 
+import { reloadAccountData } from "./accountData";
 import { claimDevice } from "./api";
 import { AUTH_REASONS, authReason, type AuthReason } from "./authGate";
 import { LogoBadge } from "./brand";
@@ -49,6 +50,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       if (!data.session) return setCheckEmail(true); // увімкнено підтвердження email
       // Картки, зібрані без реєстрації, переносимо в акаунт. Не вийшло — не блокуємо вхід.
       await claimDevice().catch(() => undefined);
+      await reloadAccountData();
       finish(reason);
     } catch {
       setError(t("No connection to the server. Check your internet and try again."));

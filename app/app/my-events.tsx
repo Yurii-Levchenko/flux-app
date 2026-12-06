@@ -7,6 +7,8 @@ import { askToSignIn } from "../src/authGate";
 import { ApiError, listEvents } from "../src/api";
 import { EventList, EventTimeline } from "../src/EventCard";
 import { t, tk } from "../src/i18n";
+import { startNewEvent } from "../src/plans";
+import { usePrefs } from "../src/prefs";
 import { useSession } from "../src/supabase";
 import type { EventScope, EventSummary } from "../src/types";
 import { Button, Chip, EmptyState, ErrorBox, Loading, styles } from "../src/ui";
@@ -21,6 +23,7 @@ const SCOPES: { value: EventScope; label: string; empty: string }[] = [
 
 export default function MyEvents() {
   const session = useSession();
+  const plan = usePrefs().plan;
   const [scope, setScope] = useState<EventScope>("going");
   const [events, setEvents] = useState<EventSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +63,7 @@ export default function MyEvents() {
       {events && events.length === 0 && (
         <EmptyState art="search" title={t("Nothing in “{scope}”", { scope: t(current.label) })} text={t(current.empty)}>
           {scope === "hosting" ? (
-            <Button title={t("Create an event")} icon="add" variant="gold" onPress={() => router.push("/event/new")} />
+            <Button title={t("Create an event")} icon="add" variant="gold" onPress={() => startNewEvent(true, plan)} />
           ) : (
             <Button title={t("Discover events")} variant="secondary" onPress={() => router.navigate("/events")} />
           )}

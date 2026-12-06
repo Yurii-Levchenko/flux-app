@@ -225,7 +225,10 @@ export const ukAccount: Record<string, string> = {
   "Mintbinder settings": "налаштуваннях Mintbinder",
   "Restore": "Відновити",
   "Get the most out of every card you scan.": "Отримуйте максимум від кожної відсканованої картки.",
-  "Continue with Free": "Продовжити безкоштовно",
+  "Not now": "Не зараз",
+  "Hosting events is part of Trader": "Створювати івенти можна з Trader",
+  "Anyone with an account can join events. To create trade nights, tournaments and card shows, get Trader.": "Ходити на івенти можна з будь-яким акаунтом. Щоб створювати вечори обміну, турніри й виставки карток, оформи Trader.",
+  "See Trader": "Дивитися Trader",
   "Terms": "Умови",
   "Privacy": "Конфіденційність",
 

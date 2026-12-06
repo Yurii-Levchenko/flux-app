@@ -1,7 +1,9 @@
 // Що показати про тариф на Home і в Settings. Тариф — демо на пристрої (prefs.plan), оплата не підключена.
 // Тексти збігаються з пейволом (app/pro.tsx): PSA-ціни й порада щодо грейдингу — Pro, історія цін і прогноз — Trader.
+import { router } from "expo-router";
 import { Platform } from "react-native";
 
+import { askToSignIn } from "./authGate";
 import { t } from "./i18n";
 import type { Plan } from "./prefs";
 
@@ -27,4 +29,14 @@ export function cancelPlace(): string {
   if (Platform.OS === "ios") return t("your App Store settings");
   if (Platform.OS === "android") return t("Google Play subscriptions");
   return t("Mintbinder settings");
+}
+
+/** Створювати івенти можуть лише власники Trader; ходити на них (RSVP) — усі з акаунтом. */
+export const canHost = (plan: Plan) => plan === "trader";
+
+/** Кнопка «Створити івент»: гостя — на вхід, без Trader — на пейвол Trader (після оформлення відкриється форма). */
+export function startNewEvent(signedIn: boolean, plan: Plan) {
+  if (!signedIn) askToSignIn("create_event");
+  else if (!canHost(plan)) router.push({ pathname: "/pro", params: { tier: "trader", from: "host" } });
+  else router.push("/event/new");
 }

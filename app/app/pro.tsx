@@ -199,7 +199,7 @@ function headline(tier: Tier, from: string | undefined, outOfScans: boolean): { 
   if (from === "graded-prices") return { title: tk("Unlock PSA 9 & 10 prices"), text: tk("See what a slab really sells for, from real eBay sales.") };
   if (from === "grade-advice") return { title: tk("Find out if grading pays off"), text: tk("PSA 9 and 10 prices, the grading fee and typical odds in one verdict.") };
   if (from === "collection") return { title: tk("Build your collection with Pro"), text: tk("Add cards raw or graded and watch the total value every day.") };
-  if (outOfScans || from === "scan") {
+  if (outOfScans) {
     return { title: tk("Your free scans are used up"), text: tk("Keep scanning with Pro: unlimited scans, PSA prices and grading advice.") };
   }
   return { title: tk("Know the value of every card"), text: DEFAULT_TEXT.pro };

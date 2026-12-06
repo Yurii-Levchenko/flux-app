@@ -14,10 +14,11 @@ import { t, tk } from "./i18n";
 import { FREE_SCANS } from "./plans";
 import { setPref, usePrefs } from "./prefs";
 import type { Category } from "./types";
-import { Button, colors, fonts, styles, type IconName } from "./ui";
+import { Button, colors, fonts, money, styles, type IconName } from "./ui";
 
 const BLASTOISE = "https://assets.tcgdex.net/en/base/base1/2/high.webp"; // те саме джерело фото, що й у каталозі
-const usd = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0 })}`;
+// Ціни прикладу — тим самим форматом, що й у застосунку (мова, символ валюти).
+const usd = (n: number) => money(n, "USD");
 
 type Step = "price" | "grade" | "binder" | "team" | "games" | "scan";
 const STEPS: Step[] = ["price", "grade", "binder", "team", "games", "scan"];

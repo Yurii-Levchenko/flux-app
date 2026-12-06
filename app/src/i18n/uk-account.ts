@@ -287,7 +287,7 @@ export const ukAccount: Record<string, string> = {
   "The server is taking too long. Please try again in a moment.": "Сервер відповідає надто довго. Спробуй ще раз за мить.",
   "No connection to the server. Check your internet and try again.": "Немає з'єднання із сервером. Перевір інтернет і спробуй ще раз.",
   "Your collection is backed up and opens on any device": "Колекція в безпеці й відкривається на будь-якому пристрої",
-  "Host events, RSVP and go with friends": "Створюй події, записуйся на них і ходи з друзями",
+  "Join events and go with friends": "Записуйся на події й ходи з друзями",
   "Wishlist, tags and saved sets stay in sync": "Вішліст, теги й збережені сети синхронізуються",
   "Join Mintbinder": "Приєднуйся до Mintbinder",
   "Create your free account": "Створи безкоштовний акаунт",

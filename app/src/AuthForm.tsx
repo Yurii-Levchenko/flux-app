@@ -18,7 +18,7 @@ const MIN_PASSWORD = 8;
 
 const PERKS: { icon: IconName; text: string }[] = [
   { icon: "cloud-done", text: tk("Your collection is backed up and opens on any device") },
-  { icon: "calendar", text: tk("Host events, RSVP and go with friends") },
+  { icon: "calendar", text: tk("Join events and go with friends") },
   { icon: "bookmark", text: tk("Wishlist, tags and saved sets stay in sync") },
 ];
 

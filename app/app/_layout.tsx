@@ -45,7 +45,12 @@ export default function RootLayout() {
   const pathname = usePathname();
 
   useEffect(() => {
-    loadPrefs().then(() => setReady(true));
+    loadPrefs().then((p) => {
+      // Веб без тарифу: адреса сайту (QR на захисті, посилання) щоразу починається з онбордингу, а не зі сканера.
+      // Тільки корінь — пряме посилання на картку чи сканер відкривається як є.
+      if (Platform.OS === "web" && p.onboarded && p.plan === "free" && window.location.pathname === "/") setPref("onboarded", false);
+      setReady(true);
+    });
   }, []);
 
   const theme: ThemeName = prefs.theme === "system" ? (system === "dark" ? "dark" : "light") : prefs.theme;

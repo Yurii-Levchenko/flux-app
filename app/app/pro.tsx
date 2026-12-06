@@ -77,6 +77,7 @@ export default function Pro() {
   // Без тарифу хрестик лише тоді, коли пейвол відкрили із замка на картці (PSA, порада, графік): він повертає до неї.
   // Зі сканера й після онбордингу — без хрестика. close() без історії веде на «/», а звідти перевірка тарифу — далі.
   const closable = !locked || (!!params.from && params.from !== "onboarding" && params.from !== "scan");
+  const backToOnboarding = locked && !closable;
   const head = headline(tier, params.from, locked && scansLeft <= 0);
   const perks = PERKS[tier].filter((perk) => !perk.soon);
   const soon = PERKS[tier].filter((perk) => perk.soon);
@@ -98,13 +99,13 @@ export default function Pro() {
     <View style={[styles.screen, { backgroundColor: NAVY }]}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24, gap: 16 }]}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          {/* Після онбордингу без тарифу — стрілка назад до останнього кроку онбордингу. */}
-          {afterOnboarding && locked && (
+          {/* Без тарифу й без хрестика (після онбордингу чи зі сканера) — стрілка назад до останнього кроку онбордингу, щоб пейвол не був глухим. */}
+          {backToOnboarding && (
             <Pressable accessibilityRole="button" accessibilityLabel={t("Back")} onPress={reopenOnboarding} hitSlop={10} style={{ padding: 6, marginLeft: -6 }}>
               <Ionicons name="arrow-back" size={26} color={colors.cream} />
             </Pressable>
           )}
-          <View style={{ backgroundColor: "#FFFFFF", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, marginRight: "auto", marginLeft: afterOnboarding && locked ? 8 : 0 }}>
+          <View style={{ backgroundColor: "#FFFFFF", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, marginRight: "auto", marginLeft: backToOnboarding ? 8 : 0 }}>
             <Logo size={24} onLight />
           </View>
           {closable && (

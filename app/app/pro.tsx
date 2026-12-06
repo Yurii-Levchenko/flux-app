@@ -1,12 +1,12 @@
-// Демо-пейвол: два тарифи (Pro — для колекціонерів, Trader — для тих, хто купує й продає) × рік / місяць.
+// Демо-пейвол: два тарифи (Basic — для колекціонерів, Trader — для тих, хто купує й продає) × рік / місяць.
 // Оплата не підключена: кнопка вмикає демо-тариф на цьому пристрої (prefs.plan) і нічого не списує —
 // так на захисті видно функції Trader (історія цін). Повторне натискання на активному тарифі вимикає демо.
 // Відкривається з Home / Settings, а без тарифу — сам (жорсткий пейвол, див. app/_layout.tsx).
-// Безкоштовного тарифу немає (рішення 06.12.2026): Pro або Trader (7-денний trial — на річній підписці),
+// Безкоштовного тарифу немає (рішення 06.12.2026): Basic або Trader (7-денний trial — на річній підписці),
 // тож без тарифу пейвол не закривається — ні хрестика, ні «Not now». Виняток: прийшли із замка на картці —
 // хрестик повертає до неї. Поки лишились безкоштовні скани (3 на пристрій), під кнопкою є посилання на сканер.
 // ?tier=trader відкриває одразу Trader (напр. з дії, що потребує цього тарифу).
-// Ціни погоджені командою 04.12.2026: Pro $9,99/міс · $59,99/рік, Trader $19,99/міс · $119,99/рік; trial 7 днів лише на рік.
+// Ціни погоджені командою 04.12.2026: Basic $9,99/міс · $59,99/рік, Trader $19,99/міс · $119,99/рік; trial 7 днів лише на рік.
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -14,6 +14,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Logo } from "../src/brand";
+import { reopenOnboarding } from "../src/Onboarding";
 import { joinPhrases, locale, t, tk } from "../src/i18n";
 import { cancelPlace, freeScansLeft } from "../src/plans";
 import { setPref, usePrefs } from "../src/prefs";
@@ -43,7 +44,7 @@ const PERKS: Record<Tier, Perk[]> = {
     { icon: "download", title: tk("Export your collection"), text: tk("CSV for insurance or resale"), soon: true },
   ],
   trader: [
-    { icon: "diamond", title: tk("Everything in Pro"), text: tk("Unlimited scans, PSA prices, grading advice") },
+    { icon: "diamond", title: tk("Everything in Basic"), text: tk("Unlimited scans, PSA prices, grading advice") },
     { icon: "trending-up", title: tk("Price history"), text: tk("Daily price chart and 30-day trend for every card") },
     { icon: "calendar", title: tk("Host events"), text: tk("Create trade nights, tournaments and card shows") },
     { icon: "analytics", title: tk("Price forecast"), text: tk("Where a card is heading in the next 30 days") },
@@ -67,7 +68,7 @@ export default function Pro() {
 
   const p = PRICES[tier];
   const save = Math.round((1 - p.year / (p.month * 12)) * 100);
-  const name = tier === "pro" ? "Pro" : "Trader";
+  const name = tier === "pro" ? "Basic" : "Trader";
   const prefs = usePrefs();
   const plan = prefs.plan;
   const active = plan === tier;
@@ -97,7 +98,13 @@ export default function Pro() {
     <View style={[styles.screen, { backgroundColor: NAVY }]}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24, gap: 16 }]}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <View style={{ backgroundColor: "#FFFFFF", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}>
+          {/* Після онбордингу без тарифу — стрілка назад до останнього кроку онбордингу. */}
+          {afterOnboarding && locked && (
+            <Pressable accessibilityRole="button" accessibilityLabel={t("Back")} onPress={reopenOnboarding} hitSlop={10} style={{ padding: 6, marginLeft: -6 }}>
+              <Ionicons name="arrow-back" size={26} color={colors.cream} />
+            </Pressable>
+          )}
+          <View style={{ backgroundColor: "#FFFFFF", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, marginRight: "auto", marginLeft: afterOnboarding && locked ? 8 : 0 }}>
             <Logo size={24} onLight />
           </View>
           {closable && (
@@ -198,16 +205,16 @@ function headline(tier: Tier, from: string | undefined, outOfScans: boolean): { 
   // Спершу — замок, з якого прийшли (людина хоче саме це), потім — скінчились скани.
   if (from === "graded-prices") return { title: tk("Unlock PSA 9 & 10 prices"), text: tk("See what a slab really sells for, from real eBay sales.") };
   if (from === "grade-advice") return { title: tk("Find out if grading pays off"), text: tk("PSA 9 and 10 prices, the grading fee and typical odds in one verdict.") };
-  if (from === "collection") return { title: tk("Build your collection with Pro"), text: tk("Add cards raw or graded and watch the total value every day.") };
+  if (from === "collection") return { title: tk("Build your collection with Basic"), text: tk("Add cards raw or graded and watch the total value every day.") };
   if (outOfScans) {
-    return { title: tk("Your free scans are used up"), text: tk("Keep scanning with Pro: unlimited scans, PSA prices and grading advice.") };
+    return { title: tk("Your free scans are used up"), text: tk("Keep scanning with Basic: unlimited scans, PSA prices and grading advice.") };
   }
   return { title: tk("Know the value of every card"), text: DEFAULT_TEXT.pro };
 }
 
 function TierSwitch({ tier, onChange }: { tier: Tier; onChange: (t: Tier) => void }) {
   const items: { value: Tier; label: string; sub: string }[] = [
-    { value: "pro", label: "Pro", sub: t("Collector") },
+    { value: "pro", label: "Basic", sub: t("Collector") },
     { value: "trader", label: "Trader", sub: t("Buy & sell") },
   ];
   return (

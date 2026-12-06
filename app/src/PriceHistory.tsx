@@ -349,7 +349,7 @@ export function UnlockButton({ tier, from }: { tier: "pro" | "trader"; from: str
       style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.gold, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}
     >
       <Ionicons name="lock-closed" size={13} color={colors.navyDark} />
-      <Text style={{ fontFamily: fonts.extrabold, fontSize: 13, color: colors.navyDark }}>{tier === "pro" ? t("Unlock with Pro") : t("Unlock with Trader")}</Text>
+      <Text style={{ fontFamily: fonts.extrabold, fontSize: 13, color: colors.navyDark }}>{tier === "pro" ? t("Unlock with Basic") : t("Unlock with Trader")}</Text>
     </Pressable>
   );
 }

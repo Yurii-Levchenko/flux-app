@@ -16,12 +16,12 @@ export type PlanSummary = {
 
 export function planSummary(plan: Plan, freeCta: string): PlanSummary {
   if (plan === "trader") {
-    return { title: "Mintbinder Trader", text: t("Your plan (demo): everything in Pro and Trader."), cta: null };
+    return { title: "Mintbinder Trader", text: t("Your plan (demo): everything in Basic and Trader."), cta: null };
   }
   if (plan === "pro") {
-    return { title: "Mintbinder Pro", text: t("Your plan (demo). Trader adds price history and forecasts."), cta: t("Upgrade") };
+    return { title: "Mintbinder Basic", text: t("Your plan (demo). Trader adds price history and forecasts."), cta: t("Upgrade") };
   }
-  return { title: "Mintbinder Pro", text: t("PSA prices, grading advice, price history"), cta: freeCta };
+  return { title: "Mintbinder Basic", text: t("PSA prices, grading advice, price history"), cta: freeCta };
 }
 
 /** Де скасувати підписку: App Store, Google Play, а у вебі — у налаштуваннях застосунку. */

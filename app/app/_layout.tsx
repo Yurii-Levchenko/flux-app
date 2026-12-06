@@ -67,11 +67,13 @@ export default function RootLayout() {
   // Тарифу Free немає: хто пройшов онбординг без тарифу, той має 3 безкоштовні скани, а далі бачить пейвол.
   const needsPlan = fontsLoaded && ready && prefs.onboarded && prefs.plan === "free";
   const scansLeft = freeScansLeft(prefs);
+  // Людина в онбордингу обрала «Спершу тарифи»: не кидаємо її в сканер, навіть поки є безкоштовні скани.
+  const plansFirst = useRef(false);
   useEffect(() => {
     if (!needsPlan || openWithoutPlan(pathname)) return;
     // setTimeout — щоб навігатор устиг змонтуватися.
     const timer = setTimeout(
-      () => router.replace(scansLeft > 0 ? "/scan" : { pathname: "/pro", params: { from: "onboarding" } }),
+      () => router.replace(scansLeft > 0 && !plansFirst.current ? "/scan" : { pathname: "/pro", params: { from: "onboarding" } }),
       0,
     );
     return () => clearTimeout(timer);
@@ -134,9 +136,13 @@ export default function RootLayout() {
       {!prefs.onboarded && (
         <View accessibilityViewIsModal aria-modal style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
           <Onboarding
-            onDone={(scan) => {
+            onDone={(next) => {
               setPref("onboarded", true); // без тарифу далі сканер або пейвол відкриє перевірка тарифу вище
-              if (scan && prefs.plan !== "free") router.push("/scan");
+              plansFirst.current = next === "plans";
+              if (next === "plans") router.replace({ pathname: "/pro", params: { from: "onboarding" } });
+              else if (next === "scan" && prefs.plan !== "free") router.push("/scan");
+              // Повернулись з пейволу в онбординг і обрали «Start scanning»: перевірка тарифу пейвол не чіпає, тож у сканер — тут.
+              else if (next === "scan" && pathname === "/pro" && scansLeft > 0) router.replace("/scan");
             }}
           />
         </View>

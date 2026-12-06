@@ -37,7 +37,7 @@ export const ukCards: Record<string, string> = {
   "Trade nights, tournaments, card shows": "Вечори обміну, турніри, виставки карток",
   "Pokémon, trainers, artists": "Покемони, тренери, художники",
   "Get pinged on price moves": "Дізнавайся про зміни цін",
-  "Try Pro": "Спробувати Pro",
+  "Try Basic": "Спробувати Basic",
 
   // Колекція (app/(tabs)/collection.tsx)
   "Add a card": "Додати картку",
@@ -77,11 +77,11 @@ export const ukCards: Record<string, string> = {
   "3M": "3М",
   "1Y": "1Р",
   "Unlock with Trader": "Відкрити з Trader",
-  "Unlock with Pro": "Відкрити з Pro",
+  "Unlock with Basic": "Відкрити з Basic",
   "{n} free scan left|{n} free scans left": "Лишився {n} безкоштовний скан|Лишилось {n} безкоштовні скани|Лишилось {n} безкоштовних сканів",
-  "Unlock unlimited scans": "Безлімітні скани з Pro",
+  "Unlock unlimited scans": "Безлімітні скани з Basic",
   "No free scans left": "Безкоштовні скани скінчились",
-  "Pro adds unlimited scans, PSA 9 & 10 prices and grading advice. Try it free for 7 days.": "У Pro — безлімітні скани, ціни PSA 9 і 10 та порада щодо грейдингу. Перші 7 днів безкоштовно.",
+  "Basic adds unlimited scans, PSA 9 & 10 prices and grading advice. Try it free for 7 days.": "У Basic — безлімітні скани, ціни PSA 9 і 10 та порада щодо грейдингу. Перші 7 днів безкоштовно.",
   "Scan another": "Ще один скан",
   "Cardmarket averages, last 30 days": "Середні ціни Cardmarket за 30 днів",
   "We started tracking this card on {date}. The chart fills in day by day.": "Ми почали стежити за карткою {date}. Графік заповнюється щодня.",

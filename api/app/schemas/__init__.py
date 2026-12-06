@@ -33,6 +33,8 @@ from app.schemas.scan import CardReading, CatalogCandidate, Category, ScanRespon
 __all__ = [
     "DEFAULT_CATEGORY",
     "AccountExport",
+    "CardArt",
+    "CardArtResponse",
     "CardBrief",
     "CardReading",
     "CardmarketTrend",
@@ -42,8 +44,6 @@ __all__ = [
     "Condition",
     "ExportedPortfolioItem",
     "ExportedScan",
-    "CardArt",
-    "CardArtResponse",
     "FxResponse",
     "GradeAdviceRequest",
     "GradeAdviceResponse",

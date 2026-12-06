@@ -28,8 +28,8 @@ from app.repositories.social import CardMarkRepository, FriendshipRepository, Pr
 from app.repositories.users import UserRepository
 from app.schemas import TcgCategory
 from app.services.account import AccountService
-from app.services.card_art import SameArtImages
 from app.services.activity import DbActivityTracker, Event
+from app.services.card_art import SameArtImages
 from app.services.chats import ChatService
 from app.services.events import EventService
 from app.services.grading import GradeAdviceService

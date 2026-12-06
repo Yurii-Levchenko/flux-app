@@ -61,7 +61,8 @@ async def card_art(
     if same_art is None or not wanted:
         return CardArtResponse(items=[])
     found = await asyncio.gather(*(same_art.for_card(i) for i in wanted))
-    return CardArtResponse(items=[CardArt(id=i, image=a[0], source=a[1]) for i, a in zip(wanted, found, strict=True) if a])
+    items = [CardArt(id=i, image=a[0], source=a[1]) for i, a in zip(wanted, found, strict=True) if a]
+    return CardArtResponse(items=items)
 
 
 @router.get("/fx", response_model=FxResponse)

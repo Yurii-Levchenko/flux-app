@@ -53,7 +53,10 @@ export default function RootLayout() {
   const lang = resolveLang(prefs.language);
   applyLang(lang); // так само з мовою: t() в екранах уже бачить нову мову
 
-  // Після зміни теми дерево перемонтовується. У вебі маршрут лишається в адресі, на телефоні повертаємо екран.
+  // Після зміни теми дерево перемонтовується. У вебі маршрут лишається в адресі; на телефоні навігатор зазвичай
+  // зберігає стек сам — тоді повторний push відкрив би другий екран налаштувань. Повертаємо екран, лише якщо людину викинуло.
+  const pathRef = useRef(pathname);
+  pathRef.current = pathname;
   const first = useRef(true);
   useEffect(() => {
     if (first.current) {
@@ -61,7 +64,10 @@ export default function RootLayout() {
       return;
     }
     const route = takePendingRoute();
-    if (route && Platform.OS !== "web") setTimeout(() => router.push(route as never), 0);
+    if (route && Platform.OS !== "web")
+      setTimeout(() => {
+        if (pathRef.current !== route) router.push(route as never);
+      }, 0);
   }, [theme, lang]);
 
   // Тарифу Free немає: хто пройшов онбординг без тарифу, той має 3 безкоштовні скани, а далі бачить пейвол.

@@ -6,6 +6,8 @@
 // тож без тарифу пейвол не закривається — ні хрестика, ні «Not now». Виняток: прийшли із замка на картці —
 // хрестик повертає до неї. Поки лишились безкоштовні скани (3 на пристрій), під кнопкою є посилання на сканер.
 // ?tier=trader відкриває одразу Trader (напр. з дії, що потребує цього тарифу).
+// Якщо в онбордингу людина обрала, що її гальмує (src/pains.ts), без тарифу замість загального списку функцій —
+// її відповіді й те, як тариф кожну закриває; решта функцій — одним рядком.
 // Ціни погоджені командою 04.12.2026: Basic $9,99/міс · $59,99/рік, Trader $19,99/міс · $119,99/рік; trial 7 днів лише на рік.
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
@@ -16,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Logo } from "../src/brand";
 import { reopenOnboarding } from "../src/Onboarding";
 import { joinPhrases, locale, t, tk } from "../src/i18n";
+import { PAINS, type Pain } from "../src/pains";
 import { cancelPlace, freeScansLeft } from "../src/plans";
 import { setPref, usePrefs } from "../src/prefs";
 import { comingSoon, toast } from "../src/toast";
@@ -30,26 +33,27 @@ const PRICES: Record<Tier, Record<Period, number>> = {
   trader: { month: 19.99, year: 119.99 },
 };
 
-type Perk = { icon: IconName; title: string; text: string; soon?: boolean };
+/** pain — яку біль з онбордингу закриває функція: тоді в блоці «Під твої відповіді» її не дублюємо. */
+type Perk = { icon: IconName; title: string; text: string; soon?: boolean; pain?: Pain };
 
 // Pro — «знати, скільки коштує те, що маю». Trader — «заробляти й збирати спільноту».
 const PERKS: Record<Tier, Perk[]> = {
   pro: [
-    { icon: "scan", title: tk("Unlimited scans"), text: tk("No monthly limit") },
-    { icon: "ribbon", title: tk("PSA 9 & 10 prices"), text: tk("Know what a slab really sells for") },
-    { icon: "medal", title: tk("Grade or not?"), text: tk("See if grading pays off before you submit") },
-    { icon: "albums", title: tk("Your collection, valued daily"), text: tk("Add cards raw or graded and watch the total") },
+    { icon: "scan", title: tk("Unlimited scans"), text: tk("No monthly limit"), pain: "value" },
+    { icon: "ribbon", title: tk("PSA 9 & 10 prices"), text: tk("Know what a slab really sells for"), pain: "grade" },
+    { icon: "medal", title: tk("Grade or not?"), text: tk("See if grading pays off before you submit"), pain: "grade" },
+    { icon: "albums", title: tk("Your collection, valued daily"), text: tk("Add cards raw or graded and watch the total"), pain: "track" },
     { icon: "notifications", title: tk("Price alerts"), text: tk("We ping you on real moves, never fake timers"), soon: true },
     { icon: "book", title: tk("Unlimited binders"), text: tk("Organize cards the way you do at home"), soon: true },
-    { icon: "download", title: tk("Export your collection"), text: tk("CSV or JSON, for insurance or resale") },
+    { icon: "download", title: tk("Export your collection"), text: tk("CSV or JSON, for insurance or resale"), pain: "track" },
   ],
   trader: [
     { icon: "diamond", title: tk("Everything in Basic"), text: tk("Unlimited scans, PSA prices, grading advice") },
-    { icon: "trending-up", title: tk("Price history"), text: tk("Daily price chart and 30-day trend for every card") },
+    { icon: "trending-up", title: tk("Price history"), text: tk("Daily price chart and 30-day trend for every card"), pain: "flip" },
     { icon: "calendar", title: tk("Host events"), text: tk("Create trade nights, tournaments and card shows") },
-    { icon: "analytics", title: tk("Price forecast"), text: tk("Where a card is heading in the next 30 days") },
+    { icon: "analytics", title: tk("Price forecast"), text: tk("Where a card is heading in the next 30 days"), pain: "flip" },
     { icon: "megaphone", title: tk("Buy requests"), text: tk("Post the card you want, sellers come to you"), soon: true },
-    { icon: "swap-horizontal", title: tk("Market spread"), text: tk("TCGplayer vs Cardmarket: buy low, sell high") },
+    { icon: "swap-horizontal", title: tk("Market spread"), text: tk("TCGplayer vs Cardmarket: buy low, sell high"), pain: "flip" },
     { icon: "chatbubbles", title: tk("Chat stickers"), text: tk("Trade talk with your crew"), soon: true },
     { icon: "checkmark-circle", title: tk("Verified trader badge"), text: tk("Buyers know you're legit"), soon: true },
   ],
@@ -81,6 +85,7 @@ export default function Pro() {
   const head = headline(tier, params.from, locked && scansLeft <= 0);
   const perks = PERKS[tier].filter((perk) => !perk.soon);
   const soon = PERKS[tier].filter((perk) => perk.soon);
+  const pains = locked ? PAINS.filter((pain) => prefs.pains.includes(pain.id)) : [];
 
   function subscribe() {
     if (active) {
@@ -124,19 +129,23 @@ export default function Pro() {
 
         <TierSwitch tier={tier} onChange={setTier} />
 
-        <View style={{ gap: 12 }}>
-          {perks.map((perk) => (
-            <View key={perk.title} style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
-              <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: "rgba(246,200,104,0.15)", alignItems: "center", justifyContent: "center" }}>
-                <Ionicons name={perk.icon} size={19} color={colors.gold} />
+        {pains.length > 0 ? (
+          <PainFit pains={pains} tier={tier} onTrader={() => setTier("trader")} also={perks.filter((perk) => !perk.pain || !prefs.pains.includes(perk.pain)).map((perk) => t(perk.title))} />
+        ) : (
+          <View style={{ gap: 12 }}>
+            {perks.map((perk) => (
+              <View key={perk.title} style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
+                <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: "rgba(246,200,104,0.15)", alignItems: "center", justifyContent: "center" }}>
+                  <Ionicons name={perk.icon} size={19} color={colors.gold} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 15 }}>{t(perk.title)}</Text>
+                  <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 13 }}>{t(perk.text)}</Text>
+                </View>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 15 }}>{t(perk.title)}</Text>
-                <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 13 }}>{t(perk.text)}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
+            ))}
+          </View>
+        )}
 
         {soon.length > 0 && (
           // Чого ще немає — одним рядком: не відсуває кнопку тріалу за край екрана й не розмиває те, що вже працює.
@@ -235,6 +244,43 @@ function TierSwitch({ tier, onChange }: { tier: Tier; onChange: (t: Tier) => voi
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+/** Відповіді з онбордингу («що тебе гальмує») і як тариф кожну закриває. Те, що є лише в Trader, на Basic позначене —
+ *  натискання перемикає на Trader. Решта функцій тарифу — одним рядком нижче. */
+function PainFit({ pains, tier, onTrader, also }: { pains: typeof PAINS; tier: Tier; onTrader: () => void; also: string[] }) {
+  return (
+    <View style={{ gap: 12, backgroundColor: "rgba(246,200,104,0.08)", borderRadius: 16, padding: 14 }}>
+      <Text style={{ color: colors.gold, fontFamily: fonts.extrabold, fontSize: 12, letterSpacing: 1 }}>{t("Built around your answers").toUpperCase()}</Text>
+      {pains.map((pain) => {
+        const elsewhere = pain.trader && tier === "pro";
+        return (
+          <View key={pain.id} style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
+            <Ionicons name={elsewhere ? "lock-closed" : "checkmark-circle"} size={20} color={elsewhere ? colors.steel : colors.gold} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 12 }}>{t(pain.label)}</Text>
+              <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 15 }}>{t(pain.fix)}</Text>
+            </View>
+            {elsewhere && (
+              <Pressable accessibilityRole="button" accessibilityLabel={t("Switch to {name}", { name: "Trader" })} onPress={onTrader} hitSlop={8} style={{ borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, backgroundColor: colors.gold }}>
+                <Text style={{ color: NAVY, fontFamily: fonts.extrabold, fontSize: 11 }}>Trader</Text>
+              </Pressable>
+            )}
+          </View>
+        );
+      })}
+      {also.length > 0 && (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+          <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 13 }}>{t("Also included")}</Text>
+          {also.map((title) => (
+            <View key={title} style={{ borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, backgroundColor: "rgba(255,255,255,0.08)" }}>
+              <Text style={{ color: "#FFFFFF", fontFamily: fonts.bold, fontSize: 12 }}>{title}</Text>
+            </View>
+          ))}
+        </View>
+      )}
     </View>
   );
 }

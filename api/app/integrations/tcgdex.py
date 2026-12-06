@@ -51,6 +51,16 @@ class TcgdexClient:
         data = await self._request("/cards", params=params)
         return data if isinstance(data, list) else []
 
+    async def find_pokemon(self, dex_id: int, illustrator: str, hp: int | None = None) -> list[Card]:
+        """Картки покемона (номер у Pokédex) від цього ілюстратора — щоб знайти той самий арт в іншій мові.
+
+        Ілюстратор без «eq:» — TCGdex тоді шукає без урахування регістру ('tetsuya koizumi')."""
+        params = {"dexId": f"eq:{dex_id}", "illustrator": illustrator}
+        if hp:
+            params["hp"] = f"eq:{hp}"
+        data = await self._request("/cards", params=params)
+        return data if isinstance(data, list) else []
+
     async def list_sets(self) -> list[Card]:
         data = await self._request("/sets")
         return [s for s in data if isinstance(s, dict)] if isinstance(data, list) else []

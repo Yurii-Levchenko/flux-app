@@ -1,6 +1,6 @@
 import asyncio
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Path, Query, status
 
@@ -52,15 +52,16 @@ MAX_ART_IDS = 24  # один екран сітки сету з запасом
 @router.get("/card-art", response_model=CardArtResponse)
 async def card_art(
     same_art: SameArtDep,
-    ids: Annotated[str, Query(max_length=MAX_ART_IDS * 65, description="ID японських карток через кому (до 24)")],
+    ids: Annotated[str, Query(max_length=MAX_ART_IDS * 65, description="ID карток через кому (до 24)")],
+    lang: Annotated[Literal["en", "ja"], Query(description="Мова каталогу, з якого ці ID")] = "ja",
 ) -> CardArtResponse:
-    """Фото того самого арту для японських карток без фото в TCGdex (напр. сет M2a) — для сітки сету."""
+    """Фото того самого арту для карток без фото в TCGdex (напр. сет M2a, трейнер-кіти) — для сітки сету."""
     wanted = list(dict.fromkeys(i for i in ids.split(",") if i))
     if len(wanted) > MAX_ART_IDS or not all(re.fullmatch(CARD_ID_PATTERN, i) for i in wanted):
         raise BadRequestError(f"Потрібно до {MAX_ART_IDS} коректних ID карток через кому")
     if same_art is None or not wanted:
         return CardArtResponse(items=[])
-    found = await asyncio.gather(*(same_art.for_card(i) for i in wanted))
+    found = await asyncio.gather(*(same_art.for_card(i, lang) for i in wanted))
     items = [CardArt(id=i, image=a[0], source=a[1]) for i, a in zip(wanted, found, strict=True) if a]
     return CardArtResponse(items=items)
 

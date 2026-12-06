@@ -64,7 +64,7 @@ class TcgdexCatalog:
                 return await self._japanese.with_same_art(found)
             # Англійський каталог японських назв не знає — лише англійська назва від моделі.
             name = reading.name_en if reading.name_en or is_japanese(reading.name) else reading.name
-        return await self.find_in_catalog(reading, name, limit) if name else []
+        return await self.with_same_art(await self.find_in_catalog(reading, name, limit)) if name else []
 
     async def find_in_catalog(self, reading: CardReading, name: str, limit: int) -> list[CatalogCandidate]:
         local_id = local_number(reading.number)
@@ -102,13 +102,13 @@ class TcgdexCatalog:
         return candidates[: limit if local_id else max(limit, UNSURE_CANDIDATES)]
 
     async def with_same_art(self, candidates: list[CatalogCandidate]) -> list[CatalogCandidate]:
-        """Кандидатам без фото — фото того самого арту з іншого випуску (лише японський каталог)."""
+        """Кандидатам без фото — фото того самого арту з іншого випуску."""
         if not self._same_art:
             return candidates
         out = []
         for c in candidates:
             card = await self._card_or_none(c.id) if c.image is None else None
-            art = await self._same_art.find(card) if card else None
+            art = await self._same_art.find(card, self._lang) if card else None
             out.append(c.model_copy(update={"image": art[0]}) if art else c)
         return out
 

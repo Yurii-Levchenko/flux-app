@@ -1,4 +1,4 @@
-// Фото того самого арту для японських карток без фото в TCGdex (напр. сет M2a), для сітки сету.
+// Фото того самого арту для карток без фото в TCGdex (японський M2a, англійські трейнер-кіти тощо), для сітки сету.
 // Тягнемо лише картки, до яких користувач догортав (по 24 за запит), і пам'ятаємо відповіді до перезапуску.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
@@ -8,19 +8,20 @@ import { getCardArt } from "./api";
 const BATCH = 24;
 const known = new Map<string, string | null>(); // id → URL фото або null (не знайшли)
 
-/** Повертає фото для карток без власного фото і onScroll для ScrollView, щоб підвантажувати їх по ходу. */
-export function useSameArt(ids: string[], enabled: boolean) {
+/** Повертає фото для карток без власного фото і onScroll для ScrollView, щоб підвантажувати їх по ходу.
+ * lazy=false — одразу всі (для сторінки пошуку, де карток і так небагато). */
+export function useSameArt(ids: string[], lang: "en" | "ja", enabled: boolean, lazy = true) {
   const [images, setImages] = useState<Map<string, string>>(() => collect(ids));
   const [reach, setReach] = useState(BATCH); // скільки перших карток сітки вже «в полі зору»
   const pending = useRef(new Set<string>());
 
   useEffect(() => {
     if (!enabled) return;
-    const want = ids.slice(0, reach).filter((id) => !known.has(id) && !pending.current.has(id));
+    const want = ids.slice(0, lazy ? reach : ids.length).filter((id) => !known.has(id) && !pending.current.has(id));
     for (let i = 0; i < want.length; i += BATCH) {
       const batch = want.slice(i, i + BATCH);
       batch.forEach((id) => pending.current.add(id));
-      getCardArt(batch)
+      getCardArt(batch, lang)
         .then((r) => {
           const found = new Map(r.items.map((a) => [a.id, a.image.replace(/\/high\.webp$/, "/low.webp")]));
           batch.forEach((id) => known.set(id, found.get(id) ?? null));
@@ -30,7 +31,7 @@ export function useSameArt(ids: string[], enabled: boolean) {
         .catch(() => undefined)
         .finally(() => batch.forEach((id) => pending.current.delete(id)));
     }
-  }, [ids, reach, enabled]);
+  }, [ids, lang, reach, enabled, lazy]);
 
   const onScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {

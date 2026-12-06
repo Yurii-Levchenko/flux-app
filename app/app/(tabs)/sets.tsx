@@ -21,6 +21,7 @@ import {
   type Serie,
   type SetBrief,
 } from "../../src/catalog";
+import { useSameArt } from "../../src/sameArt";
 import { useCollection } from "../../src/collection";
 import { lang as uiLang, t, tc, tk, tn } from "../../src/i18n";
 import { SetTile } from "../../src/sets";
@@ -135,11 +136,13 @@ export default function Sets() {
   const searching = tab === "all" && cardQuery.length >= MIN_CARD_QUERY;
   const setNames = useMemo(() => new Map((sets ?? []).map((s) => [s.id, s.name])), [sets]);
   const ownedCards = useMemo(() => new Set(lang === "en" ? data?.items.map((i) => i.card_id) : []), [data, lang]);
+  const noImage = useMemo(() => (cardHits ?? []).slice(0, cardLimit).filter((c) => !c.image).map((c) => c.id), [cardHits, cardLimit]);
+  const art = useSameArt(noImage, lang, noImage.length > 0, false);
   const cardTiles: TileCard[] = (cardHits ?? []).slice(0, cardLimit).map((c) => ({
     key: c.id,
     cardId: c.id,
     name: c.name,
-    image: cardImage(c.image),
+    image: cardImage(c.image) ?? art.images.get(c.id),
     subtitle: `${setNames.get(setIdOf(c.id)) ?? setIdOf(c.id).toUpperCase()} #${c.localId}`,
     number: `#${c.localId}`,
     owned: ownedCards.has(c.id),

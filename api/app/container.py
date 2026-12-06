@@ -95,7 +95,7 @@ def build_container(
     # Окремий кеш: відсутність картки в англійському каталозі не має ховати її в японському.
     tcgdex_ja = TcgdexClient(http, caches("tcgdex:ja", Card | None, price_ttl, size), settings.tcgdex_ja_base_url)
     art_cache = caches("tcgdex:same_art", SameArt, settings.catalog_cache_ttl_seconds, size)
-    same_art = SameArtImages(tcgdex_ja, art_cache)
+    same_art = SameArtImages({"en": tcgdex, "ja": tcgdex_ja}, art_cache)
 
     catalogs, sports = _catalogs(settings, http, tcgdex, caches)
     recognizer: CardRecognizer
@@ -104,7 +104,9 @@ def build_container(
         recognizer, catalog = MockRecognizer(), StaticCatalog()
     else:
         client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key.get_secret_value())
-        pokemon = TcgdexCatalog(tcgdex, japanese=TcgdexCatalog(tcgdex_ja, lang="ja", same_art=same_art))
+        pokemon = TcgdexCatalog(
+            tcgdex, same_art=same_art, japanese=TcgdexCatalog(tcgdex_ja, lang="ja", same_art=same_art)
+        )
         # Інші ігри й спорт — ті самі каталоги, що й для сетів: спільний кеш і ліміти джерел.
         others = {k: c for k, c in catalogs.items() if isinstance(c, JustTcgCatalog | CardSightCatalog)}
         recognizer, catalog = ClaudeRecognizer(client, settings.claude_model), ScanCatalog(pokemon, others)

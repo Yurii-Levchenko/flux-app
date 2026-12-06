@@ -25,7 +25,7 @@ export default function Home() {
   const viewed = useHistory();
   const cardsCount = data?.cards_count ?? 0;
   const unreadChats = useUnreadChats();
-  const plan = planSummary(usePrefs().plan, t("Try Pro"));
+  const plan = planSummary(usePrefs().plan, t("Try Basic"));
   useEffect(warmUp, []); // будимо сервер, поки людина роздивляється головний екран
 
   return (

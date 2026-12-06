@@ -249,9 +249,9 @@ export default function ScanScreen() {
           <Ionicons name="diamond" size={42} color={colors.gold} />
           <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 20, textAlign: "center" }}>{t("No free scans left")}</Text>
           <Text style={{ color: colors.steel, fontFamily: fonts.semibold, textAlign: "center" }}>
-            {t("Pro adds unlimited scans, PSA 9 & 10 prices and grading advice. Try it free for 7 days.")}
+            {t("Basic adds unlimited scans, PSA 9 & 10 prices and grading advice. Try it free for 7 days.")}
           </Text>
-          <Button title={t("Try Pro free for 7 days")} icon="diamond" variant="gold" onPress={toPaywall} style={{ alignSelf: "stretch" }} />
+          <Button title={t("Try Basic free for 7 days")} icon="diamond" variant="gold" onPress={toPaywall} style={{ alignSelf: "stretch" }} />
         </View>
       )}
 

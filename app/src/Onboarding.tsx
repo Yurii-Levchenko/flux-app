@@ -48,28 +48,53 @@ const TEXT: Record<Step, string> = {
   scan: "",
 };
 
-/** onDone(true) — людина натиснула «Start scanning»: далі сканер; без аргументу — Skip. */
-export function Onboarding({ onDone }: { onDone: (scan?: boolean) => void }) {
+/** Куди далі: «scan» — «Start scanning», «plans» — одразу до тарифів (без 3 безкоштовних сканів), без аргументу — Skip. */
+export type OnboardingExit = "scan" | "plans";
+
+// Повернення з пейволу стрілкою «назад»: онбординг відкривається знову, одразу на останньому кроці.
+let resumeAtEnd = false;
+export function reopenOnboarding() {
+  resumeAtEnd = true;
+  setPref("onboarded", false);
+}
+
+export function Onboarding({ onDone }: { onDone: (next?: OnboardingExit) => void }) {
   const insets = useSafeAreaInsets();
   const prefs = usePrefs();
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() => {
+    if (!resumeAtEnd) return 0;
+    resumeAtEnd = false;
+    return STEPS.length - 1;
+  });
   const step = STEPS[index];
   const last = index === STEPS.length - 1;
-  const next = () => (last ? onDone(true) : setIndex(index + 1));
+  const free = prefs.plan === "free";
+  const next = () => (last ? onDone("scan") : setIndex(index + 1));
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }]}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20, minHeight: 24 }}>
-        <View style={{ flexDirection: "row", gap: 6 }} accessibilityLabel={t("Step {n} of {total}", { n: index + 1, total: STEPS.length })}>
+      {/* Шапка: стрілка назад зліва, крапки кроків по центру, «Пропустити» справа. Порожні краї тримають місце, щоб крапки не з'їжджали. */}
+      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 12, minHeight: 44 }}>
+        <View style={{ width: 96, alignItems: "flex-start" }}>
+          {index > 0 && (
+            <Pressable onPress={() => setIndex(index - 1)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("Back")} style={{ padding: 8 }}>
+              <Ionicons name="arrow-back" size={24} color={colors.navy} />
+            </Pressable>
+          )}
+        </View>
+        <View style={{ flex: 1, flexDirection: "row", justifyContent: "center", gap: 6 }} accessibilityLabel={t("Step {n} of {total}", { n: index + 1, total: STEPS.length })}>
           {STEPS.map((s, i) => (
             <View key={s} style={{ width: i === index ? 22 : 8, height: 8, borderRadius: 4, backgroundColor: i === index ? colors.gold : colors.border }} />
           ))}
         </View>
-        {!last && (
-          <Pressable onPress={() => onDone()} hitSlop={10} accessibilityRole="button">
-            <Text style={{ fontFamily: fonts.extrabold, color: colors.muted, fontSize: 15 }}>{t("Skip")}</Text>
-          </Pressable>
-        )}
+        <View style={{ width: 96, alignItems: "flex-end" }}>
+          {/* На останньому кроці без тарифу «Пропустити» веде до тарифів, а не в сканер. */}
+          {(!last || free) && (
+            <Pressable onPress={() => onDone(last ? "plans" : undefined)} hitSlop={10} accessibilityRole="button" style={{ padding: 8 }}>
+              <Text style={{ fontFamily: fonts.extrabold, color: colors.muted, fontSize: 15 }}>{t("Skip")}</Text>
+            </Pressable>
+          )}
+        </View>
       </View>
 
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", padding: 24, gap: 14, maxWidth: 560, width: "100%", alignSelf: "center" }}>
@@ -90,9 +115,9 @@ export function Onboarding({ onDone }: { onDone: (scan?: boolean) => void }) {
           icon={last ? "scan" : undefined}
           onPress={next}
         />
-        {/* «Назад» завжди займає місце: інакше на кроці 2 «Далі» підстрибує й другий тап влучає в «Назад». */}
-        <View style={{ opacity: index > 0 ? 1 : 0 }} pointerEvents={index > 0 ? "auto" : "none"} accessibilityElementsHidden={index === 0} importantForAccessibility={index > 0 ? "auto" : "no-hide-descendants"}>
-          <Button title={t("Back")} variant="ghost" onPress={() => setIndex(Math.max(0, index - 1))} />
+        {/* Другий рядок завжди займає місце: інакше на останньому кроці основна кнопка підстрибує. */}
+        <View style={{ opacity: last && free ? 1 : 0 }} pointerEvents={last && free ? "auto" : "none"} accessibilityElementsHidden={!(last && free)} importantForAccessibility={last && free ? "auto" : "no-hide-descendants"}>
+          <Button title={t("See plans first")} variant="ghost" onPress={() => onDone("plans")} />
         </View>
       </View>
     </View>

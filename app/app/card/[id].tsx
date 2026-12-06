@@ -96,7 +96,7 @@ export default function CardScreen() {
 function CardDetail({ id, category }: { id: string; category: Category }) {
   const prefs = usePrefs();
   const fmt = useMoney();
-  const free = prefs.plan === "free"; // без тарифу: PSA-ціни, порада й колекція закриті замком Pro
+  const free = prefs.plan === "free"; // без тарифу: PSA-ціни, порада й колекція закриті замком Basic
   const { data: collection } = useCollection();
   const [price, setPrice] = useState<PriceResponse | null>(null);
   const [loadError, setLoadError] = useState<{ message: string; retry: boolean } | null>(null);
@@ -336,7 +336,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
               </View>
             )}
             <Button
-              title={free ? t("Add to collection with Pro") : slab ? t("Add {company} {grade} to collection", { company, grade }) : t("Add to my collection")}
+              title={free ? t("Add to collection with Basic") : slab ? t("Add {company} {grade} to collection", { company, grade }) : t("Add to my collection")}
               icon={free ? "lock-closed" : "add-circle-outline"}
               onPress={free ? () => openPaywall("pro", "collection") : add}
               loading={adding}
@@ -393,12 +393,12 @@ function Verdict({ advice, profit }: { advice: GradeAdvice; profit: string }) {
   );
 }
 
-/** Без тарифу: каркас вердикту, як у кроці онбордингу «Grade or not?», — видно, що саме відкриє Pro. */
+/** Без тарифу: каркас вердикту, як у кроці онбордингу «Grade or not?», — видно, що саме відкриє Basic. */
 function LockedVerdict() {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t("Unlock with Pro")}
+      accessibilityLabel={t("Unlock with Basic")}
       onPress={() => openPaywall("pro", "grade-advice")}
       style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.surfaceAlt, borderRadius: 16, padding: 14 }, pressed && { opacity: 0.8 }]}
     >
@@ -417,9 +417,9 @@ function FreeScansCard({ left }: { left: number }) {
     <Card style={{ gap: 10 }}>
       <Text style={styles.h3}>{left > 0 ? tn(left, "{n} free scan left", "{n} free scans left") : t("No free scans left")}</Text>
       <Text style={styles.muted}>
-        {t("Pro adds unlimited scans, PSA 9 & 10 prices and grading advice. Try it free for 7 days.")}
+        {t("Basic adds unlimited scans, PSA 9 & 10 prices and grading advice. Try it free for 7 days.")}
       </Text>
-      <Button title={t("Try Pro free for 7 days")} icon="diamond" variant="gold" onPress={() => openPaywall("pro", "free-scans")} />
+      <Button title={t("Try Basic free for 7 days")} icon="diamond" variant="gold" onPress={() => openPaywall("pro", "free-scans")} />
       {left > 0 && <Button title={t("Scan another")} icon="scan" variant="secondary" onPress={() => router.replace("/scan")} />}
     </Card>
   );

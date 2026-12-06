@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 
 import { askToSignIn } from "../../src/authGate";
+import { useUnreadChats } from "../../src/chats";
 import { ApiError, getMyProfile, listCities, listEvents } from "../../src/api";
 import { CategoryChips, CityCards, SectionHeader } from "../../src/Discover";
 import { EventList, EventRow, EventTimeline } from "../../src/EventCard";
@@ -40,6 +41,7 @@ async function loadMine(): Promise<EventSummary[]> {
 
 export default function Events() {
   const session = useSession();
+  const unreadChats = useUnreadChats();
   const signedIn = !!session;
   const [mode, setMode] = useState<Mode>("list");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -195,6 +197,8 @@ export default function Events() {
                 setSearchOpen(!searchOpen);
               }}
             />
+            {/* Чати — тут же: на івентах домовляються про обмін і зустріч */}
+            <IconButton icon="chatbubbles-outline" label={t("Chats")} badge={unreadChats > 0} onPress={() => router.push("/chats")} />
             <IconButton icon="add" dark label={t("Create event")} onPress={() => newEvent(signedIn)} />
           </>
         }

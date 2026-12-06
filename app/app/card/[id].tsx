@@ -70,7 +70,7 @@ function PhotoCredit({ source }: { source: string }) {
       {before}
       <Text
         accessibilityRole="link"
-        style={{ color: colors.navy, fontFamily: fonts.bold, textDecorationLine: "underline" }}
+        style={{ color: colors.navy, fontFamily: fonts.bold }}
         onPress={() => router.push({ pathname: "/card/[id]", params: { id: otherId } })}
       >
         {print}

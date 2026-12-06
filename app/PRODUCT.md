@@ -43,7 +43,7 @@ Mintbinder — AI-сканер колекційних карток. Сфотог
 
 ## Brand Commitments
 
-- Брендинг — Дарина (`branding.pdf`): navy #1B4284, gold #F6C868, cream #F0DD9B, steel #87AEC2, sky/blue #6793E6 (у брифі ще #9DB9F2), шрифт Nunito, лого `assets/logo-icon.png` + словесний знак «mint/binder». Лого й фірмові кольори не змінюються без підтвердження Юри.
+- Брендинг — Дарина (`branding.pdf`): navy #1B4284, gold #F6C868, cream #F0DD9B, steel #87AEC2, sky/blue #6793E6 (у брифі ще #9DB9F2), шрифт Nunito, лого `assets/logo-icon.png` (з 06.12.2026 — картки з зіркою замість покебола, щоб не використовувати дизайн Nintendo) + словесний знак «mint/binder»; повне лого — `assets/logo-full.png`. Лого й фірмові кольори не змінюються без підтвердження Юри.
 - Структура екранів — за референсами Collector; кольори, лого й тексти — власні.
 
 ## Evidence on Hand

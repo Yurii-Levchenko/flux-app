@@ -2,8 +2,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { router } from "expo-router";
-import { useState } from "react";
-import { Pressable, ScrollView, Share, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { Pressable, ScrollView, Share, Text, View, type ScrollViewInstance } from "react-native";
 
 import { Logo } from "../src/brand";
 import { refreshCollection, useCollection } from "../src/collection";
@@ -125,13 +125,23 @@ function CollectionData() {
   );
 }
 
-function setTheme(theme: ThemePref) {
+// Зміна теми чи мови перемонтовує все дерево, і новий екран налаштувань відкрився б згори.
+// Тому пам'ятаємо, де людина була, і після перемонтування повертаємо її на те саме місце.
+let scrollY = 0;
+let restoreY: number | null = null;
+
+function keepPlace() {
   rememberRoute("/settings");
+  restoreY = scrollY;
+}
+
+function setTheme(theme: ThemePref) {
+  keepPlace();
   setPref("theme", theme);
 }
 
 function setLanguage(language: LangPref) {
-  rememberRoute("/settings");
+  keepPlace();
   setPref("language", language);
 }
 
@@ -139,9 +149,26 @@ export default function Settings() {
   const prefs = usePrefs();
   const session = useSession();
   const plan = planSummary(prefs.plan, t("Plans"));
+  const scroll = useRef<ScrollViewInstance>(null);
+  // contentOffset ставить позицію одразу на iOS (без стрибка), scrollTo після розмітки — для вебу й Android.
+  const [initialY] = useState(() => restoreY ?? 0);
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <ScrollView
+      ref={scroll}
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      contentOffset={{ x: 0, y: initialY }}
+      scrollEventThrottle={32}
+      onScroll={(e) => {
+        scrollY = e.nativeEvent.contentOffset.y;
+      }}
+      onContentSizeChange={() => {
+        if (restoreY === null) return;
+        scroll.current?.scrollTo({ y: restoreY, animated: false });
+        restoreY = null;
+      }}
+    >
       <Pressable
         onPress={() => router.push("/pro")}
         style={[

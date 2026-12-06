@@ -14,7 +14,7 @@ import { t, tk } from "./i18n";
 import { FREE_SCANS } from "./plans";
 import { setPref, usePrefs } from "./prefs";
 import type { Category } from "./types";
-import { Button, colors, fonts, money, styles, type IconName } from "./ui";
+import { Button, Meta, Pill, colors, fonts, money, styles, type IconName } from "./ui";
 
 const BLASTOISE = "https://assets.tcgdex.net/en/base/base1/2/high.webp"; // те саме джерело фото, що й у каталозі
 // Ціни прикладу — тим самим форматом, що й у застосунку (мова, символ валюти).
@@ -126,8 +126,11 @@ function PricePreview() {
         <Image source={{ uri: BLASTOISE }} style={{ width: 74, height: 103, borderRadius: 6 }} contentFit="cover" accessibilityIgnoresInvertColors />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={styles.h3}>Blastoise</Text>
-          <Text style={styles.muted}>Base Set · 2/102</Text>
-          <Text style={[styles.muted, { marginTop: 6, fontSize: 12 }]}>{t("Market price · raw")}</Text>
+          <Meta text="Base Set" tag="#2/102" />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 }}>
+            <Text style={[styles.muted, { fontSize: 12 }]}>{t("Market price")}</Text>
+            <Pill label={t("Raw")} tone="muted" />
+          </View>
           <Text style={{ fontFamily: fonts.black, fontSize: 28, color: colors.navy }}>{usd(237.74)}</Text>
         </View>
       </View>

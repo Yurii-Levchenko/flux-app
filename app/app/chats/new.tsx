@@ -62,7 +62,7 @@ export default function NewChat() {
         {picked.length > 0 && (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
             {picked.map((p) => (
-              <Chip key={p.handle} label={`${p.display_name} ✕`} active onPress={() => toggle(p)} />
+              <Chip key={p.handle} label={p.display_name} active removable onPress={() => toggle(p)} />
             ))}
           </View>
         )}
@@ -97,7 +97,7 @@ export default function NewChat() {
       </ScrollView>
       <View style={{ position: "absolute", left: 16, right: 16, bottom: 30 }}>
         <Button
-          title={picked.length === 0 ? t("Pick who to message") : group ? tn(picked.length + 1, "Create group · {n} person", "Create group · {n} people") : t("Message {name}", { name: picked[0].display_name })}
+          title={picked.length === 0 ? t("Pick who to message") : group ? tn(picked.length + 1, "Create a group of {n}", "Create a group of {n}") : t("Message {name}", { name: picked[0].display_name })}
           icon={group ? "people-outline" : "chatbubble-outline"}
           disabled={picked.length === 0}
           loading={busy}

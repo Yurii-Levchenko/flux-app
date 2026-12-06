@@ -85,3 +85,11 @@ export function tn(n: number, one: string, other: string, vars?: Vars): string {
   if (!forms || forms.length !== 3) return fill(n === 1 ? one : other, all);
   return fill(forms[ukForm(n)], all);
 }
+
+/** «Поруч із тобою, друзі йдуть»: фрагменти через кому, з малої літери після першого.
+ * Абревіатури й назви (PSA, TCGplayer) не чіпаємо — у них друга літера велика. */
+export function joinPhrases(parts: string[]): string {
+  return parts
+    .map((p, i) => (i && p.length > 1 && p[1] === p[1].toLocaleLowerCase() ? p.charAt(0).toLocaleLowerCase() + p.slice(1) : p))
+    .join(", ");
+}

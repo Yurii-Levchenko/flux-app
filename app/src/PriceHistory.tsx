@@ -15,7 +15,7 @@ import { convert, useMoney } from "./currency";
 import { t, tk } from "./i18n";
 import { usePrefs } from "./prefs";
 import type { CardmarketTrend, PriceHistory as History, PriceSeries } from "./types";
-import { Card, Chip, colors, fonts, money, shortDate, styles } from "./ui";
+import { Card, Chip, Pill, colors, fonts, money, shortDate, styles } from "./ui";
 
 const PERIODS = [
   { label: tk("1W"), days: 7 },
@@ -95,7 +95,7 @@ export function PriceHistory({ cardId, trend }: { cardId: string; trend: Cardmar
       {trendLine.length > 0 && (
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Text style={styles.muted}>{t("Last 30 days · Cardmarket averages")}</Text>
+            <Text style={styles.muted}>{t("Cardmarket averages, last 30 days")}</Text>
             {change !== null && <ChangeBadge change={change} locked={locked} />}
           </View>
           <LineChart values={trendLine.map((b) => b.value * tv.k)} labels={trendLine.map((b) => t(b.label))} currency={tv.currency} locked={locked} />
@@ -147,7 +147,7 @@ export function PriceHistory({ cardId, trend }: { cardId: string; trend: Cardmar
               : t("We record this card's price daily from now on. Check back in a few days.")}
           </Text>
         )}
-        {!shown && series && <Text style={[styles.muted, { fontSize: 11 }]}>{t("Daily market price · {source}", { source: series.source.replace(" (via TCGdex)", "") })}</Text>}
+        {!shown && series && <Text style={[styles.muted, { fontSize: 11 }]}>{t("Daily market price, {source}", { source: series.source.replace(" (via TCGdex)", "") })}</Text>}
       </View>
       {timeline && trend && <Forecast past={timeline.slice(-31)} trend={trend} k={tv.k} currency={tv.currency} locked={locked} />}
     </Card>
@@ -218,7 +218,7 @@ function Forecast({ past, trend, k, currency, locked }: { past: TimelinePoint[];
   return (
     <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={[styles.body, { fontFamily: fonts.extrabold }]}>{t("Price forecast · next 30 days")}</Text>
+        <Text style={[styles.body, { fontFamily: fonts.extrabold }]}>{t("Price forecast for the next 30 days")}</Text>
         <ChangeBadge change={change} locked={locked} />
       </View>
       <View style={{ height: CHART_HEIGHT }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
@@ -326,7 +326,7 @@ function Legend({ demo }: { demo: boolean }) {
   return (
     <View style={{ gap: 4 }}>
       <View style={{ flexDirection: "row", gap: 14, flexWrap: "wrap" }}>
-        {item(false, t("Last 30 days · Cardmarket"))}
+        {item(false, t("Cardmarket, last 30 days"))}
         {demo && item(true, t("Demo data"))}
       </View>
       {demo && <Text style={[styles.muted, { fontSize: 11 }]}>{t("Dashed line: demo data, not real prices. Real history fills in daily.")}</Text>}
@@ -494,19 +494,15 @@ function LineChart({
           ))}
         </View>
       ) : (
-        <Text style={[styles.muted, { fontSize: 11 }]}>
-          {locked ? (
-            MASK
-          ) : sel !== null ? (
-            <>
-              <Text style={{ fontFamily: fonts.extrabold, fontSize: 13, color: colors.text }}>{money(values[sel], currency)}</Text>
-              {days?.[sel] ? `  ·  ${shortDate(days[sel])}` : ""}
-              {sel < dashedUntil ? `  ·  ${t("demo")}` : ""}
-            </>
-          ) : (
-            t("Tap the chart to see the price on a day")
-          )}
-        </Text>
+        !locked && sel !== null ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <Text style={{ fontFamily: fonts.extrabold, fontSize: 13, color: colors.text }}>{money(values[sel], currency)}</Text>
+            {days?.[sel] ? <Text style={[styles.muted, { fontSize: 11 }]}>{shortDate(days[sel])}</Text> : null}
+            {sel < dashedUntil ? <Pill label={t("demo")} tone="muted" /> : null}
+          </View>
+        ) : (
+          <Text style={[styles.muted, { fontSize: 11 }]}>{locked ? MASK : t("Tap the chart to see the price on a day")}</Text>
+        )
       )}
     </View>
   );

@@ -22,12 +22,12 @@ import { Button, ErrorBox, IconButton, Loading, colors, confirmAction, fonts, is
 
 type Rsvp = "going" | "interested" | "declined" | "none";
 
-/** «Tomorrow, Dec 3 · 6:00 – 9:00 PM CET». */
+/** «Tomorrow, Dec 3, 6:00 – 9:00 PM CET». */
 function whenLine(e: EventDetail): string {
   const rel = relativeDay(e.starts_at, e.city);
   const date = rel ? `${rel}, ${monthDay(e.starts_at, e.city)}` : dayLabel(e.starts_at, e.city);
   const tz = tzAbbr(e.starts_at, e.city);
-  return `${date} · ${timeRange(e)}${tz ? ` ${tz}` : ""}`;
+  return `${date}, ${timeRange(e)}${tz ? ` ${tz}` : ""}`;
 }
 
 /** «Anna, Max, Gary and 3 more». */
@@ -118,7 +118,7 @@ export default function EventScreen() {
   async function share() {
     if (!event) return;
     const city = cityName(event.city);
-    const text = t("{title} · {when} · {place}. Join me on Mintbinder!", {
+    const text = t("{title}\n{when}\n{place}\n\nJoin me on Mintbinder!", {
       title: event.title,
       when: whenLine(event),
       place: event.venue ? `${event.venue}, ${city}` : city,
@@ -185,8 +185,13 @@ export default function EventScreen() {
             <Ionicons name={cat.icon} size={14} color="#FFFFFF" />
             <Text style={{ color: "#FFFFFF", fontFamily: fonts.bold, fontSize: 13 }}>
               {t("{category} in {city}", { category: t(cat.label), city: cityName(event.city) })}
-              {vis && vis.value !== "public" ? ` · ${t(vis.label)}` : ""}
             </Text>
+            {vis && vis.value !== "public" ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginLeft: 6 }}>
+                <Ionicons name={vis.icon} size={12} color="#FFFFFF" />
+                <Text style={{ color: "#FFFFFF", fontFamily: fonts.bold, fontSize: 13 }}>{t(vis.label)}</Text>
+              </View>
+            ) : null}
           </View>
         </View>
 
@@ -198,7 +203,7 @@ export default function EventScreen() {
             <Ionicons name="chevron-forward" size={15} color={colors.faint} />
           </Pressable>
           <Text style={[styles.muted, { fontSize: 16 }]}>{whenLine(event)}</Text>
-          {cap && <Text style={{ color: cap === "full" ? colors.down : colors.goldDark, fontFamily: fonts.bold }}>{cap === "full" ? t("This event is full") : tn(spotsLeft ?? 0, "Near capacity · {n} spot left", "Near capacity · {n} spots left")}</Text>}
+          {cap && <Text style={{ color: cap === "full" ? colors.down : colors.goldDark, fontFamily: fonts.bold }}>{cap === "full" ? t("This event is full") : tn(spotsLeft ?? 0, "Almost full, {n} spot left", "Almost full, {n} spots left")}</Text>}
         </View>
 
         {event.invited_by && event.my_status === "invited" && (
@@ -337,7 +342,7 @@ export default function EventScreen() {
           <View style={{ gap: 8 }}>
             <Text style={styles.body}>
               <Text style={{ fontFamily: fonts.bold }}>{t("Entry")}: </Text>
-              {event.entry_fee ? t("{fee} · pay at the venue", { fee: feeLabel(event.entry_fee) }) : feeLabel(event.entry_fee)}
+              {event.entry_fee ? t("{fee}, paid at the venue", { fee: feeLabel(event.entry_fee) }) : feeLabel(event.entry_fee)}
             </Text>
             <Text style={styles.body}>
               <Text style={{ fontFamily: fonts.bold }}>{t("Spots")}: </Text>
@@ -356,7 +361,7 @@ export default function EventScreen() {
       {showBar && (
         <View style={{ position: "absolute", left: 16, right: 16, bottom: insets.bottom + 16 }}>
           {going ? (
-            <Button title={t("You're going · Manage")} icon="checkmark-circle" variant="secondary" onPress={() => setRegister(true)} />
+            <Button title={t("You're going")} icon="checkmark-circle" variant="secondary" onPress={() => setRegister(true)} />
           ) : (
             <Button
               title={cap === "full" ? t("Event is full") : t("Register")}
@@ -439,7 +444,7 @@ function RegisterSheet({
   const rows: [IconName, string, string][] = [
     ["calendar-outline", t("When"), whenLine(event)],
     ["location-outline", t("Where"), event.venue ? `${event.venue}, ${cityName(event.city)}` : cityName(event.city)],
-    ["ticket-outline", t("Entry"), event.entry_fee ? t("{fee} · pay at the venue", { fee: feeLabel(event.entry_fee) }) : t("Free")],
+    ["ticket-outline", t("Entry"), event.entry_fee ? t("{fee}, paid at the venue", { fee: feeLabel(event.entry_fee) }) : t("Free")],
     ["people-outline", t("Spots"), spotsLeft !== null ? t("{left} left of {total}", { left: spotsLeft, total: event.capacity ?? 0 }) : t("Unlimited")],
   ];
   return (
@@ -474,7 +479,7 @@ function RegisterSheet({
                   <Avatar person={me} size={36} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.body, { fontFamily: fonts.bold }]}>{me.display_name}</Text>
-                    <Text style={[styles.muted, { fontSize: 13 }]}>{t("@{handle} · the host and guests see your profile", { handle: me.handle })}</Text>
+                    <Text style={[styles.muted, { fontSize: 13 }]}>{t("The host and guests will see your profile @{handle}", { handle: me.handle })}</Text>
                   </View>
                 </View>
               </View>

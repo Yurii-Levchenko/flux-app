@@ -23,7 +23,7 @@ import { useSession } from "../../src/supabase";
 import { SheetCloseButton, useShownAsSheet } from "../../src/sheetBack";
 import { SHOW_SOON, comingSoon, toast } from "../../src/toast";
 import type { Category, GradeAdvice, PricePoint, PriceResponse } from "../../src/types";
-import { Button, Card, Chip, ErrorBox, HeaderAction, IconButton, Loading, Pill, colors, fonts, shortDate, styles } from "../../src/ui";
+import { Button, Card, Chip, ErrorBox, HeaderAction, IconButton, Loading, Meta, Pill, colors, fonts, shortDate, styles } from "../../src/ui";
 
 // Ціни PSA 9/10 бекенд бере сам (Pokémon — PokemonPriceTracker, спорт — CardSight AI).
 // Імовірності й вартість грейдингу — типові значення [гіпотеза].
@@ -41,6 +41,19 @@ const VERDICT = {
 const COMPANIES = ["PSA", "BGS", "CGC"];
 const MASK = "•••";
 const GRADES = ["10", "9.5", "9", "8"];
+
+
+/** Варіант друку з API («reverseHolofoil») — людською мовою. Невідомі — як є. */
+const VARIANTS: Record<string, string> = {
+  holofoil: tk("Holo"),
+  reverseHolofoil: tk("Reverse holo"),
+  "1stEditionHolofoil": tk("1st Edition holo"),
+  "1stEditionNormal": tk("1st Edition"),
+  unlimitedHolofoil: tk("Unlimited holo"),
+};
+function variantLabel(v: string): string {
+  return VARIANTS[v] ? t(VARIANTS[v]) : v;
+}
 
 export default function CardScreen() {
   // lang=ja лишився в посиланнях на японські картки: ціну й дані для них бекенд бере з японського TCGdex.
@@ -183,22 +196,28 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
           </View>
           <View style={{ alignItems: "center", gap: 4 }}>
             <Text style={[styles.h1, { fontSize: 26, textAlign: "center" }]}>{price.name}</Text>
-            <Text style={styles.muted}>{[price.set_name, category === "pokemon" ? id.toUpperCase() : null].filter(Boolean).join(" · ")}</Text>
+            <Meta center text={price.set_name} tag={price.number ? `#${price.number}` : category === "pokemon" ? id.toUpperCase() : null} />
             {mine.length > 0 && <Pill label={t("In your collection ×{n}", { n: mine.reduce((n, i) => n + i.quantity, 0) })} tone="up" />}
           </View>
 
           <Card style={{ alignItems: "center", gap: 2 }}>
-            <Text style={styles.muted}>{t("Market price · raw")}</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Text style={styles.muted}>{t("Market price")}</Text>
+              <Pill label={t("Raw")} tone="muted" />
+            </View>
             <Text style={[styles.big, { fontSize: 38, color: colors.navy }]}>{fmt(headline?.market, headline?.currency)}</Text>
             {headline ? (
-              <Text style={styles.muted}>
-                {t("Source: {source}", { source: sourceLabel(headline.source) })}
-                {headline.updated ? ` · ${t("updated {date}", { date: shortDate(headline.updated) })}` : ""}
-                {price.image && price.image_source ? ` · ${t("Photo: {source}", { source: price.image_source })}` : ""}
+              <Text style={[styles.muted, { textAlign: "center" }]}>
+                {headline.updated
+                  ? t("{source}, updated {date}", { source: sourceLabel(headline.source), date: shortDate(headline.updated) })
+                  : sourceLabel(headline.source)}
               </Text>
             ) : (
               <Text style={styles.muted}>{t("No market sales for this card yet.")}</Text>
             )}
+            {price.image && price.image_source ? (
+              <Text style={[styles.muted, { fontSize: 11 }]}>{t("Photo: {source}", { source: price.image_source })}</Text>
+            ) : null}
           </Card>
 
           {free && <FreeScansCard left={freeScansLeft(prefs)} />}
@@ -208,10 +227,10 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
               <Text style={styles.h3}>{t("Prices by source")}</Text>
               {sources.map((p) => (
                 <View key={`${p.source}-${p.variant}`} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 4, gap: 8 }}>
-                  <Text style={[styles.body, { flexShrink: 1 }]}>
-                    {sourceLabel(p.source)}
-                    {p.variant && p.variant !== "normal" ? <Text style={styles.muted}> · {p.variant}</Text> : null}
-                  </Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, flexWrap: "wrap" }}>
+                    <Text style={styles.body}>{sourceLabel(p.source)}</Text>
+                    {p.variant && p.variant !== "normal" ? <Pill label={variantLabel(p.variant)} tone="muted" /> : null}
+                  </View>
                   <Text style={styles.body}>
                     <Text style={styles.muted}>{fmt(p.low, p.currency)} – </Text>
                     <Text style={{ fontFamily: fonts.extrabold }}>{fmt(p.market, p.currency, false)}</Text>
@@ -235,7 +254,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
                 </View>
               ))}
               {price.graded_source && (
-                <Text style={[styles.muted, { fontSize: 11 }]}>{t("Source: {source} · based on eBay sales", { source: price.graded_source })}</Text>
+                <Text style={[styles.muted, { fontSize: 11 }]}>{t("Based on eBay sales, via {source}", { source: price.graded_source })}</Text>
               )}
             </Card>
           )}
@@ -282,7 +301,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
               </View>
             )}
             <Button
-              title={free ? t("Add to collection · Pro") : slab ? t("Add {company} {grade} to collection", { company, grade }) : t("Add to my collection")}
+              title={free ? t("Add to collection with Pro") : slab ? t("Add {company} {grade} to collection", { company, grade }) : t("Add to my collection")}
               icon={free ? "lock-closed" : "add-circle-outline"}
               onPress={free ? () => openPaywall("pro", "collection") : add}
               loading={adding}
@@ -298,9 +317,10 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
               {mine.map((i) => (
                 <View key={i.id} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 }}>
                   <Ionicons name={i.condition === "graded" ? "ribbon" : "copy"} size={16} color={colors.navy} />
-                  <Text style={[styles.body, { flex: 1 }]}>
-                    {i.condition === "graded" ? `${i.grade_company} ${i.grade}` : t("Raw")} · {t("added {date}", { date: shortDate(i.added_at) })}
-                  </Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.body}>{i.condition === "graded" ? `${i.grade_company} ${i.grade}` : t("Raw")}</Text>
+                    <Text style={[styles.muted, { fontSize: 12 }]}>{t("Added {date}", { date: shortDate(i.added_at) })}</Text>
+                  </View>
                   <Button title={t("Remove")} variant="danger" small onPress={() => remove(i.id)} />
                 </View>
               ))}
@@ -331,7 +351,7 @@ function Verdict({ advice, profit }: { advice: GradeAdvice; profit: string }) {
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[styles.h2, { color: tone.fg }]}>{t(v.label)}</Text>
         <Text style={[styles.body, { color: colors.text }]}>
-          {t("Expected profit {profit} · ROI {roi}%", { profit, roi: Math.round(advice.roi * 100) })}
+          {t("Expected profit {profit}, ROI {roi}%", { profit, roi: Math.round(advice.roi * 100) })}
         </Text>
       </View>
     </View>
@@ -350,7 +370,7 @@ function LockedVerdict() {
       <Ionicons name="lock-closed" size={28} color={colors.faint} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[styles.h2, { color: colors.faint }]}>{t("Verdict")} {MASK}</Text>
-        <Text style={styles.muted}>{t("Expected profit {profit} · ROI {roi}%", { profit: MASK, roi: MASK })}</Text>
+        <Text style={styles.muted}>{t("Expected profit {profit}, ROI {roi}%", { profit: MASK, roi: MASK })}</Text>
       </View>
     </Pressable>
   );

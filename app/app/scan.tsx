@@ -18,7 +18,7 @@ import { freeScansLeft, spendFreeScan } from "../src/plans";
 import { usePrefs } from "../src/prefs";
 import { SHOW_SOON, comingSoon, toast } from "../src/toast";
 import type { Candidate, ScanResponse } from "../src/types";
-import { Button, ErrorBox, Loading, Pill, colors, fonts, styles } from "../src/ui";
+import { Button, ErrorBox, Loading, Meta, Pill, colors, fonts, styles } from "../src/ui";
 import { focusWebCameraAt, tuneWebCamera } from "../src/webCamera";
 
 const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
@@ -34,6 +34,13 @@ const MAX_ZOOM = 0.5;
 const PINCH_PX = 400;
 const FOCUS_RING = 72;
 const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(0, z));
+
+
+/** Номер картки «як надруковано»: «4/102» → «#4/102», а «#123» лишаємо як є. */
+function cardNo(n?: string | null): string | null {
+  if (!n) return null;
+  return n.startsWith("#") ? n : `#${n}`;
+}
 
 export default function ScanScreen() {
   const insets = useSafeAreaInsets();
@@ -217,7 +224,7 @@ export default function ScanScreen() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "rgba(0,0,0,0.55)", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
               <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: !granted ? colors.faint : ready ? colors.up : colors.gold }} />
               <Text style={{ color: "#FFFFFF", fontFamily: fonts.bold, fontSize: 12 }}>
-                {granted ? (ready ? t("Tap to focus · pinch to zoom") : t("Starting camera…")) : t("Camera is off")}
+                {granted ? (ready ? t("Tap to focus, pinch to zoom") : t("Starting camera…")) : t("Camera is off")}
               </Text>
             </View>
           </View>
@@ -347,13 +354,12 @@ function ScanResult({ result }: { result: ScanResponse }) {
     <>
       <View style={styles.card}>
         <Text style={styles.muted}>{t("We read")}</Text>
-        <Text style={styles.h2}>
-          {r.name ?? t("Unknown card")}
-          {r.number ? ` · ${r.number}` : ""}
-        </Text>
-        <Text style={styles.muted}>
-          {[r.category === "other" ? null : categoryLabel(r.category), r.set_name, r.year, r.is_graded ? `${r.grade_company} ${r.grade}` : null].filter(Boolean).join(" · ")}
-        </Text>
+        <Text style={styles.h2}>{r.name ?? t("Unknown card")}</Text>
+        <Meta
+          text={[r.category === "other" ? null : categoryLabel(r.category), r.set_name, r.year].filter(Boolean).join(", ")}
+          tag={cardNo(r.number)}
+          pill={r.is_graded ? `${r.grade_company} ${r.grade}` : null}
+        />
         {low && <Text style={[styles.body, { color: colors.warn }]}>{t("Not sure about this one — pick the right card below or retake the photo.")}</Text>}
         {result.mock && <Text style={[styles.body, { color: colors.warn }]}>{t("Demo mode: the server returns a sample card.")}</Text>}
       </View>
@@ -377,7 +383,7 @@ function ScanResult({ result }: { result: ScanResponse }) {
           <CandidateThumb candidate={c} />
           <View style={{ flex: 1 }}>
             <Text style={styles.h3}>{c.name}</Text>
-            <Text style={styles.muted}>{[c.lang === "ja" ? t("Japanese card") : null, c.set_name, c.number && `#${c.number}`].filter(Boolean).join(" · ")}</Text>
+            <Meta text={[c.lang === "ja" ? t("Japanese card") : null, c.set_name].filter(Boolean).join(", ")} tag={cardNo(c.number)} />
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.faint} />
         </Pressable>

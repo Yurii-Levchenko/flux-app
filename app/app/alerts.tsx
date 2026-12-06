@@ -11,7 +11,7 @@ export default function Alerts() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginLeft: 4 }}>
         <View style={{ width: 8, height: 8, borderRadius: 4, borderWidth: 2, borderColor: colors.up }} />
-        <Text style={[styles.sectionLabel, { marginTop: 0, marginLeft: 0 }]}>{t("CHECKED WHEN PRICES UPDATE · DAILY")}</Text>
+        <Text style={[styles.muted, { fontSize: 13 }]}>{t("Checked daily after prices update")}</Text>
       </View>
       <EmptyState
         art="bell"

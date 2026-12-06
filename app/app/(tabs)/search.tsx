@@ -148,7 +148,7 @@ function Popular({ owned }: { owned: Set<string> }) {
     <View style={styles.card}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
         <Text style={styles.h2}>{t("Popular picks")}</Text>
-        <Text style={[styles.muted, { fontSize: 11, letterSpacing: 1 }]}>{t("TCGPLAYER · MARKET")}</Text>
+        <Text style={[styles.muted, { fontSize: 12 }]}>{t("TCGplayer market price")}</Text>
       </View>
       {ready.length === 0 ? (
         <Loading label={t("Fetching live prices…")} />
@@ -275,7 +275,7 @@ function CardResults({ query, lang, filters, owned, mine }: { query: string; lan
     cardId: c.id,
     name: c.name,
     image: cardImage(c.image),
-    subtitle: `${setIdOf(c.id).toUpperCase()} · #${c.localId}`,
+    subtitle: `${setIdOf(c.id).toUpperCase()} #${c.localId}`,
     number: `#${c.localId}`,
     owned: owned.has(c.id),
     lang,

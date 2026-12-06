@@ -93,7 +93,7 @@ export function CatalogSetView({ id, category, name, logo }: { id: string; categ
           cardId: c.id,
           name: c.name,
           image: apiImage(c.image),
-          subtitle: [c.number ? `#${c.number}` : null, c.rarity].filter(Boolean).join(" · ") || undefined,
+          subtitle: [c.number ? `#${c.number}` : null, c.rarity].filter(Boolean).join(", ") || undefined,
           number: c.number ? `#${c.number}` : undefined,
           price: c.price !== null ? fmt(c.price, "USD") : undefined,
           owned: owned.has(c.id),

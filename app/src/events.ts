@@ -1,6 +1,6 @@
 // Довідники для івентів: категорії, обкладинки, міста з координатами, формат дат.
 // Підписи в константах позначені tk() і перекладаються там, де їх показують: t(c.label).
-import { locale, t, tk } from "./i18n";
+import { joinPhrases, locale, t, tk } from "./i18n";
 import type { Cover, EventCategory, EventSummary, Visibility } from "./types";
 import type { IconName } from "./ui";
 
@@ -260,5 +260,5 @@ export function pickForYou(
   else if (scored.some((x) => x.nearby)) reasons.push(t("Near you"));
   if (scored.some((x) => x.friends)) reasons.push(t("Friends going"));
   if (!reasons.length) reasons.push(t("Like events you go to"));
-  return { picked: scored.map((x) => x.e).sort((a, b) => a.starts_at.localeCompare(b.starts_at)), reason: reasons.join(" · ") };
+  return { picked: scored.map((x) => x.e).sort((a, b) => a.starts_at.localeCompare(b.starts_at)), reason: joinPhrases(reasons) };
 }

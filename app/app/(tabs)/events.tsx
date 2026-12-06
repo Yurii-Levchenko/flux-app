@@ -145,9 +145,9 @@ export default function Events() {
       )}
       {n > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {filters.city && <Chip label={`${cityName(filters.city)} ✕`} active onPress={() => setFilters({ ...filters, city: null })} />}
+          {filters.city && <Chip label={cityName(filters.city)} active removable onPress={() => setFilters({ ...filters, city: null })} />}
           {filters.categories.map((c) => (
-            <Chip key={c} label={`${t(category(c).label)} ✕`} active onPress={() => toggleCategory(c)} />
+            <Chip key={c} label={t(category(c).label)} active removable onPress={() => toggleCategory(c)} />
           ))}
           {!searchOpen && (
             <Chip
@@ -231,7 +231,7 @@ export default function Events() {
           </View>
           {events && events.length > 0 && !picked && (
             <Text style={[styles.muted, { textAlign: "center", fontSize: 13 }]}>
-              {tn(events.length, "{n} event · tap a pin for details", "{n} events · tap a pin for details")}
+              {tn(events.length, "{n} event. Tap a pin for details", "{n} events. Tap a pin for details")}
             </Text>
           )}
         </View>
@@ -311,7 +311,7 @@ export default function Events() {
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           <Chip label={t("Anywhere")} active={!draft.city} onPress={() => setDraft({ ...draft, city: null })} />
           {cities.map((c) => (
-            <Chip key={c.city} label={`${cityName(c.city)} · ${c.count}`} active={draft.city === c.city} onPress={() => setDraft({ ...draft, city: c.city })} />
+            <Chip key={c.city} label={cityName(c.city)} count={c.count} active={draft.city === c.city} onPress={() => setDraft({ ...draft, city: c.city })} />
           ))}
         </View>
         <Text style={[styles.muted, { fontSize: 12 }]}>{t("Filters apply to both the list and the map.")}</Text>

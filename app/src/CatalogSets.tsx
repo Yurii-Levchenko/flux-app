@@ -115,10 +115,10 @@ export function CatalogSets({ category, chips }: { category: Category; chips: Re
         {nFilters > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {filters.series.map((s) => (
-              <Chip key={s} label={`${t(s)} ✕`} active onPress={() => setFilters({ ...filters, series: filters.series.filter((x) => x !== s) })} />
+              <Chip key={s} label={t(s)} active removable onPress={() => setFilters({ ...filters, series: filters.series.filter((x) => x !== s) })} />
             ))}
             {filters.sort !== "newest" && (
-              <Chip label={`${t(SORTS.find((s) => s.value === filters.sort)?.label ?? "")} ✕`} active onPress={() => setFilters({ ...filters, sort: "newest" })} />
+              <Chip label={t(SORTS.find((s) => s.value === filters.sort)?.label ?? "")} active removable onPress={() => setFilters({ ...filters, sort: "newest" })} />
             )}
             <Chip label={t("Clear all")} onPress={() => setFilters(DEFAULT)} />
           </ScrollView>
@@ -256,7 +256,7 @@ function CatalogSetTile({ set, owned, saved }: { set: CatalogSet; owned: number;
               пишемо: у спорту він здебільшого той самий («· 2026») і лише засмічує плитку. */}
           {set.card_count
             ? tn(set.card_count, "{n} card", "{n} cards")
-            : [set.series ? t(set.series) : null, owned > 0 ? tn(owned, "{n} owned", "{n} owned") : null].filter(Boolean).join(" · ")}
+            : [set.series ? t(set.series) : null, owned > 0 ? tn(owned, "{n} owned", "{n} owned") : null].filter(Boolean).join(", ")}
         </Text>
       )}
     </Pressable>

@@ -5,7 +5,7 @@ import { Text, View } from "react-native";
 
 import { CardGrid } from "./cards";
 import { cardImage } from "./catalog";
-import { t, tn } from "./i18n";
+import { t, tc, tn } from "./i18n";
 import { TAGS, tagLabel, useMarks } from "./marks";
 import { setKey, useSavedSets } from "./savedSets";
 import { SavedSetTile } from "./sets";
@@ -38,10 +38,10 @@ export function SavedList() {
     <View style={{ gap: 12 }}>
       {error && <ErrorBox message={error} />}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        <Chip label={t("Saved · {n}", { n: counts.get("saved") ?? 0 })} active={filter === "saved"} onPress={() => setFilter("saved")} />
-        <Chip label={t("Sets · {n}", { n: setList.length })} active={filter === "sets"} onPress={() => setFilter("sets")} />
+        <Chip label={tc("filter", "Saved")} count={counts.get("saved") ?? 0} active={filter === "saved"} onPress={() => setFilter("saved")} />
+        <Chip label={t("Sets")} count={setList.length} active={filter === "sets"} onPress={() => setFilter("sets")} />
         {TAGS.map((tag) => (
-          <Chip key={tag.value} label={`${t(tag.label)} · ${counts.get(tag.value) ?? 0}`} active={filter === tag.value} onPress={() => setFilter(tag.value)} />
+          <Chip key={tag.value} label={t(tag.label)} count={counts.get(tag.value) ?? 0} active={filter === tag.value} onPress={() => setFilter(tag.value)} />
         ))}
       </View>
       {filter === "sets" ? (
@@ -83,7 +83,7 @@ export function SavedList() {
               cardId: m.card_id,
               name: m.name,
               image: markImage(m),
-              subtitle: m.tags.length ? m.tags.map(tagLabel).join(" · ") : (m.set_name ?? undefined),
+              subtitle: m.tags.length ? m.tags.map(tagLabel).join(", ") : (m.set_name ?? undefined),
               lang: m.image?.includes("/ja/") ? "ja" : "en",
             }))}
           />

@@ -16,7 +16,7 @@ export const ukCommon: Record<string, string> = {
   "The server is waking up — this can take up to a minute.": "Сервер прокидається — це може зайняти до хвилини.",
   "Search": "Пошук",
   "Filters": "Фільтри",
-  "Filters · {n}": "Фільтри · {n}",
+  "Filters, {n} on": "Фільтри, увімкнено: {n}",
   "Reset": "Скинути",
   "Show results": "Показати результати",
   "Clear all": "Очистити все",
@@ -36,4 +36,6 @@ export const ukCommon: Record<string, string> = {
   "System": "Системна",
   "English": "English",
   "Українська": "Українська",
+  "and": "та",
+  "Remove filter {label}": "Прибрати фільтр {label}",
 };

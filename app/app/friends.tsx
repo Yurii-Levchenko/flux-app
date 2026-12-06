@@ -5,8 +5,8 @@ import { ScrollView, Text, TextInput, View } from "react-native";
 
 import { askToSignIn } from "../src/authGate";
 import { ApiError, acceptFriend, dropFriendRequest, getFriends, getMyProfile, requestFriend, searchUsers, updateMyProfile } from "../src/api";
-import { Avatar, PersonRow } from "../src/people";
-import { t } from "../src/i18n";
+import { Avatar, HandleLine, PersonRow } from "../src/people";
+import { t, tc } from "../src/i18n";
 import { useSession } from "../src/supabase";
 import { toast } from "../src/toast";
 import type { FriendsResponse, Profile, UserOut } from "../src/types";
@@ -98,10 +98,7 @@ export default function Friends() {
           <Avatar person={me} size={52} />
           <View style={{ flex: 1 }}>
             <Text style={styles.h3}>{me.display_name}</Text>
-            <Text style={styles.muted}>
-              @{me.handle}
-              {me.city ? ` · ${me.city}` : ""}
-            </Text>
+            <HandleLine handle={me.handle} city={me.city} />
           </View>
           <Button title={t("Edit")} small variant="secondary" onPress={() => setEditing(true)} />
         </Card>
@@ -120,7 +117,7 @@ export default function Friends() {
 
       {data.incoming.length > 0 && (
         <View style={{ gap: 8 }}>
-          <SectionLabel>{t("Requests · {n}", { n: data.incoming.length })}</SectionLabel>
+          <SectionLabel count={data.incoming.length}>{t("Requests")}</SectionLabel>
           <ListGroup>
             {data.incoming.map((r, i) => (
               <PersonRow
@@ -130,7 +127,7 @@ export default function Friends() {
                 right={
                   <View style={{ flexDirection: "row", gap: 6 }}>
                     <Button title={t("Accept")} small onPress={() => act(() => acceptFriend(r.id), t("You're friends now"))} />
-                    <Button title="✕" small variant="secondary" onPress={() => act(() => dropFriendRequest(r.id), t("Request declined"))} />
+                    <Button title={t("Decline")} icon="close" small variant="secondary" onPress={() => act(() => dropFriendRequest(r.id), t("Request declined"))} />
                   </View>
                 }
               />
@@ -140,7 +137,7 @@ export default function Friends() {
       )}
 
       <View style={{ gap: 8 }}>
-        <SectionLabel>{t("Friends · {n}", { n: data.friends.length })}</SectionLabel>
+        <SectionLabel count={data.friends.length}>{t("Friends")}</SectionLabel>
         {data.friends.length === 0 ? (
           <Text style={styles.muted}>{t("No friends yet. Search for collectors above, or share your handle @{handle}.", { handle: me.handle })}</Text>
         ) : (
@@ -154,7 +151,7 @@ export default function Friends() {
 
       {data.outgoing.length > 0 && (
         <View style={{ gap: 8 }}>
-          <SectionLabel>{t("Sent · {n}", { n: data.outgoing.length })}</SectionLabel>
+          <SectionLabel count={data.outgoing.length}>{tc("requests", "Sent")}</SectionLabel>
           <ListGroup>
             {data.outgoing.map((r, i) => (
               <PersonRow

@@ -14,7 +14,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Logo } from "../src/brand";
-import { locale, t, tk } from "../src/i18n";
+import { joinPhrases, locale, t, tk } from "../src/i18n";
 import { cancelPlace, freeScansLeft } from "../src/plans";
 import { setPref, usePrefs } from "../src/prefs";
 import { comingSoon, toast } from "../src/toast";
@@ -134,7 +134,7 @@ export default function Pro() {
           // Чого ще немає — одним рядком: не відсуває кнопку тріалу за край екрана й не розмиває те, що вже працює.
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <SoonTag />
-            <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 13, flexShrink: 1 }}>{soon.map((perk) => t(perk.title)).join(" · ")}</Text>
+            <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 13, flexShrink: 1 }}>{joinPhrases(soon.map((perk) => t(perk.title)))}</Text>
           </View>
         )}
 
@@ -169,7 +169,7 @@ export default function Pro() {
         </Text>
         {locked && scansLeft > 0 && (
           <Text accessibilityRole="link" style={[link, { textAlign: "center", fontSize: 14 }]} onPress={() => router.replace("/scan")}>
-            {t("Scan a card for free · {n} left", { n: scansLeft })}
+            {t("Scan a card for free, {n} left", { n: scansLeft })}
           </Text>
         )}
         <View style={{ flexDirection: "row", justifyContent: "center", gap: 18 }}>

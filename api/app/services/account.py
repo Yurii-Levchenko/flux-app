@@ -11,6 +11,7 @@ from app.repositories.social import CardMarkRepository, ProfileRepository, Saved
 from app.repositories.users import UserRepository
 from app.schemas import AccountExport, ClaimDeviceResponse, ExportedPortfolioItem, ExportedScan, MeResponse
 from app.services.activity import ActivityTracker, Event, NullTracker
+from app.services.ports import AuthAdmin
 
 log = logging.getLogger("flux.account")
 USER_NOT_FOUND = "Користувача не знайдено"
@@ -27,7 +28,9 @@ class AccountService:
         marks: CardMarkRepository | None = None,
         profiles: ProfileRepository | None = None,
         saved_sets: SavedSetRepository | None = None,
+        auth_admin: AuthAdmin | None = None,
     ) -> None:
+        self._auth_admin = auth_admin
         self._saved_sets = saved_sets
         self._activity = activity or NullTracker()
         self._marks = marks
@@ -101,7 +104,12 @@ class AccountService:
         )
 
     async def delete(self, user_id: str) -> None:
-        """Портфель видаляється, журнал сканів знеособлюється (для статистики вартості без прив'язки до людини)."""
+        """Портфель видаляється, журнал сканів знеособлюється (для статистики вартості без прив'язки до людини).
+
+        Спершу видаляємо вхід у Supabase Auth: якщо він не вдався — дані лишаються і людина може повторити.
+        Навпаки було б гірше: дані стерто, а email і пароль досі пускають у порожній акаунт."""
+        if self._auth_admin is not None and not user_id.startswith(DEVICE_USER_PREFIX):
+            await self._auth_admin.delete_user(user_id)
         self._activity.track(Event.ACCOUNT_DELETED, None)  # без user_id: подія лишається, людина зникає
         if not await self._users.delete(user_id):
             raise NotFoundError(USER_NOT_FOUND)

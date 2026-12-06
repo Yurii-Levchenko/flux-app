@@ -31,6 +31,9 @@ services:
       # Адреса проєкту не секретна (вона є і в застосунку). Секрети — лише DATABASE_URL і ключі нижче.
       - key: SUPABASE_URL
         value: https://ahpuzmqmkfthwzfixodj.supabase.co
+      # Секретний ключ Supabase (service_role або sb_secret_…): DELETE /me видаляє і вхід у Supabase Auth.
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
       # Застосунок у Expo Go CORS не використовує; тут — веб-версія застосунку і локальна розробка (expo start --web).
       - key: CORS_ORIGINS
         value: https://flux-api-6s2b.onrender.com,https://mintbinder-web.onrender.com,http://localhost:8081

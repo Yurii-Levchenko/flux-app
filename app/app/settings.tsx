@@ -2,15 +2,19 @@
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { router } from "expo-router";
+import { useState } from "react";
 import { Pressable, ScrollView, Share, Text, View } from "react-native";
 
 import { Logo } from "../src/brand";
-import { t, type LangPref } from "../src/i18n";
+import { refreshCollection, useCollection } from "../src/collection";
+import { MAX_IMPORT, importRows, parseImport, pickImportFile, saveExport, type Format } from "../src/collectionIO";
+import { getPortfolio } from "../src/api";
+import { t, tn, type LangPref } from "../src/i18n";
 import { planSummary } from "../src/plans";
 import { setPref, usePrefs, type ThemePref } from "../src/prefs";
 import { rememberRoute } from "../src/themeRoute";
 import { useSession } from "../src/supabase";
-import { SHOW_SOON, comingSoon } from "../src/toast";
+import { SHOW_SOON, comingSoon, toast } from "../src/toast";
 import {
   ListGroup,
   ListRow,
@@ -35,6 +39,85 @@ const TINT = {
   gray: "#8A94A6",
   navy: "#1B4284",
 };
+
+/** Експорт колекції в CSV / JSON і імпорт з такого ж файлу (працює й без акаунта — колекція пристрою). */
+function CollectionData() {
+  const { data } = useCollection();
+  const [busy, setBusy] = useState<Format | "import" | null>(null);
+
+  async function exportAs(format: Format) {
+    if (busy) return;
+    setBusy(format);
+    try {
+      const items = data?.items ?? (await getPortfolio()).items;
+      if (!items.length) return toast(t("Your collection is empty — nothing to export yet."));
+      if (!(await saveExport(items, format, t("Export your collection")))) toast(t("Sharing isn't available on this device."));
+    } catch {
+      toast(t("Couldn't export the collection. Try again in a moment."));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function importFile() {
+    if (busy) return;
+    setBusy("import");
+    try {
+      const text = await pickImportFile();
+      if (text == null) return;
+      let parsed: ReturnType<typeof parseImport>;
+      try {
+        parsed = parseImport(text);
+      } catch {
+        return toast(t("This file isn't a Mintbinder CSV or JSON export."));
+      }
+      if (!parsed.rows.length) return toast(t("No cards found in this file."));
+      if (parsed.rows.length > MAX_IMPORT) return toast(t("Up to {n} cards per import. Split the file and try again.", { n: MAX_IMPORT }));
+      toast(tn(parsed.rows.length, "Importing {n} card…", "Importing {n} cards…"));
+      const existing = data?.items ?? (await getPortfolio()).items;
+      const r = await importRows(parsed.rows, existing, parsed.invalid);
+      await refreshCollection();
+      const parts = [r.added ? tn(r.added, "Added {n} card", "Added {n} cards") : t("Nothing new to add")];
+      if (r.skipped) parts.push(tn(r.skipped, "{n} was already in your collection", "{n} were already in your collection"));
+      if (r.failed + r.invalid) parts.push(tn(r.failed + r.invalid, "{n} wasn't recognized", "{n} weren't recognized"));
+      toast(parts.join(". ") + ".");
+    } catch {
+      toast(t("Couldn't import the file. Try again in a moment."));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <>
+      <SectionLabel>{t("Collection data")}</SectionLabel>
+      <ListGroup>
+        <ListRow
+          icon="document-text-outline"
+          tint={TINT.green}
+          label={t("Export as CSV")}
+          value={busy === "csv" ? t("Preparing…") : t("Excel, Sheets")}
+          onPress={() => exportAs("csv")}
+        />
+        <ListRow
+          icon="code-slash-outline"
+          tint={TINT.blue}
+          label={t("Export as JSON")}
+          value={busy === "json" ? t("Preparing…") : undefined}
+          onPress={() => exportAs("json")}
+        />
+        <ListRow
+          icon="cloud-upload-outline"
+          tint={TINT.purple}
+          label={t("Import from CSV or JSON")}
+          value={busy === "import" ? t("Importing…") : undefined}
+          onPress={importFile}
+          last
+        />
+      </ListGroup>
+    </>
+  );
+}
 
 function setTheme(theme: ThemePref) {
   rememberRoute("/settings");
@@ -122,6 +205,8 @@ export default function Settings() {
           last
         />
       </ListGroup>
+
+      <CollectionData />
 
       <SectionLabel>{t("Appearance")}</SectionLabel>
       <View style={[styles.card, { gap: 10 }]}>

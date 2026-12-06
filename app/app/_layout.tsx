@@ -131,7 +131,10 @@ export default function RootLayout() {
       {!prefs.onboarded && (
         <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
           <Onboarding
-            onDone={() => setPref("onboarded", true)} // далі сканер або пейвол відкриє перевірка тарифу вище
+            onDone={(scan) => {
+              setPref("onboarded", true); // без тарифу далі сканер або пейвол відкриє перевірка тарифу вище
+              if (scan && prefs.plan !== "free") router.push("/scan");
+            }}
           />
         </View>
       )}

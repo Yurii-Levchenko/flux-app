@@ -27,6 +27,7 @@ import { lang as uiLang, t, tc, tk, tn } from "../../src/i18n";
 import { SetTile } from "../../src/sets";
 import { FilterButton } from "../../src/CardFilters";
 import { Sheet } from "../../src/Sheet";
+import { getPrefs } from "../../src/prefs";
 import { setKey, useSavedSets } from "../../src/savedSets";
 import type { Category } from "../../src/types";
 import { Button, Chip, EmptyState, ErrorBox, LargeHeader, Loading, SearchField, SectionLabel, Segmented, colors, fonts, styles } from "../../src/ui";
@@ -50,7 +51,7 @@ const activeCount = (f: Filters) => f.series.length + (f.sort !== "newest" ? 1 :
 
 export default function Sets() {
   const { data } = useCollection();
-  const [category, setCategory] = useState<Category>("pokemon");
+  const [category, setCategory] = useState<Category>(() => getPrefs().collects[0] ?? "pokemon"); // з онбордингу «What do you collect?»
   const [lang, setLang] = useState<Lang>("en");
   const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");

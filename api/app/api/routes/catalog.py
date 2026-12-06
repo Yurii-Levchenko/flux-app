@@ -50,4 +50,7 @@ async def sports_image(card_id: CardId, sports: SportsCatalogDep) -> Response:
     media_type = sniff_media_type(data) if data else None
     if data is None or media_type is None:
         raise NotFoundError("Зображення картки не знайдено")
-    return Response(content=data, media_type=media_type, headers={"Cache-Control": IMAGE_CACHE_CONTROL})
+    # Застосунок у вебі — інший сайт (інший порт локально, інший піддомен onrender.com на проді):
+    # з типовим same-site браузер блокує <img>. Фото публічні, тож дозволяємо будь-якому сайту.
+    headers = {"Cache-Control": IMAGE_CACHE_CONTROL, "Cross-Origin-Resource-Policy": "cross-origin"}
+    return Response(content=data, media_type=media_type, headers=headers)

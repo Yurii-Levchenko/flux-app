@@ -14,7 +14,7 @@ from app.domain.valuation import pick_price
 from app.integrations.justtcg import SOURCE as JUSTTCG
 from app.integrations.justtcg import JtItem, JustTcgClient
 from app.integrations.tcgdex import TcgdexClient
-from app.schemas import CardBrief, PricePoint, PriceResponse, SetBrief, TcgCategory
+from app.schemas import CardBrief, CardReading, CatalogCandidate, PricePoint, PriceResponse, SetBrief, TcgCategory
 from app.services.card_images import CardImage, CardImageProvider, ImageQuery, safely
 from app.services.ports import CardPage
 from app.services.pricing import TcgdexPriceProvider, card_image
@@ -34,6 +34,13 @@ JUSTTCG_GAMES: dict[TcgCategory, str] = {
 CONDITIONS = ("Near Mint", "Lightly Played", "Moderately Played", "Heavily Played", "Damaged")
 SEALED = "Sealed"
 ENGLISH = "English"
+# Скан: скільки карток просимо в JustTCG за запит (ліміт безкоштовного ключа — 20) і скільки показуємо,
+# якщо номер не прочитався (тоді людина обирає за назвою сету).
+SEARCH_LIMIT = 20
+UNSURE_CANDIDATES = 10
+# Номер у JustTCG: One Piece і Yu-Gi-Oh! — код, як надруковано (OP01-120, LOB-EN001);
+# Magic і Lorcana — лише номер у сеті, без «/274» і нулів спереду (157).
+CODE_NUMBERS: frozenset[TcgCategory] = frozenset({"onepiece", "yugioh"})
 
 
 class TcgdexSetCatalog:
@@ -117,6 +124,46 @@ class JustTcgCatalog:
         self._prices: Cache[PriceResponse | None] = caches(
             f"{ns}:prices", PriceResponse | None, ttl_seconds, max_entries
         )
+        self._search: Cache[list[CatalogCandidate]] = caches(
+            f"{ns}:search", list[CatalogCandidate], ttl_seconds, max_entries
+        )
+
+    async def find_candidates(self, reading: CardReading, limit: int = 5) -> list[CatalogCandidate]:
+        """Кандидати для скану: назва + номер, а якщо так нічого немає — лише назва. Кожен запит — з ліміту
+        JustTCG (100 на добу), тому відповіді кешуємо, а ціни з них кладемо в кеш для екрана картки."""
+        name = (reading.name_en or reading.name or "").strip()
+        if not name:
+            return []
+        number = justtcg_number(self._category, reading.number)
+        found: list[CatalogCandidate] = []
+        if number:
+            found = await self._search.get_or_load(f"{name}|{number}", lambda: self._load_search(name, number))
+        if not found:
+            found = await self._search.get_or_load(f"{name}|", lambda: self._load_search(name, None))
+        ranked = sorted(found, key=lambda c: candidate_rank(c, name, number, reading.set_name))
+        return ranked[: limit if number else max(limit, UNSURE_CANDIDATES)]
+
+    async def _load_search(self, name: str, number: str | None) -> list[CatalogCandidate]:
+        items = await self._client.search(self._game, name, number, SEARCH_LIMIT)
+        items = [i for i in items if (i.get("uuid") or i.get("id")) and not is_sealed(i)]
+        photos = await self._photos(items)
+        out = []
+        for item in items:
+            price = with_photo(
+                parse_justtcg_price(str(item.get("uuid") or item.get("id")), item, self._category), photos
+            )
+            self._prices.set(price.card_id, price)
+            out.append(
+                CatalogCandidate(
+                    id=price.card_id,
+                    category=self._category,
+                    name=price.name,
+                    number=price.number,
+                    set_name=price.set_name,
+                    image=price.image,
+                )
+            )
+        return out
 
     async def list_sets(self) -> list[SetBrief]:
         sets = await self._sets.get_or_load(SETS_KEY, self._load_sets)
@@ -190,6 +237,34 @@ class JustTcgCatalog:
         ]
         nothing: dict[str, CardImage] = {}
         return await safely(f"{self._images.source} images", self._images.images(queries), nothing)
+
+
+def justtcg_number(category: TcgCategory, raw: str | None) -> str | None:
+    """Номер з фото → номер, як його зберігає JustTCG: 'OP01-120' → 'OP01-120', '157/274' → '157', '037' → '37'."""
+    if not raw:
+        return None
+    value = raw.strip().lstrip("#").strip()
+    if category in CODE_NUMBERS:
+        return value.upper() or None
+    local = value.split("/")[0].strip()
+    return local.lstrip("0") or (local and "0") or None
+
+
+def same_text(a: str | None, b: str | None) -> bool:
+    """Назви збігаються без регістру, або одна містить іншу (сет 'Romance Dawn' і 'OP01: Romance Dawn')."""
+    if not a or not b:
+        return False
+    x, y = a.casefold().strip(), b.casefold().strip()
+    return x == y or x in y or y in x
+
+
+def candidate_rank(c: CatalogCandidate, name: str, number: str | None, set_name: str | None) -> tuple[int, int, int]:
+    """Менше — вище: той самий номер, той самий сет, точна назва (без «(Parallel)», «(Reprint)» тощо)."""
+    return (
+        0 if number and c.number and c.number.upper() == number.upper() else 1,
+        0 if same_text(c.set_name, set_name) else 1,
+        0 if c.name.casefold() == name.casefold() else 1,
+    )
 
 
 def with_photo(price: PriceResponse, photos: dict[str, CardImage]) -> PriceResponse:

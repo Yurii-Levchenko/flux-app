@@ -41,6 +41,7 @@ from app.services.ports import (
 from app.services.price_history import SnapshotRunner
 from app.services.pricing import TcgdexPriceProvider
 from app.services.scan import ScanCostCalculator
+from app.services.scan_catalog import ScanCatalog
 from app.services.sports_catalog import CardSightCatalog
 from app.services.tcg_catalogs import JUSTTCG_GAMES, JustTcgCatalog, TcgdexSetCatalog
 
@@ -95,18 +96,18 @@ def build_container(
     art_cache = caches("tcgdex:same_art", SameArt, settings.catalog_cache_ttl_seconds, size)
     same_art = SameArtImages(tcgdex_ja, art_cache)
 
+    catalogs, sports = _catalogs(settings, http, tcgdex, caches)
     recognizer: CardRecognizer
     catalog: CardCatalog
     if settings.anthropic_api_key is None or settings.mock_mode:
         recognizer, catalog = MockRecognizer(), StaticCatalog()
     else:
         client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key.get_secret_value())
-        recognizer, catalog = (
-            ClaudeRecognizer(client, settings.claude_model),
-            TcgdexCatalog(tcgdex, japanese=TcgdexCatalog(tcgdex_ja, lang="ja", same_art=same_art)),
-        )
+        pokemon = TcgdexCatalog(tcgdex, japanese=TcgdexCatalog(tcgdex_ja, lang="ja", same_art=same_art))
+        # Інші ігри й спорт — ті самі каталоги, що й для сетів: спільний кеш і ліміти джерел.
+        others = {k: c for k, c in catalogs.items() if isinstance(c, JustTcgCatalog | CardSightCatalog)}
+        recognizer, catalog = ClaudeRecognizer(client, settings.claude_model), ScanCatalog(pokemon, others)
 
-    catalogs, sports = _catalogs(settings, http, tcgdex, caches)
     return Container(
         settings=settings,
         http=http,

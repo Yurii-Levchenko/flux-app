@@ -38,6 +38,15 @@ class SameArtImages:
             log.warning("same-art lookup failed for %s", card["id"], exc_info=True)
             return None
 
+    async def for_card(self, card_id: str) -> SameArt:
+        """Те саме, що find, але за id японської картки (сітка сету знає лише id і назву)."""
+        try:
+            card = await self._tcgdex.get_card(card_id)
+        except UpstreamError:
+            log.warning("same-art card fetch failed for %s", card_id, exc_info=True)
+            return None
+        return await self.find(card) if card else None
+
     async def _lookup(self, card: Card) -> SameArt:
         found = await self._tcgdex.search(str(card["name"]))
         for brief in [c for c in found if c.get("image") and c.get("id") != card["id"]][:MAX_LOOKUPS]:

@@ -343,4 +343,5 @@ export const ukCards: Record<string, string> = {
   "1st Edition holo": "1-ше видання, голо",
   "1st Edition": "1-ше видання",
   "Unlimited holo": "Unlimited, голо",
+  "{n} secret|{n} secret": "{n} секретна|{n} секретні|{n} секретних",
 };

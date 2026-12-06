@@ -17,6 +17,8 @@ from app.schemas.portfolio import (
     PortfolioResponse,
 )
 from app.schemas.price import (
+    CardArt,
+    CardArtResponse,
     CardmarketTrend,
     FxResponse,
     HistoryPoint,
@@ -31,6 +33,8 @@ from app.schemas.scan import CardReading, CatalogCandidate, Category, ScanRespon
 __all__ = [
     "DEFAULT_CATEGORY",
     "AccountExport",
+    "CardArt",
+    "CardArtResponse",
     "CardBrief",
     "CardReading",
     "CardmarketTrend",

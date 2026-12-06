@@ -121,3 +121,11 @@ async def test_japanese_scan_uses_same_art() -> None:
     )
     assert found[0].id == "M2a-060"
     assert found[0].image == "https://assets/ja/SV9/033/high.webp"
+
+
+async def test_for_card_by_id() -> None:
+    fake = FakeTcgdex([REPRINT, ORIGINAL])
+    images = art(fake)
+    assert await images.for_card("M2a-060") == ("https://assets/ja/SV9/033/high.webp", "TCGdex (SV9 #033)")
+    assert await images.for_card("nope-1") is None
+    assert await art(FakeTcgdex([REPRINT], broken=True)).for_card("M2a-060") is None

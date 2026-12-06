@@ -77,6 +77,16 @@ class SnapshotRunResponse(BaseModel):
     cards: int = Field(description="Скільки карток із колекцій і вішлістів буде перевірено")
 
 
+class CardArt(BaseModel):
+    id: str = Field(description="ID японської картки з запиту")
+    image: str = Field(description="URL фото того самого арту з іншого випуску")
+    source: str = Field(description="Звідки фото, напр. «TCGdex (SV9 #033)»")
+
+
+class CardArtResponse(BaseModel):
+    items: list[CardArt] = Field(description="Лише картки, для яких фото знайшлося")
+
+
 class FxResponse(BaseModel):
     eur_usd: float | None = Field(
         description="Доларів за 1 євро. Курс з налаштувань сервера (EUR_USD_RATE), не біржовий; None — не задано"

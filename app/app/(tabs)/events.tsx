@@ -4,7 +4,6 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 
-import { askToSignIn } from "../../src/authGate";
 import { useUnreadChats } from "../../src/chats";
 import { ApiError, getMyProfile, listCities, listEvents } from "../../src/api";
 import { CategoryChips, CityCards, SectionHeader } from "../../src/Discover";
@@ -14,6 +13,8 @@ import { CATEGORIES, category, cityName, pickForYou } from "../../src/events";
 import { t, tn } from "../../src/i18n";
 import { FilterButton } from "../../src/CardFilters";
 import { Sheet } from "../../src/Sheet";
+import { startNewEvent } from "../../src/plans";
+import { usePrefs } from "../../src/prefs";
 import { useSession } from "../../src/supabase";
 import type { CityCount, EventCategory, EventScope, EventSummary } from "../../src/types";
 import { Button, Chip, EmptyState, ErrorBox, IconButton, LargeHeader, Loading, SearchField, SectionLabel, colors, fonts, styles } from "../../src/ui";
@@ -24,12 +25,6 @@ const NONE: Filters = { city: null, categories: [] };
 const MINE: EventScope[] = ["going", "invited", "hosting", "interested"];
 
 const nActive = (f: Filters) => (f.city ? 1 : 0) + f.categories.length;
-
-// Без акаунта — на вхід із поясненням «Увійди, щоб створити подію»; після входу одразу відкриється форма.
-function newEvent(signedIn: boolean) {
-  if (signedIn) router.push("/event/new");
-  else askToSignIn("create_event");
-}
 
 /** Мої майбутні івенти (іду, запрошений, хост, цікаво) — одним списком за часом. */
 async function loadMine(): Promise<EventSummary[]> {
@@ -43,6 +38,7 @@ export default function Events() {
   const session = useSession();
   const unreadChats = useUnreadChats();
   const signedIn = !!session;
+  const plan = usePrefs().plan;
   const [mode, setMode] = useState<Mode>("list");
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -175,7 +171,7 @@ export default function Events() {
       text={browsing ? t("Host the first one: a trade night at your local shop is a great start.") : t("Try another search or remove a filter.")}
     >
       {browsing ? (
-        <Button title={t("Create an event")} icon="add" variant="gold" onPress={() => newEvent(signedIn)} />
+        <Button title={t("Create an event")} icon="add" variant="gold" onPress={() => startNewEvent(signedIn, plan)} />
       ) : (
         <Button title={t("Clear search and filters")} variant="secondary" onPress={clearAll} />
       )}
@@ -199,7 +195,7 @@ export default function Events() {
             />
             {/* Чати — тут же: на івентах домовляються про обмін і зустріч */}
             <IconButton icon="chatbubbles-outline" label={t("Chats")} badge={unreadChats > 0} onPress={() => router.push("/chats")} />
-            <IconButton icon="add" dark label={t("Create event")} onPress={() => newEvent(signedIn)} />
+            <IconButton icon="add" dark label={t("Create event")} onPress={() => startNewEvent(signedIn, plan)} />
           </>
         }
       />

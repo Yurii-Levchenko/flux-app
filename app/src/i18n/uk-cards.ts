@@ -332,6 +332,7 @@ export const ukCards: Record<string, string> = {
   "Graded prices": "Ціни з грейдом",
   "No photo from the source": "Джерело не дає фото",
   "Photo: {source}": "Фото: {source}",
+  "Photo of the same art from {print}, {source}": "Фото того самого арту з {print}, {source}",
   "Based on eBay sales, via {source}": "За продажами на eBay, дані {source}",
   "We use the PSA 9 and PSA 10 prices above, a ${fee} fee and typical odds: PSA 10 — {p10}%, PSA 9 — {p9}%.": "Рахуємо за цінами PSA 9 і PSA 10 вище, грейдинг ${fee} і типові шанси: PSA 10 — {p10}%, PSA 9 — {p9}%.",
   "Tap to focus, pinch to zoom": "Дотик — фокус, два пальці — зум",

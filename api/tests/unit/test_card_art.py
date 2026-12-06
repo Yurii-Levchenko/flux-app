@@ -49,7 +49,7 @@ def art(fake: FakeTcgdex) -> SameArtImages:
 async def test_finds_same_art_in_other_printing() -> None:
     fake = FakeTcgdex([REPRINT, OTHER_ART, ORIGINAL])
     images = art(fake)
-    assert await images.find(REPRINT) == ("https://assets/ja/SV9/033/high.webp", "TCGdex · same art, SV9 #033")
+    assert await images.find(REPRINT) == ("https://assets/ja/SV9/033/high.webp", "TCGdex (SV9 #033)")
     await images.find(REPRINT)
     assert fake.searches == 1  # кеш
 
@@ -84,7 +84,7 @@ async def test_price_of_reprint_gets_same_art_photo() -> None:
     price = await provider.get_price("M2a-060")
     assert price.lang == "ja"
     assert price.image == "https://assets/ja/SV9/033/high.webp"
-    assert price.image_source == "TCGdex · same art, SV9 #033"
+    assert price.image_source == "TCGdex (SV9 #033)"
 
 
 async def test_scan_candidates_get_same_art_photo() -> None:

@@ -26,7 +26,7 @@ class SameArtImages:
         self._cache = cache
 
     async def find(self, card: Card) -> SameArt:
-        """(фото, «TCGdex · same art, SV9 #033») для картки без фото; None — не знайшли або в картки є фото."""
+        """(фото, «TCGdex (SV9 #033)») для картки без фото; None — не знайшли або в картки є фото."""
         if card.get("image") or not card.get("name") or not card.get("id"):
             return None
         if any(card.get(f) in (None, "") for f in ART_FIELDS):
@@ -45,7 +45,7 @@ class SameArtImages:
             if other and other.get("name") == card["name"] and all(other.get(f) == card.get(f) for f in ART_FIELDS):
                 image = card_image(other)
                 if image:
-                    return image, f"TCGdex · same art, {set_id(other)} #{other.get('localId', '')}"
+                    return image, f"TCGdex ({set_id(other)} #{other.get('localId', '')})"
         return None
 
 

@@ -6,9 +6,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AddToCollectionSheet, type VariantOption } from "../../src/AddToCollection";
 import { Alert, Platform, Pressable, ScrollView, Text, View } from "react-native";
 
-import { ApiError, addToPortfolio, apiImage, getGradeAdvice, getPrice, removeFromPortfolio } from "../../src/api";
+import { ApiError, apiImage, getGradeAdvice, getPrice, removeFromPortfolio } from "../../src/api";
 import { asCategory, catalogError, sourceLabel } from "../../src/categories";
 import { refreshCollection, useCollection } from "../../src/collection";
 import { recordView } from "../../src/history";
@@ -38,9 +39,7 @@ const VERDICT = {
   dont_grade: { label: tk("Not worth grading"), tone: "danger", icon: "close-circle" },
 } as const;
 
-const COMPANIES = ["PSA", "BGS", "CGC"];
 const MASK = "•••";
-const GRADES = ["10", "9.5", "9", "8"];
 
 
 /** Варіант друку з API («reverseHolofoil») — людською мовою. Невідомі — як є. */
@@ -103,9 +102,6 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
   const [advice, setAdvice] = useState<GradeAdvice | null>(null);
   const [adviceBusy, setAdviceBusy] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [slab, setSlab] = useState(false);
-  const [company, setCompany] = useState("PSA");
-  const [grade, setGrade] = useState("10");
 
   const load = useCallback(async () => {
     setLoadError(null);
@@ -126,6 +122,17 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
 
   const image = apiImage(price?.image);
   const info: CardInfo | null = price ? { cardId: id, name: price.name, setName: price.set_name, image: image ?? null } : null;
+
+  // Варіанти друку з ринковою ціною в USD для шторки «Додати», найдешевший перший.
+  const variants = useMemo<VariantOption[]>(() => {
+    const seen = new Map<string, VariantOption>();
+    for (const p of price?.raw ?? []) {
+      if (p.currency !== "USD" || p.market == null) continue;
+      const v = p.variant ?? "normal";
+      if (!seen.has(v)) seen.set(v, { value: v, label: v === "normal" ? t("Normal") : variantLabel(v), usd: p.market });
+    }
+    return [...seen.values()].sort((a, b) => (a.usd ?? 0) - (b.usd ?? 0));
+  }, [price]);
 
   const mine = useMemo(
     () => collection?.items.filter((i) => i.card_id === id && (i.category ?? "pokemon") === category) ?? [],
@@ -151,20 +158,6 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
       toast(e instanceof ApiError ? e.message : t("Could not get a grading tip."));
     } finally {
       setAdviceBusy(false);
-    }
-  }
-
-  async function add() {
-    setAdding(true);
-    try {
-      await addToPortfolio(id, slab ? { grade: { company, grade }, category } : { category });
-      await refreshCollection();
-      toast(slab ? t("Fresh Catch! Added as {company} {grade}.", { company, grade }) : t("Fresh Catch! Added to your collection."));
-      setSlab(false);
-    } catch (e) {
-      toast(e instanceof ApiError ? e.message : t("Could not add the card."));
-    } finally {
-      setAdding(false);
     }
   }
 
@@ -317,29 +310,11 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
           )}
 
           <Card style={{ gap: 10 }}>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <Chip label={t("Raw card")} active={!slab} onPress={() => setSlab(false)} />
-              <Chip label={t("Graded slab")} active={slab} onPress={() => setSlab(true)} />
-            </View>
-            {slab && (
-              <View style={{ gap: 8 }}>
-                <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-                  {COMPANIES.map((c) => (
-                    <Chip key={c} label={c} active={company === c} onPress={() => setCompany(c)} />
-                  ))}
-                </View>
-                <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-                  {GRADES.map((g) => (
-                    <Chip key={g} label={g} active={grade === g} onPress={() => setGrade(g)} />
-                  ))}
-                </View>
-              </View>
-            )}
+            {/* Деталі (стан, грейд, ціна, дата, нотатка) — у шторці: кнопка лишається одна. */}
             <Button
-              title={free ? t("Add to collection with Basic") : slab ? t("Add {company} {grade} to collection", { company, grade }) : t("Add to my collection")}
+              title={free ? t("Add to collection with Basic") : t("Add to my collection")}
               icon={free ? "lock-closed" : "add-circle-outline"}
-              onPress={free ? () => openPaywall("pro", "collection") : add}
-              loading={adding}
+              onPress={free ? () => openPaywall("pro", "collection") : () => setAdding(true)}
             />
             {SHOW_SOON && <Button title={t("Set a price alert")} icon="notifications-outline" variant="secondary" onPress={() => comingSoon(t("Price alerts"))} />}
           </Card>
@@ -352,15 +327,33 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
               {mine.map((i) => (
                 <View key={i.id} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 }}>
                   <Ionicons name={i.condition === "graded" ? "ribbon" : "copy"} size={16} color={colors.navy} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.body}>{i.condition === "graded" ? `${i.grade_company} ${i.grade}` : t("Raw")}</Text>
-                    <Text style={[styles.muted, { fontSize: 12 }]}>{t("Added {date}", { date: shortDate(i.added_at) })}</Text>
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <Text style={styles.body}>{i.condition === "graded" ? `${i.grade_company} ${i.grade}` : i.raw_condition ?? t("Raw")}</Text>
+                      {i.quantity > 1 && <Pill label={`×${i.quantity}`} tone="muted" />}
+                      {i.variant && i.variant !== "normal" ? <Pill label={variantLabel(i.variant)} tone="muted" /> : null}
+                    </View>
+                    <Text style={[styles.muted, { fontSize: 12 }]}>
+                      {i.acquired_on ? t("Got it {date}", { date: shortDate(i.acquired_on) }) : t("Added {date}", { date: shortDate(i.added_at) })}
+                    </Text>
+                    {i.note ? <Text style={[styles.muted, { fontSize: 12, fontStyle: "italic" }]} numberOfLines={3}>{i.note}</Text> : null}
                   </View>
                   <Button title={t("Remove")} variant="danger" small onPress={() => remove(i.id)} />
                 </View>
               ))}
             </Card>
           )}
+
+          <AddToCollectionSheet
+            visible={adding}
+            onClose={() => setAdding(false)}
+            cardId={id}
+            category={category}
+            name={price.name}
+            subtitle={price.number ? `${price.set_name ?? ""} #${price.number}`.trim() : price.set_name ?? null}
+            image={image ?? null}
+            variants={variants}
+          />
 
           {/* Заблоковані Trader-блоки — після основних дій, щоб не відсували ціну PSA, пораду й «Add». */}
           <MarketSpread raw={price.raw} />

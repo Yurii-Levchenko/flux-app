@@ -74,6 +74,9 @@ class AccountService:
                     grade_company=i.grade_company,
                     grade=i.grade,
                     variant=i.variant,
+                    raw_condition=i.raw_condition,
+                    acquired_on=i.acquired_on.isoformat() if i.acquired_on else None,
+                    note=i.note,
                     added_at=iso(i.created_at),
                 )
                 for i in items

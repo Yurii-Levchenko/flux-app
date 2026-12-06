@@ -120,3 +120,28 @@ def test_add_when_price_source_down_is_502(client: TestClient, fake_prices: Fake
 def test_purchase_price_rounded_to_cents(client: TestClient, fake_prices: FakePrices) -> None:
     item = add(client, "base1-4", purchase_price=12.345).json()
     assert item["purchase_price"] == 12.35
+
+
+def test_condition_date_and_note(client: TestClient, fake_prices: FakePrices) -> None:
+    item = add(client, "base1-4", raw_condition="LP", acquired_on="2026-11-30", note="  Обмін на ярмарку  ").json()
+    assert item["raw_condition"] == "LP"
+    assert item["acquired_on"] == "2026-11-30"
+    assert item["note"] == "Обмін на ярмарку"
+    listed = client.get("/portfolio", headers=ALICE).json()["items"][0]
+    assert (listed["raw_condition"], listed["acquired_on"], listed["note"]) == ("LP", "2026-11-30", "Обмін на ярмарку")
+
+
+def test_condition_date_and_note_optional(client: TestClient, fake_prices: FakePrices) -> None:
+    item = add(client, "base1-4", note="   ").json()
+    assert (item["raw_condition"], item["acquired_on"], item["note"]) == (None, None, None)
+
+
+def test_condition_date_and_note_validation(client: TestClient, fake_prices: FakePrices) -> None:
+    assert add(client, "base1-4", raw_condition="MINT").status_code == 422
+    assert (
+        add(client, "base1-4", condition="graded", grade_company="PSA", grade="10", raw_condition="NM").status_code
+        == 422
+    )
+    assert add(client, "base1-4", acquired_on="1990-01-01").status_code == 422
+    assert add(client, "base1-4", acquired_on="2999-01-01").status_code == 422
+    assert add(client, "base1-4", note="x" * 281).status_code == 422

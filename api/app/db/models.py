@@ -76,6 +76,10 @@ class PortfolioItem(Base):
     grade_company: Mapped[str | None] = mapped_column(String(20))
     grade: Mapped[str | None] = mapped_column(String(10))
     variant: Mapped[str | None] = mapped_column(String(50))
+    # Стан raw-картки (NM, LP, MP, HP, DMG), дата, коли її отримали, і нотатка власника. Усе необов'язкове.
+    raw_condition: Mapped[str | None] = mapped_column(String(4))
+    acquired_on: Mapped[date | None] = mapped_column(Date)
+    note: Mapped[str | None] = mapped_column(String(280))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, server_default=func.now(), onupdate=_now

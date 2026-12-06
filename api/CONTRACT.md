@@ -376,6 +376,9 @@ curl -X POST http://127.0.0.1:8000/grade-advice -H "Content-Type: application/js
 | `condition` | `raw` \| `graded` | у слабі чи ні |
 | `grade_company`, `grade` | string \| null | напр. `PSA`, `9` |
 | `variant` | string \| null | варіант ціни TCGplayer (`holofoil`, `normal`, `reverseHolofoil`…). `null` — обираємо автоматично |
+| `raw_condition` | `NM` \| `LP` \| `MP` \| `HP` \| `DMG` \| null | стан raw-картки; для `graded` — завжди `null` (інакше 422) |
+| `acquired_on` | string \| null | коли отримав картку, `YYYY-MM-DD`; від 1996 року до сьогодні |
+| `note` | string \| null | нотатка власника, до 280 символів; порожня → `null` |
 | `added_at` | string | коли додано, UTC |
 | `unit_value` | float \| null | поточна ціна за 1 шт., USD; `null` — ціни немає |
 | `total_value` | float \| null | `unit_value × quantity` |
@@ -413,7 +416,7 @@ curl -X POST http://127.0.0.1:8000/portfolio \
   "price_updated": "2026-11-29T05:47:42.617Z"
 }
 ```
-Обов'язкове лише `card_id`; решта має значення за замовчуванням (`category: "pokemon"`). Спортивна картка: `{"card_id":"2d14868b-f060-4830-85c8-44e1e9560b15","category":"sports"}`. Решта (`quantity: 1`, `condition: "raw"`). Грейдована картка: `{"card_id":"base1-4","condition":"graded","grade_company":"PSA","grade":"10"}`.
+Обов'язкове лише `card_id`; решта має значення за замовчуванням (`category: "pokemon"`). Спортивна картка: `{"card_id":"2d14868b-f060-4830-85c8-44e1e9560b15","category":"sports"}`. Решта (`quantity: 1`, `condition: "raw"`). Грейдована картка: `{"card_id":"base1-4","condition":"graded","grade_company":"PSA","grade":"10"}`. Зі станом, датою і нотаткою: `{"card_id":"base1-4","quantity":2,"variant":"holofoil","raw_condition":"LP","acquired_on":"2026-11-30","note":"Обмін на ярмарку"}`. Ці три поля є і в `GET /portfolio`, і в експорті `GET /me/export`.
 
 | Код | Коли |
 |---|---|

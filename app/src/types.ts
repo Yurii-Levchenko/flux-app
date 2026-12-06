@@ -115,6 +115,9 @@ export type PortfolioItem = {
   grade_company: string | null;
   grade: string | null;
   variant: string | null;
+  raw_condition?: "NM" | "LP" | "MP" | "HP" | "DMG" | null;
+  acquired_on?: string | null;
+  note?: string | null;
   added_at: string;
   unit_value: number | null;
   total_value: number | null;

@@ -64,6 +64,7 @@ class Container:
     snapshots: SnapshotRunner = field(default_factory=SnapshotRunner)
     cache_store: DbCacheStore | None = None
     auth_admin: SupabaseAuthAdmin | None = None
+    same_art: SameArtImages | None = None
 
     async def aclose(self) -> None:
         if self.cache_store is not None:
@@ -123,6 +124,7 @@ def build_container(
         write_limiter=SlidingWindowLimiter(settings.rate_limit_write_per_minute),
         cache_store=store,
         auth_admin=_auth_admin(settings, http),
+        same_art=same_art,
     )
 
 

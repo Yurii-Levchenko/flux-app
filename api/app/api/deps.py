@@ -28,6 +28,7 @@ from app.repositories.social import CardMarkRepository, FriendshipRepository, Pr
 from app.repositories.users import UserRepository
 from app.schemas import TcgCategory
 from app.services.account import AccountService
+from app.services.card_art import SameArtImages
 from app.services.activity import DbActivityTracker, Event
 from app.services.chats import ChatService
 from app.services.events import EventService
@@ -82,11 +83,16 @@ def get_recognizer(container: ContainerDep) -> CardRecognizer:
     return container.recognizer
 
 
+def get_same_art(container: ContainerDep) -> SameArtImages | None:
+    return container.same_art
+
+
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 PricesDep = Annotated[PriceProvider, Depends(get_prices)]
 GradedPricesDep = Annotated[GradedPriceProvider | None, Depends(get_graded_prices)]
 CatalogsDep = Annotated[dict[TcgCategory, SetCatalog], Depends(get_catalogs)]
 SportsCatalogDep = Annotated[CardSightCatalog | None, Depends(get_sports_catalog)]
+SameArtDep = Annotated[SameArtImages | None, Depends(get_same_art)]
 
 
 def get_card_price_service(prices: PricesDep, graded: GradedPricesDep, catalogs: CatalogsDep) -> CardPriceService:

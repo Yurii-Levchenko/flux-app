@@ -8,6 +8,7 @@ import { ScrollView, Text, View } from "react-native";
 import { FilterButton, TagChips } from "../../src/CardFilters";
 import { CardGrid } from "../../src/cards";
 import { cardImage, getSet, setLogo, type Lang, type SetDetail } from "../../src/catalog";
+import { useSameArt } from "../../src/sameArt";
 import { CatalogSetView } from "../../src/CatalogSetView";
 import { asCategory } from "../../src/categories";
 import { ownedIds, useCollection } from "../../src/collection";
@@ -93,11 +94,15 @@ function PokemonSet({ id, lang }: { id: string; lang: Lang }) {
   const setSize = set?.cards.length ?? 0;
   const n = activeCount(filters);
 
+  // Японські сети без фото в TCGdex (напр. M2a): фото того самого арту з інших випусків, по ходу гортання.
+  const noImage = useMemo(() => (lang === "ja" ? cards.filter((c) => !c.image).map((c) => c.id) : []), [cards, lang]);
+  const art = useSameArt(noImage, noImage.length > 0);
+
   const toggleDraftTag = (tag: CardTag) =>
     setDraft((d) => ({ ...d, tags: d.tags.includes(tag) ? d.tags.filter((x) => x !== tag) : [...d.tags, tag] }));
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" onScroll={art.onScroll} scrollEventThrottle={200}>
       <Stack.Screen
         options={{
           title: set?.name ?? t("Set"),
@@ -112,7 +117,14 @@ function PokemonSet({ id, lang }: { id: string; lang: Lang }) {
             {logo && <Image source={{ uri: logo }} style={{ width: "70%", height: 70 }} contentFit="contain" />}
             <Text style={[styles.h2, { textAlign: "center" }]}>{set.name}</Text>
             <Text style={styles.muted}>
-              {[set.serie?.name, set.releaseDate ? shortDate(set.releaseDate) : null, tn(total, "{n} card", "{n} cards")].filter(Boolean).join(", ")}
+              {[
+                set.serie?.name,
+                set.releaseDate ? shortDate(set.releaseDate) : null,
+                // Офіційна кількість + секретні рідкості понад неї: «193 картки + 57 секретних» (у сітці й пошуку — усі 250).
+                setSize > total ? `${tn(total, "{n} card", "{n} cards")} + ${tn(setSize - total, "{n} secret", "{n} secret")}` : tn(total, "{n} card", "{n} cards"),
+              ]
+                .filter(Boolean)
+                .join(", ")}
             </Text>
             {lang === "en" && (
               <View style={{ width: "100%", gap: 6, marginTop: 4 }}>
@@ -169,7 +181,7 @@ function PokemonSet({ id, lang }: { id: string; lang: Lang }) {
               key: c.id,
               cardId: c.id,
               name: c.name,
-              image: cardImage(c.image),
+              image: cardImage(c.image) ?? art.images.get(c.id),
               subtitle: `#${c.localId}`,
               owned: ownedSet.has(c.id),
               lang,

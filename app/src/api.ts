@@ -115,6 +115,10 @@ export const getPrice = (cardId: string, category?: Category) =>
 /** Курс EUR→USD з налаштувань сервера — для показу всіх цін в одній валюті. */
 export const getFx = () => request<{ eur_usd: number | null; source: string }>("/fx");
 
+/** Фото того самого арту для японських карток без фото (до 24 id). */
+export const getCardArt = (ids: string[]) =>
+  request<{ items: { id: string; image: string; source: string }[] }>(`/card-art?ids=${encodeURIComponent(ids.join(","))}`);
+
 export const getPriceHistory = (cardId: string, days = 3650) =>
   request<PriceHistory>(`/price-history/${encodeURIComponent(cardId)}?days=${days}`);
 

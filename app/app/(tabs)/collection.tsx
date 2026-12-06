@@ -111,6 +111,9 @@ export default function Collection() {
         title={t("Collection")}
         right={
           <>
+            {(data?.cards_count ?? 0) > 0 && (
+              <IconButton icon="share-outline" label={t("Share collection")} onPress={() => router.push("/share-collection")} />
+            )}
             <IconButton icon="time-outline" label={t("Recently viewed")} onPress={() => router.push("/history")} />
             <IconButton icon="add" label={t("Add a card")} onPress={() => router.push("/search")} />
           </>

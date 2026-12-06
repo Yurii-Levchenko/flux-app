@@ -24,7 +24,8 @@
           "cameraPermission": "Mintbinder uses the camera to scan your cards.",
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "web": {
       "bundler": "metro",

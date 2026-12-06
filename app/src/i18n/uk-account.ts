@@ -17,6 +17,20 @@ export const ukAccount: Record<string, string> = {
   "Account": "Акаунт",
   "Privacy Policy": "Політика конфіденційності",
   "Terms of Use": "Умови використання",
+  "Share collection": "Поділитися колекцією",
+
+  // Картинка «Моя колекція коштує $X» (app/share-collection.tsx, src/ShareCard.tsx)
+  "My collection is worth": "Моя колекція коштує",
+  "My collection is worth {value}. Check yours with Mintbinder: {url}": "Моя колекція коштує {value}. Дізнайся, скільки коштує твоя, у Mintbinder: {url}",
+  "Nothing to share yet": "Поки нічим поділитися",
+  "Add cards to your collection, and we'll make a picture of what it's worth.": "Додай картки в колекцію, і ми зробимо картинку з її вартістю.",
+  "A picture of your collection for Instagram, Telegram or a group chat.": "Картинка твоєї колекції для Instagram, Telegram чи групового чату.",
+  "Share picture": "Поділитися картинкою",
+  "Share your collection": "Поділися своєю колекцією",
+  "Sharing isn't available on this device.": "На цьому пристрої не можна поділитися.",
+  "Could not create the picture. Please try again.": "Не вдалося створити картинку. Спробуй ще раз.",
+  "Cards without a price aren't counted in the total.": "Картки без ціни не входять у суму.",
+  "Picture saved to Downloads.": "Картинку збережено в «Завантаження».",
 
   // Нижня панель (app/(tabs)/_layout.tsx)
   "Home": "Головна",

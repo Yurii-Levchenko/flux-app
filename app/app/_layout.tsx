@@ -120,7 +120,8 @@ export default function RootLayout() {
         <Stack.Screen name="settings" options={{ title: t("Settings") }} />
         <Stack.Screen name="alerts" options={{ title: t("Alerts") }} />
         <Stack.Screen name="atlas" options={{ title: t("Atlas") }} />
-        <Stack.Screen name="pro" options={{ headerShown: false, presentation: "modal" }} />
+        {/* Пейвол — на весь екран: жорсткий пейвол відкривається через replace і стає кореневим, а не шторкою. */}
+        <Stack.Screen name="pro" options={{ headerShown: false, presentation: "fullScreenModal", animation: "slide_from_bottom" }} />
         <Stack.Screen name="profile" options={{ title: t("Account") }} />
         <Stack.Screen name="login" options={{ title: t("Log in") }} />
         <Stack.Screen name="signup" options={{ title: t("Create account") }} />

@@ -10,7 +10,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Logo } from "../src/brand";
@@ -56,7 +56,7 @@ const PERKS: Record<Tier, Perk[]> = {
 
 const money = (n: number) => new Intl.NumberFormat(locale(), { style: "currency", currency: "USD" }).format(n);
 
-// На iOS модалка — шторка нижче статус-бару, тож верхній inset не потрібен.
+// Пейвол на весь екран (fullScreenModal), тож відступ зверху — від safe area: інакше на iPhone логотип ховається під Dynamic Island.
 export default function Pro() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ from?: string; tier?: string }>();
@@ -95,7 +95,7 @@ export default function Pro() {
 
   return (
     <View style={[styles.screen, { backgroundColor: NAVY }]}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: Platform.OS === "ios" ? 16 : insets.top + 8, paddingBottom: insets.bottom + 24, gap: 16 }]}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24, gap: 16 }]}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <View style={{ backgroundColor: "#FFFFFF", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}>
             <Logo size={24} onLight />

@@ -22,6 +22,7 @@ from app.integrations.mock import MockRecognizer, StaticCatalog
 from app.integrations.optcgapi import OptcgClient
 from app.integrations.pokemonpricetracker import PokemonPriceTrackerClient
 from app.integrations.scryfall import ScryfallClient
+from app.integrations.supabase_admin import SupabaseAuthAdmin
 from app.integrations.tcgdex import Card, TcgdexClient
 from app.repositories.cache import DbCacheStore
 from app.schemas import TcgCategory
@@ -61,6 +62,7 @@ class Container:
     write_limiter: RateLimiter
     snapshots: SnapshotRunner = field(default_factory=SnapshotRunner)
     cache_store: DbCacheStore | None = None
+    auth_admin: SupabaseAuthAdmin | None = None
 
     async def aclose(self) -> None:
         if self.cache_store is not None:
@@ -119,6 +121,7 @@ def build_container(
         scan_limiter=SlidingWindowLimiter(settings.rate_limit_scan_per_minute),
         write_limiter=SlidingWindowLimiter(settings.rate_limit_write_per_minute),
         cache_store=store,
+        auth_admin=_auth_admin(settings, http),
     )
 
 
@@ -186,6 +189,13 @@ def _token_verifier(settings: Settings, http: httpx.AsyncClient) -> SupabaseJwtV
         leeway_seconds=settings.jwt_leeway_seconds,
         jwks_cache_seconds=settings.jwks_cache_seconds,
     )
+
+
+def _auth_admin(settings: Settings, http: httpx.AsyncClient) -> SupabaseAuthAdmin | None:
+    key = settings.supabase_service_role_key
+    if settings.auth_mode != "supabase" or not settings.supabase_url or key is None:
+        return None
+    return SupabaseAuthAdmin(http, settings.supabase_url, key.get_secret_value())
 
 
 def _images(category: TcgCategory, settings: Settings, http: httpx.AsyncClient) -> CardImageProvider | None:

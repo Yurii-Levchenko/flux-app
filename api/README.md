@@ -110,6 +110,7 @@ python -m app.scripts.scan_costs --days 30
 | `DEVICE_AUTH_ENABLED` | `true` | вхід без реєстрації за заголовком `X-Device-Id` (UUID пристрою) |
 | `SUPABASE_URL` | — | `https://<project>.supabase.co`; звідси JWKS і `iss` |
 | `SUPABASE_JWT_SECRET` | — | Лише для HS256 (старі проєкти) |
+| `SUPABASE_SERVICE_ROLE_KEY` | — | Секретний ключ (service_role / `sb_secret_…`), лише в Render. `DELETE /me` видаляє і вхід у Supabase Auth (email, пароль). Без нього видаляються лише наші дані, у лозі старту `auth_admin=False` |
 | `RATE_LIMIT_SCAN_PER_MINUTE`, `RATE_LIMIT_WRITE_PER_MINUTE` | `10`, `60` | Ліміти частоти на користувача / IP |
 | `DATABASE_SSL` | у продакшні — так | TLS до Postgres |
 | `DATABASE_PGBOUNCER` | `false` | `true` для Supabase connection pooler |

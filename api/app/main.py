@@ -52,12 +52,13 @@ def create_app(
         container = container_factory(app_settings)
         app.state.container = container
         log.info(
-            "start: version=%s env=%s db=%s mock_scan=%s auth=%s",
+            "start: version=%s env=%s db=%s mock_scan=%s auth=%s auth_admin=%s",
             VERSION,
             app_settings.environment,
             engine.url.drivername,
             app_settings.scan_is_mock,
             app_settings.auth_mode,
+            container.auth_admin is not None,  # False — DELETE /me не видаляє вхід у Supabase Auth
         )
         if app_settings.telegram_test_alert:
             _send_test_alert(app_settings)

@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     # Лише для старих проєктів із симетричним ключем (HS256). Нові проєкти підписують токени
     # асиметрично (ES256/RS256), і тоді ключ не потрібен: публічні ключі беремо з JWKS.
     supabase_jwt_secret: SecretStr | None = None
+    # Секретний ключ (service_role / sb_secret_…) для Admin API: DELETE /me видаляє і вхід у Supabase Auth.
+    # Без нього видаляються лише дані в нашій БД, а email і пароль лишаються в Supabase.
+    supabase_service_role_key: SecretStr | None = None
     jwt_audience: str = "authenticated"
     jwt_leeway_seconds: int = 30
     jwks_cache_seconds: int = 600

@@ -1,13 +1,17 @@
 """Повний шлях запиту з токеном Supabase: автентифікація, ізоляція даних між користувачами (IDOR), акаунт."""
 
 from collections.abc import Iterator
+from contextlib import contextmanager
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from app.api import deps
 from app.container import build_container
 from app.core.config import Settings
+from app.core.errors import UpstreamError
+from app.integrations.supabase_admin import SupabaseAuthAdmin
 from app.main import create_app
 from tests.auth_helpers import SUPABASE_URL, FakeSupabase, bearer
 from tests.fakes import FakePrices
@@ -113,3 +117,79 @@ def test_jwks_outage_is_503_not_open_access(supa: FakeSupabase, api: TestClient)
 def test_missing_verifier_fails_closed(api: TestClient, supa: FakeSupabase) -> None:
     api.app.state.container.token_verifier = None  # type: ignore[attr-defined]
     assert api.get("/portfolio", headers=bearer(supa.token())).status_code == 503
+
+
+# ---------- Видалення входу в Supabase Auth (Admin API) ----------
+ADMIN_KEY = "sb_secret_test_not_real"
+
+
+@pytest.fixture
+def admin_calls() -> list[httpx.Request]:
+    return []
+
+
+@contextmanager
+def admin_api(supa: FakeSupabase, calls: list[httpx.Request], status: int = 200) -> Iterator[TestClient]:
+    def fallback(request: httpx.Request) -> httpx.Response:
+        if request.url.path.startswith("/auth/v1/admin/users/"):
+            calls.append(request)
+            return httpx.Response(status, json={})
+        return httpx.Response(404)
+
+    cfg = Settings(
+        auth_mode="supabase",
+        supabase_url=SUPABASE_URL,
+        supabase_service_role_key=ADMIN_KEY,
+        mock_mode=True,
+    )
+    app = create_app(cfg, container_factory=lambda s: build_container(s, transport=supa.handler(fallback)))
+    prices = FakePrices()
+    app.dependency_overrides[deps.get_prices] = lambda: prices
+    with TestClient(app) as client:
+        yield client
+
+
+def test_delete_account_removes_supabase_login(supa: FakeSupabase, admin_calls: list[httpx.Request]) -> None:
+    with admin_api(supa, admin_calls) as api:
+        alice = supa.token(sub=ALICE_ID)
+        assert api.delete("/me", headers=bearer(alice)).status_code == 204
+
+    [call] = admin_calls
+    assert call.method == "DELETE"
+    assert str(call.url) == f"{SUPABASE_URL}/auth/v1/admin/users/{ALICE_ID}"
+    assert call.headers["apikey"] == ADMIN_KEY
+    assert call.headers["Authorization"] == f"Bearer {ADMIN_KEY}"
+
+
+def test_already_deleted_login_is_fine(supa: FakeSupabase, admin_calls: list[httpx.Request]) -> None:
+    with admin_api(supa, admin_calls, status=404) as api:
+        assert api.delete("/me", headers=bearer(supa.token(sub=ALICE_ID))).status_code == 204
+
+
+def test_admin_failure_keeps_data(supa: FakeSupabase, admin_calls: list[httpx.Request]) -> None:
+    """Supabase не видалив вхід — наші дані теж лишаються, людина може повторити."""
+    with admin_api(supa, admin_calls, status=500) as api:
+        alice = supa.token(sub=ALICE_ID)
+        add(api, alice)
+        r = api.delete("/me", headers=bearer(alice))
+        assert r.status_code == 502
+        assert r.json()["code"] == "upstream_error"
+        assert api.get("/portfolio", headers=bearer(alice)).json()["cards_count"] == 1
+
+
+def test_device_user_is_not_sent_to_supabase(supa: FakeSupabase, admin_calls: list[httpx.Request]) -> None:
+    with admin_api(supa, admin_calls) as api:
+        device = {"X-Device-Id": "3f2c8a9e-1111-4c2b-9d3e-000000000009"}
+        assert api.delete("/me", headers=device).status_code == 204
+    assert admin_calls == []
+
+
+@pytest.mark.anyio
+async def test_admin_network_error_is_upstream_error() -> None:
+    def down(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("down", request=request)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(down)) as http:
+        admin = SupabaseAuthAdmin(http, SUPABASE_URL, ADMIN_KEY)
+        with pytest.raises(UpstreamError):
+            await admin.delete_user(ALICE_ID)

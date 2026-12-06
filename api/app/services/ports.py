@@ -68,3 +68,9 @@ class SetCatalog(Protocol):
     async def set_cards(self, set_id: str, offset: int = 0) -> CardPage: ...
 
     async def get_price(self, card_id: str) -> PriceResponse: ...
+
+
+class AuthAdmin(Protocol):
+    """Сервіс входу (Supabase Auth): видалити обліковий запис разом з email і паролем."""
+
+    async def delete_user(self, user_id: str) -> None: ...

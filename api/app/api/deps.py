@@ -263,7 +263,7 @@ def get_sets_service(catalogs: CatalogsDep) -> SetsService:
     return SetsService(catalogs)
 
 
-def get_account_service(session: SessionDep) -> AccountService:
+def get_account_service(session: SessionDep, container: ContainerDep) -> AccountService:
     return AccountService(
         UserRepository(session),
         PortfolioRepository(session),
@@ -272,6 +272,7 @@ def get_account_service(session: SessionDep) -> AccountService:
         marks=CardMarkRepository(session),
         profiles=ProfileRepository(session),
         saved_sets=SavedSetRepository(session),
+        auth_admin=container.auth_admin,
     )
 
 

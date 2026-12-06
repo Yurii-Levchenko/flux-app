@@ -1,6 +1,6 @@
 // Кореневий стек: вкладки + екрани поверх них (картка, сет, сканер, івенти, налаштування, акаунт).
 // Тут же: тема (світла / темна / як у системі), мова (англійська / українська) і онбординг при першому запуску,
-// після якого один раз показуємо пейвол Pro (його можна закрити й користуватися безкоштовно).
+// після якого — жорсткий пейвол: без тарифу Pro / Trader застосунок не відкривається (тарифу Free немає).
 import {
   Nunito_400Regular,
   Nunito_600SemiBold,
@@ -9,7 +9,7 @@ import {
   Nunito_900Black,
   useFonts,
 } from "@expo-google-fonts/nunito";
-import { Stack, router } from "expo-router";
+import { Stack, router, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
 import { Platform, View, useColorScheme } from "react-native";
@@ -24,6 +24,9 @@ import { ToastHost } from "../src/toast";
 import { applyTheme, colors, fonts, type ThemeName } from "../src/ui";
 import "../src/accountData"; // слухач виходу з акаунта: перечитати колекцію, вішліст і сети
 
+// Жорсткий пейвол: без тарифу (Pro або Trader) після онбордингу доступні лише пейвол і юридичні сторінки.
+const OPEN_WITHOUT_PLAN = new Set(["/pro", "/privacy", "/terms"]);
+
 // Екран, відкритий за прямим посиланням (картка, івент, чат), кладемо поверх вкладок:
 // без цього під ним нічого немає і в шапці зникає «назад» — глухий екран.
 export const unstable_settings = { initialRouteName: "(tabs)" };
@@ -33,6 +36,7 @@ export default function RootLayout() {
   const [ready, setReady] = useState(prefsLoaded());
   const prefs = usePrefs();
   const system = useColorScheme();
+  const pathname = usePathname();
 
   useEffect(() => {
     loadPrefs().then(() => setReady(true));
@@ -53,6 +57,15 @@ export default function RootLayout() {
     const route = takePendingRoute();
     if (route && Platform.OS !== "web") setTimeout(() => router.push(route as never), 0);
   }, [theme, lang]);
+
+  // Тарифу Free немає: хто пройшов онбординг без тарифу, той бачить пейвол, хоч би куди йшов.
+  const needsPlan = fontsLoaded && ready && prefs.onboarded && prefs.plan === "free";
+  useEffect(() => {
+    if (!needsPlan || OPEN_WITHOUT_PLAN.has(pathname)) return;
+    // setTimeout — щоб навігатор устиг змонтуватися.
+    const timer = setTimeout(() => router.replace({ pathname: "/pro", params: { from: "onboarding" } }), 0);
+    return () => clearTimeout(timer);
+  }, [needsPlan, pathname]);
 
   if (!fontsLoaded || !ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
 
@@ -110,10 +123,7 @@ export default function RootLayout() {
       {!prefs.onboarded && (
         <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
           <Onboarding
-            onDone={() => {
-              setPref("onboarded", true);
-              router.push({ pathname: "/pro", params: { from: "onboarding" } });
-            }}
+            onDone={() => setPref("onboarded", true)} // далі пейвол відкриє жорстка перевірка тарифу вище
           />
         </View>
       )}

@@ -337,14 +337,19 @@ function Legend({ demo }: { demo: boolean }) {
 /** Праворуч у шапці блоку Trader: без тарифу — кнопка «Unlock with Trader», з тарифом — тихий підпис. */
 export function TraderGate({ locked, from }: { locked: boolean; from: string }) {
   if (!locked) return <Text style={[styles.muted, { fontSize: 12 }]}>Trader</Text>;
+  return <UnlockButton tier="trader" from={from} />;
+}
+
+/** Золота кнопка із замком: відкриває пейвол одразу на потрібному тарифі. */
+export function UnlockButton({ tier, from }: { tier: "pro" | "trader"; from: string }) {
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() => router.push({ pathname: "/pro", params: { tier: "trader", from } })}
+      onPress={() => router.push({ pathname: "/pro", params: { tier, from } })}
       style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.gold, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}
     >
       <Ionicons name="lock-closed" size={13} color={colors.navyDark} />
-      <Text style={{ fontFamily: fonts.extrabold, fontSize: 13, color: colors.navyDark }}>{t("Unlock with Trader")}</Text>
+      <Text style={{ fontFamily: fonts.extrabold, fontSize: 13, color: colors.navyDark }}>{tier === "pro" ? t("Unlock with Pro") : t("Unlock with Trader")}</Text>
     </Pressable>
   );
 }

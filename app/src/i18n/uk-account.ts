@@ -214,6 +214,7 @@ export const ukAccount: Record<string, string> = {
   "billed monthly": "оплата щомісяця",
   "Save {n}%": "Економія {n}%",
   "Try {name} free for 7 days": "Спробувати {name} 7 днів безкоштовно",
+  "Scan a card for free · {n} left": "Сканувати картку безкоштовно · лишилось {n}",
   "Join Mintbinder {name}": "Оформити Mintbinder {name}",
   "Demo {name} turned off.": "Демо {name} вимкнено.",
   "Demo: {name} is on. Payments aren't live yet, so nothing is charged.": "Демо: {name} увімкнено. Оплата ще не працює, тож гроші не списуються.",

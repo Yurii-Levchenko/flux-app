@@ -47,7 +47,7 @@ const TEXT: Record<Step, string> = {
   scan: "",
 };
 
-/** onDone(true) — людина натиснула «Scan my first card»: далі сканер; без аргументу — Skip. */
+/** onDone(true) — людина натиснула «Start scanning»: далі сканер; без аргументу — Skip. */
 export function Onboarding({ onDone }: { onDone: (scan?: boolean) => void }) {
   const insets = useSafeAreaInsets();
   const prefs = usePrefs();
@@ -84,12 +84,15 @@ export function Onboarding({ onDone }: { onDone: (scan?: boolean) => void }) {
 
       <View style={{ paddingHorizontal: 20, gap: 10, maxWidth: 560, width: "100%", alignSelf: "center" }}>
         <Button
-          title={last ? t("Scan my first card") : t("Next")}
+          title={last ? t("Start scanning") : t("Next")}
           variant={last ? "gold" : "primary"}
           icon={last ? "scan" : undefined}
           onPress={next}
         />
-        {index > 0 && <Button title={t("Back")} variant="ghost" onPress={() => setIndex(index - 1)} />}
+        {/* «Назад» завжди займає місце: інакше на кроці 2 «Далі» підстрибує й другий тап влучає в «Назад». */}
+        <View style={{ opacity: index > 0 ? 1 : 0 }} pointerEvents={index > 0 ? "auto" : "none"} accessibilityElementsHidden={index === 0} importantForAccessibility={index > 0 ? "auto" : "no-hide-descendants"}>
+          <Button title={t("Back")} variant="ghost" onPress={() => setIndex(Math.max(0, index - 1))} />
+        </View>
       </View>
     </View>
   );
@@ -129,6 +132,7 @@ function PricePreview() {
       </View>
       <Row label="TCGplayer" value={usd(237.74)} />
       <Row label="Cardmarket" value={`≈${usd(130.5)}`} />
+      <Text style={[styles.muted, { fontSize: 12 }]}>{t("Different markets, different prices. We show both.")}</Text>
     </Frame>
   );
 }

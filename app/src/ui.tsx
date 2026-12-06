@@ -170,7 +170,7 @@ export function Button({ title, onPress, variant = "primary", icon, disabled, lo
       ) : (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           {icon && <Ionicons name={icon} size={small ? 16 : 18} color={v.fg} />}
-          <Text style={[styles.buttonText, small && { fontSize: 14 }, { color: v.fg }]}>{title}</Text>
+          <Text style={[styles.buttonText, small && { fontSize: 14 }, { color: v.fg, textAlign: "center", flexShrink: 1 }]}>{title}</Text>
         </View>
       )}
     </Pressable>

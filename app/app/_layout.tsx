@@ -131,7 +131,7 @@ export default function RootLayout() {
       <StackBottomNavGate />
       <ToastHost />
       {!prefs.onboarded && (
-        <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
+        <View accessibilityViewIsModal aria-modal style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
           <Onboarding
             onDone={(scan) => {
               setPref("onboarded", true); // без тарифу далі сканер або пейвол відкриє перевірка тарифу вище

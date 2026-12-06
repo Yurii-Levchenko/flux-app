@@ -221,7 +221,17 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
           </View>
           <View style={{ alignItems: "center", gap: 4 }}>
             <Text style={[styles.h1, { fontSize: 26, textAlign: "center" }]}>{price.name}</Text>
-            <Meta center text={price.set_name} tag={price.number ? `#${price.number}` : category === "pokemon" ? id.toUpperCase() : null} />
+            <Meta
+              center
+              text={price.set_name}
+              tag={price.number ? `#${price.number}` : category === "pokemon" ? id.toUpperCase() : null}
+              // Сет Pokémon — частина id картки («base1-4» → «base1»); сторінки сетів інших категорій мають свої id.
+              onTextPress={
+                category === "pokemon" && id.includes("-")
+                  ? () => router.push({ pathname: "/set/[id]", params: { id: id.slice(0, id.lastIndexOf("-")), lang: price.lang ?? "en" } })
+                  : undefined
+              }
+            />
             {mine.length > 0 && <Pill label={t("In your collection ×{n}", { n: mine.reduce((n, i) => n + i.quantity, 0) })} tone="up" />}
           </View>
 

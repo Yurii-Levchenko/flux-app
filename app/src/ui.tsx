@@ -427,11 +427,30 @@ export function CountBadge({ n, tint }: { n: number; /** Колір тексту
 }
 
 /** Мета-рядок під назвою: сет звичайним текстом, номер — окремим тегом. Без роздільників-крапок. */
-export function Meta({ text, tag, pill, center }: { text?: string | null; tag?: string | null; pill?: string | null; center?: boolean }) {
+export function Meta({
+  text,
+  tag,
+  pill,
+  center,
+  onTextPress,
+}: {
+  text?: string | null;
+  tag?: string | null;
+  pill?: string | null;
+  center?: boolean;
+  /** Текст — посилання (напр. назва сету веде на сторінку сету). */
+  onTextPress?: () => void;
+}) {
   if (!text && !tag && !pill) return null;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: center ? "center" : "flex-start" }}>
-      {text ? <Text style={styles.muted}>{text}</Text> : null}
+      {text && onTextPress ? (
+        <Text accessibilityRole="link" onPress={onTextPress} style={[styles.muted, { color: colors.navy, fontFamily: fonts.bold }]}>
+          {text}
+        </Text>
+      ) : text ? (
+        <Text style={styles.muted}>{text}</Text>
+      ) : null}
       {tag ? (
         <View style={styles.metaTag}>
           <Text style={styles.metaTagText}>{tag}</Text>

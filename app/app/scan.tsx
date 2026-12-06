@@ -10,10 +10,11 @@ import { useEffect, useRef, useState } from "react";
 import { PanResponder, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ApiError, scanCard, warmUp, type PhotoAsset } from "../src/api";
+import { ApiError, apiImage, scanCard, warmUp, type PhotoAsset } from "../src/api";
+import { categoryLabel } from "../src/categories";
 import { t, tk } from "../src/i18n";
 import { SHOW_SOON, comingSoon, toast } from "../src/toast";
-import type { ScanResponse } from "../src/types";
+import type { Candidate, ScanResponse } from "../src/types";
 import { Button, ErrorBox, Loading, Pill, colors, fonts, styles } from "../src/ui";
 import { focusWebCameraAt, tuneWebCamera } from "../src/webCamera";
 
@@ -186,7 +187,7 @@ export default function ScanScreen() {
       {/* Верхня панель */}
       <View style={{ position: "absolute", top: insets.top + 10, left: 16, right: 16, flexDirection: "row", gap: 10 }}>
         <RoundButton icon="close" label={t("Close scanner")} onPress={() => router.back()} />
-        <RoundButton icon="help" label={t("Scanning tips")} onPress={() => toast(t(TIPS))} />
+        <RoundButton icon="help" label={t("Scanning tips")} onPress={() => toast(`${t(GAMES)} ${t(TIPS)}`)} />
         <View style={{ flex: 1 }} />
         {Platform.OS !== "web" && <RoundButton icon={torch ? "flash" : "flash-outline"} label={t("Toggle flash")} onPress={() => setTorch((on) => !on)} />}
       </View>
@@ -296,9 +297,16 @@ export default function ScanScreen() {
   );
 }
 
+const GAMES = tk("Scans Pokémon, One Piece, Magic, Yu-Gi-Oh!, Lorcana and sports cards: one card per photo, with the name and number in focus.");
 const TIPS = tk(
   "Tips: lay the card on a plain dark surface and avoid glare on holo cards. If the photo is blurry, hold the phone a bit farther (6–8 in), pinch to zoom in and tap the card to focus.",
 );
+
+/** Екран картки бере ціну з каталогу категорії: Pokémon — без параметра, як раніше. */
+function candidateParams(c: Candidate): Record<string, string> {
+  if (c.category && c.category !== "pokemon") return { id: c.id, category: c.category };
+  return c.lang === "ja" ? { id: c.id, lang: "ja" } : { id: c.id };
+}
 
 function ScanResult({ result }: { result: ScanResponse }) {
   const r = result.reading;
@@ -312,20 +320,30 @@ function ScanResult({ result }: { result: ScanResponse }) {
           {r.number ? ` · ${r.number}` : ""}
         </Text>
         <Text style={styles.muted}>
-          {[r.set_name, r.year, r.is_graded ? `${r.grade_company} ${r.grade}` : null].filter(Boolean).join(" · ")}
+          {[r.category === "other" ? null : categoryLabel(r.category), r.set_name, r.year, r.is_graded ? `${r.grade_company} ${r.grade}` : null].filter(Boolean).join(" · ")}
         </Text>
         {low && <Text style={[styles.body, { color: colors.warn }]}>{t("Not sure about this one — pick the right card below or retake the photo.")}</Text>}
         {result.mock && <Text style={[styles.body, { color: colors.warn }]}>{t("Demo mode: the server returns a sample card.")}</Text>}
       </View>
       <Text style={styles.h3}>{result.candidates.length ? t("Which card is it?") : t("No matches in the catalog")}</Text>
+      {!result.candidates.length && (
+        <View style={[styles.card, { gap: 10 }]}>
+          <Text style={styles.body}>
+            {r.category === "other"
+              ? t("This doesn't look like a card we support yet.")
+              : t("Check the name and number above. Retake the photo with the bottom edge of the card in focus, or find the card in Sets.")}
+          </Text>
+          <Button title={t("Browse sets")} icon="albums-outline" variant="secondary" onPress={() => router.replace("/sets")} />
+        </View>
+      )}
       {result.candidates.map((c) => (
         <Pressable
           key={c.id}
-          onPress={() => router.replace({ pathname: "/card/[id]", params: c.lang === "ja" ? { id: c.id, lang: "ja" } : { id: c.id } })}
+          onPress={() => router.replace({ pathname: "/card/[id]", params: candidateParams(c) })}
           style={({ pressed }) => [styles.card, { flexDirection: "row", gap: 12, alignItems: "center" }, pressed && { opacity: 0.75 }]}
         >
           {c.image ? (
-            <Image source={{ uri: c.image }} style={{ width: 52, height: 72, borderRadius: 4 }} contentFit="cover" />
+            <Image source={{ uri: apiImage(c.image) }} style={{ width: 52, height: 72, borderRadius: 4 }} contentFit={(c.category ?? "pokemon") === "pokemon" ? "cover" : "contain"} />
           ) : (
             // У джерела немає фото (напр. частина японських карток) — заглушка того ж розміру з номером.
             <View style={{ width: 52, height: 72, borderRadius: 4, backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", gap: 2 }}>

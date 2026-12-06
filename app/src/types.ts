@@ -1,10 +1,11 @@
-// Типи відповідей API — за api/CONTRACT.md (v0.7.0).
+// Типи відповідей API — за api/CONTRACT.md (v0.8.0).
 
 /** Категорія каталогу (ADR-0014): Pokémon — TCGdex, ігри — JustTCG, спорт — CardSight AI. */
 export type Category = "pokemon" | "onepiece" | "magic" | "yugioh" | "lorcana" | "sports";
 
 export type Reading = {
-  category: "pokemon" | "sports" | "other";
+  /** Гра або спорт, які прочитала модель; other — щось інше (кандидатів немає). */
+  category: Category | "other";
   name: string | null;
   name_en?: string | null;
   set_name: string | null;
@@ -21,6 +22,8 @@ export type Reading = {
 
 export type Candidate = {
   id: string;
+  /** З якого каталогу картка (немає у старих відповідях — pokemon). */
+  category?: Category;
   /** ja — картка з японського каталогу TCGdex. */
   lang?: "en" | "ja";
   name: string;

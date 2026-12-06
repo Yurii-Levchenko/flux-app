@@ -8,6 +8,7 @@
 """
 
 import asyncio
+import logging
 import statistics
 from collections.abc import Callable
 from datetime import date
@@ -18,8 +19,10 @@ from app.core.errors import AppError, NotFoundError
 from app.domain.set_codes import SPORTS_MAKERS, set_code
 from app.integrations.cardsight import SOURCE as CARDSIGHT
 from app.integrations.cardsight import CardSightClient, CsItem
-from app.schemas import CardBrief, PricePoint, PriceResponse, SetBrief
+from app.schemas import CardBrief, CardReading, CatalogCandidate, PricePoint, PriceResponse, SetBrief
 from app.services.ports import CardPage
+
+log = logging.getLogger(__name__)
 
 SETS_KEY = "sets"
 PERIOD = "90d"
@@ -43,6 +46,15 @@ GRADES = {"9": "PSA 9", "10": "PSA 10"}
 MIN_SALES = 3
 PHOTO_CHECKS_AT_ONCE = 4
 IMAGE_CACHE_ENTRIES = 500
+# Скан: скільки карток беремо з пошуку CardSight і скільки показуємо, якщо номер не прочитався.
+SEARCH_TAKE = 20
+UNSURE_CANDIDATES = 10
+BASE_SET = "base set"
+# Обкладинки сетів: фото першої картки, яке точно є в CardSight. Сети з фото застосунок ставить першими.
+# Перевірка — перша сторінка кожного сету (1 запит із місячного ліміту на сет; фото в ліміт не рахуються),
+# у фоні, щоб список сетів не чекав. Результат тримаємо 30 днів: фото в CardSight з'являються, але не зникають.
+COVER_TTL_SECONDS = 30 * 86400
+NO_COVER = ""
 
 
 def image_path(card_id: str) -> str:
@@ -73,12 +85,89 @@ class CardSightCatalog:
         self._prices: Cache[PriceResponse | None] = caches(
             "cardsight:prices", PriceResponse | None, ttl_seconds, max_entries
         )
+        self._search: Cache[list[CsItem]] = caches("cardsight:search", list[CsItem], ttl_seconds, max_entries)
+        self._covers: Cache[str] = caches("cardsight:covers", str, max(ttl_seconds, COVER_TTL_SECONDS), 1000)
+        self._probe: asyncio.Task[None] | None = None
         # Фото — байти, у БД не кладемо: браузер і так кешує їх на добу (Cache-Control).
         self._images: TTLCache[bytes | None] = TTLCache(ttl_seconds, IMAGE_CACHE_ENTRIES)
 
+    async def find_candidates(self, reading: CardReading, limit: int = 5) -> list[CatalogCandidate]:
+        """Кандидати для скану: ім'я гравця + номер, а якщо так нічого немає — лише ім'я. Пошук CardSight
+        знаходить і спільні картки (Thompson/Thompson/Wembanyama), тому сортуємо самі: точне ім'я, номер,
+        рік і лінійка з фото, базовий підсет. Запити — з місячного ліміту (750), тож кешуємо."""
+        name = (reading.name_en or reading.name or "").strip()
+        if not name:
+            return []
+        number = sports_number(reading.number)
+        items: list[CsItem] = []
+        if number:
+            items = await self._search.get_or_load(
+                f"{name}|{number}", lambda: self._client.search_cards(name, number, SEARCH_TAKE)
+            )
+        if not items:
+            items = await self._search.get_or_load(
+                f"{name}|", lambda: self._client.search_cards(name, None, SEARCH_TAKE)
+            )
+        valid = [c for c in items if c.get("id")]
+        ranked = sorted(valid, key=lambda c: sports_rank(c, name, number, reading))
+        top = ranked[: limit if number else max(limit, UNSURE_CANDIDATES)]
+        photos = await self._has_photos([c["id"] for c in top])
+        return [
+            CatalogCandidate(
+                id=c["id"],
+                category="sports",
+                name=c.get("name") or c["id"],
+                number=c.get("number"),
+                set_name=" · ".join(
+                    p for p in (release_name(c.get("releaseYear"), c.get("releaseName")), c.get("setName")) if p
+                )
+                or None,
+                image=image_path(c["id"]) if has_photo else None,
+            )
+            for c, has_photo in zip(top, photos, strict=True)
+        ]
+
     async def list_sets(self) -> list[SetBrief]:
-        # Зображень релізів у CardSight немає: плитка показує код (фото карток як обкладинку не беремо).
-        return await self._sets.get_or_load(SETS_KEY, self._load_sets)
+        # Зображень релізів у CardSight немає: обкладинка — фото першої картки, якщо воно є; інакше плитка з кодом.
+        sets = await self._sets.get_or_load(SETS_KEY, self._load_sets)
+        unknown = [s.id for s in sets if self._covers.get(s.id) is None]
+        if unknown and (self._probe is None or self._probe.done()):
+            self._probe = asyncio.create_task(self._probe_covers(unknown))
+        return [self._with_cover(s) for s in sets]
+
+    def _with_cover(self, s: SetBrief) -> SetBrief:
+        card_id = self._covers.get(s.id)
+        return s.model_copy(update={"logo": image_path(card_id)}) if card_id else s
+
+    async def _probe_covers(self, set_ids: list[str]) -> None:
+        """Перша сторінка кожного сету — по черзі, з паузою (ліміт 4 запити на секунду). Сторінка може бути
+        з кешу, тож фото підтверджуємо тут (запити фото в ліміт не рахуються)."""
+        try:
+            for set_id in set_ids:
+                if self._covers.get(set_id) is not None:
+                    continue  # дублікат сету в кількох видах спорту
+                page = await self.set_cards(set_id)
+                cover = await self._confirmed_cover([c.id for c in page.cards if c.image])
+                if cover is not None:
+                    self._covers.set(set_id, cover)
+                await asyncio.sleep(self._gap)
+        except AppError:
+            return  # ліміт або збій CardSight — решту перевіримо при наступному відкритті списку
+        except Exception:
+            log.exception("перевірка обкладинок сетів спорту впала")
+
+    async def _confirmed_cover(self, card_ids: list[str]) -> str | None:
+        """Перша картка, чиє фото справді завантажилось. NO_COVER — лише якщо в усіх справді 404;
+        None — не вдалося перевірити (429 тощо): не записуємо, спробуємо наступного разу, а не через 30 днів."""
+        unsure = False
+        for card_id in card_ids:
+            try:
+                if await self.image(card_id) is not None:
+                    return card_id
+            except AppError:
+                unsure = True
+            await asyncio.sleep(self._gap)
+        return None if unsure else NO_COVER
 
     async def _load_sets(self) -> list[SetBrief]:
         min_year = self._today().year - RECENT_YEARS
@@ -121,6 +210,8 @@ class CardSightCatalog:
             )
             for c, has_photo in zip(valid, await self._has_photos([c["id"] for c in valid]), strict=True)
         ]
+        if offset == 0 and (cover := next((c.id for c in cards if c.image and self._images.get(c.id)), None)):
+            self._covers.set(set_id, cover)  # людина відкрила сет — фото вже підтверджене, обкладинка є одразу
         end = offset + len(items)
         return CardPage(cards, end if items and end < total else None)
 
@@ -151,6 +242,38 @@ class CardSightCatalog:
 
     async def image(self, card_id: str) -> bytes | None:
         return await self._images.get_or_load(card_id, lambda: self._client.image(card_id))
+
+
+def sports_number(raw: str | None) -> str | None:
+    """Номер з фото → як у CardSight: '#271' → '271', 'No. 2' → '2', 'RA-VW' без змін."""
+    if not raw:
+        return None
+    value = raw.strip().removeprefix("No.").strip().lstrip("#").strip()
+    return value or None
+
+
+def sports_rank(c: CsItem, name: str, number: str | None, reading: CardReading) -> tuple[int, ...]:
+    """Менше — вище."""
+    release = f"{c.get('releaseYear') or ''} {c.get('releaseName') or ''}".casefold()
+    year = str(reading.year) if reading.year else None
+    line = (reading.set_name or "").casefold().strip()
+    product = str(c.get("releaseName") or "").casefold().strip()
+    return (
+        0 if str(c.get("name") or "").casefold().strip() == name.casefold() else 1,  # не спільна картка
+        0 if number and str(c.get("number") or "").casefold() == number.casefold() else 1,
+        0 if year and str(c.get("releaseYear") or "").startswith(year) else 1,  # '2023-24' для сезону 2023
+        line_match(line, product, release),
+        0 if str(c.get("setName") or "").casefold() == BASE_SET else 1,
+    )
+
+
+def line_match(line: str, product: str, release: str) -> int:
+    """Лінійка з фото: точна назва (0) вище часткової (1) — «Allen & Ginter X» не те саме, що «Allen & Ginter»."""
+    if not line:
+        return 2
+    if product and (product == line or release.strip() == line):
+        return 0
+    return 1 if line in release or (product and product in line) else 2
 
 
 def release_name(year: Any, name: Any) -> str | None:

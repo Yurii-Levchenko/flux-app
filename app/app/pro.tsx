@@ -1,8 +1,9 @@
 // Демо-пейвол: два тарифи (Pro — для колекціонерів, Trader — для тих, хто купує й продає) × рік / місяць.
 // Оплата не підключена: кнопка вмикає демо-тариф на цьому пристрої (prefs.plan) і нічого не списує —
 // так на захисті видно функції Trader (історія цін). Повторне натискання на активному тарифі вимикає демо.
-// Відкривається з Home / Settings і один раз після онбордингу (?from=onboarding): тоді є ще «Not now».
-// Безкоштовного тарифу немає: Pro або Trader (7-денний trial — на річній підписці).
+// Відкривається з Home / Settings, а без тарифу — сам (жорсткий пейвол, див. app/_layout.tsx).
+// Безкоштовного тарифу немає (рішення 06.12.2026): Pro або Trader (7-денний trial — на річній підписці),
+// тож без тарифу пейвол не закривається — ні хрестика, ні «Not now».
 // ?tier=trader відкриває одразу Trader (напр. з дії, що потребує цього тарифу).
 // Ціни погоджені командою 04.12.2026: Pro $9,99/міс · $59,99/рік, Trader $19,99/міс · $119,99/рік; trial 7 днів лише на рік.
 import { Ionicons } from "@expo/vector-icons";
@@ -67,6 +68,7 @@ export default function Pro() {
   const name = tier === "pro" ? "Pro" : "Trader";
   const plan = usePrefs().plan;
   const active = plan === tier;
+  const locked = plan === "free";
 
   function subscribe() {
     if (active) {
@@ -88,9 +90,11 @@ export default function Pro() {
           <View style={{ backgroundColor: "#FFFFFF", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}>
             <Logo size={24} onLight />
           </View>
-          <Pressable accessibilityLabel={t("Close")} onPress={close} hitSlop={10} style={{ padding: 6 }}>
-            <Ionicons name="close" size={26} color={colors.cream} />
-          </Pressable>
+          {!locked && (
+            <Pressable accessibilityLabel={t("Close")} onPress={close} hitSlop={10} style={{ padding: 6 }}>
+              <Ionicons name="close" size={26} color={colors.cream} />
+            </Pressable>
+          )}
         </View>
 
         <View style={{ gap: 6 }}>
@@ -154,11 +158,6 @@ export default function Pro() {
             ? t("Free for 7 days, then {price} per year. Renews automatically, cancel anytime in {place}.", { price: money(p.year), place: cancelPlace() })
             : t("{price} per month. Renews automatically, cancel anytime in {place}.", { price: money(p.month), place: cancelPlace() })}
         </Text>
-        {afterOnboarding && (
-          <Pressable accessibilityRole="button" onPress={close} hitSlop={8} style={{ alignSelf: "center", paddingVertical: 4 }}>
-            <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 15 }}>{t("Not now")}</Text>
-          </Pressable>
-        )}
         <View style={{ flexDirection: "row", justifyContent: "center", gap: 18 }}>
           <Text style={link} onPress={() => comingSoon(t("Purchases"))}>
             {t("Restore")}

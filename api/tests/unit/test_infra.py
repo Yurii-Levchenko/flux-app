@@ -12,8 +12,8 @@ from app.integrations.mock import MOCK_CANDIDATES, MockRecognizer, StaticCatalog
 from app.observability.middleware import RequestContextMiddleware
 from app.repositories.scans import month_start
 from app.schemas import CardReading
-from app.services.catalog import TcgdexCatalog
 from app.services.scan import ScanCostCalculator
+from app.services.scan_catalog import ScanCatalog
 
 
 class TestSettings:
@@ -58,7 +58,7 @@ class TestContainer:
     async def test_real_wiring(self) -> None:
         c = build_container(Settings(mock_mode=False, anthropic_api_key="test-key"))
         assert isinstance(c.recognizer, ClaudeRecognizer)
-        assert isinstance(c.catalog, TcgdexCatalog)
+        assert isinstance(c.catalog, ScanCatalog)  # Pokémon — TCGdex, інші ігри й спорт — їхні каталоги
         assert c.cache_store is not None  # постійний кеш у БД увімкнено за замовчуванням
         await c.aclose()
 

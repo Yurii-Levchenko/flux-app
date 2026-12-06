@@ -168,6 +168,9 @@ def test_sports_image(client: TestClient, fake_catalogs: Fakes) -> None:
     assert r.content == JPEG
     assert r.headers["content-type"] == "image/jpeg"
     assert "max-age=86400" in r.headers["cache-control"]
+    # Веб-застосунок — інший сайт: без cross-origin браузер не покаже фото (з same-site воно порожнє).
+    assert r.headers["cross-origin-resource-policy"] == "cross-origin"
+    assert client.get("/health/live").headers["cross-origin-resource-policy"] == "same-site"  # решта — як була
 
 
 def test_sports_image_missing_or_not_an_image(client: TestClient, fake_catalogs: Fakes) -> None:

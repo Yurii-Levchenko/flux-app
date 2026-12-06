@@ -5,6 +5,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { CardGrid } from "../src/cards";
 import { cardImage, listIllustrators, searchCards, type CardBrief } from "../src/catalog";
+import { useSameArt } from "../src/sameArt";
 import { ownedIds, useCollection } from "../src/collection";
 import { t, tk } from "../src/i18n";
 import { Card, Chip, EmptyState, Loading, SearchField, Segmented, colors, fonts, styles } from "../src/ui";
@@ -181,6 +182,8 @@ function PickResults({ pick, onBack }: { pick: Pick; onBack: () => void }) {
     const opts = pick.kind === "name" ? { name: pick.value } : { illustrator: pick.value };
     searchCards({ lang: "en", ...opts, perPage: 60 }).then(setCards, () => setCards([]));
   }, [pick]);
+  const noImage = useMemo(() => (cards ?? []).filter((c) => !c.image).map((c) => c.id), [cards]);
+  const art = useSameArt(noImage, "en", noImage.length > 0, false);
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -197,7 +200,7 @@ function PickResults({ pick, onBack }: { pick: Pick; onBack: () => void }) {
             key: c.id,
             cardId: c.id,
             name: c.name,
-            image: cardImage(c.image),
+            image: cardImage(c.image) ?? art.images.get(c.id),
             subtitle: `#${c.localId}`,
             owned: owned.has(c.id),
           }))}

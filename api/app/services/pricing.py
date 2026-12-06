@@ -46,12 +46,15 @@ class TcgdexPriceProvider:
     async def get_price(self, card_id: str) -> PriceResponse:
         card = await self._tcgdex.get_card(card_id)
         if card is not None:
-            return parse_price(card_id, card)
+            price = parse_price(card_id, card)
+            if price.image is None and self._same_art and (art := await self._same_art.find(card, "en")):
+                return price.model_copy(update={"image": art[0], "image_source": art[1]})
+            return price
         if self._japanese and (card := await self._japanese.get_card(card_id)) is not None:
             price = parse_price(card_id, card)
             update: dict[str, Any] = {"lang": "ja", "raw": price.raw + usd_from_eur(price.raw, self._eur_usd)}
             # Перевидання без фото (напр. увесь M2a) — фото того самого арту з іншого випуску, з підписом.
-            if price.image is None and self._same_art and (art := await self._same_art.find(card)):
+            if price.image is None and self._same_art and (art := await self._same_art.find(card, "ja")):
                 update["image"], update["image_source"] = art
             return price.model_copy(update=update)
         raise NotFoundError(f"Картку {card_id} не знайдено")

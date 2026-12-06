@@ -11,7 +11,15 @@ from app.services.pricing import TcgdexPriceProvider
 
 pytestmark = pytest.mark.anyio
 
-ART = {"name": "リーリエのピッピex", "illustrator": "5ban Graphics", "rarity": "Double rare", "hp": 190}
+ART = {
+    "name": "リーリエのピッピex",
+    "illustrator": "5ban Graphics",
+    "rarity": "Double rare",
+    "hp": 190,
+    "dexId": [35],
+    "category": "Pokemon",
+    "stage": "Basic",
+}
 REPRINT = {**ART, "id": "M2a-060", "localId": "060", "set": {"id": "M2a"}, "pricing": {"cardmarket": {"trend": 0.26}}}
 ORIGINAL = {**ART, "id": "SV9-033", "localId": "033", "set": {"id": "SV9"}, "image": "https://assets/ja/SV9/033"}
 OTHER_ART = {
@@ -35,15 +43,27 @@ class FakeTcgdex:
             raise UpstreamError("down")
         return [c for c in self.cards.values() if c["name"] == name]
 
+    async def find_pokemon(self, dex_id: int, illustrator: str, hp: int | None = None) -> list[dict[str, Any]]:
+        self.searches += 1
+        if self.broken:
+            raise UpstreamError("down")
+        return [
+            c
+            for c in self.cards.values()
+            if dex_id in (c.get("dexId") or [])
+            and c.get("illustrator", "").casefold() == illustrator.casefold()
+            and (hp is None or c.get("hp") == hp)
+        ]
+
     async def get_card(self, card_id: str) -> dict[str, Any] | None:
         if self.broken:
             raise UpstreamError("down")
         return self.cards.get(card_id)
 
 
-def art(fake: FakeTcgdex) -> SameArtImages:
+def art(fake: FakeTcgdex, english: FakeTcgdex | None = None) -> SameArtImages:
     cache: TTLCache[SameArt] = TTLCache(600, 100)
-    return SameArtImages(fake, cache)  # type: ignore[arg-type]
+    return SameArtImages({"ja": fake, "en": english or FakeTcgdex([])}, cache)  # type: ignore[dict-item]
 
 
 async def test_finds_same_art_in_other_printing() -> None:
@@ -129,3 +149,56 @@ async def test_for_card_by_id() -> None:
     assert await images.for_card("M2a-060") == ("https://assets/ja/SV9/033/high.webp", "TCGdex (SV9 #033)")
     assert await images.for_card("nope-1") is None
     assert await art(FakeTcgdex([REPRINT], broken=True)).for_card("M2a-060") is None
+
+
+ENGLISH = {
+    **ART,
+    "name": "Lillie's Clefairy ex",
+    "id": "sv09-056",
+    "localId": "056",
+    "set": {"id": "sv09"},
+    "illustrator": "5ban graphics",
+    "image": "https://assets/en/sv09/056",
+}
+
+
+async def test_finds_same_art_in_other_language() -> None:
+    images = art(FakeTcgdex([REPRINT]), FakeTcgdex([ENGLISH]))
+    assert await images.find(REPRINT) == ("https://assets/en/sv09/056/high.webp", "TCGdex (sv09 #056)")
+
+
+async def test_english_card_finds_japanese_art() -> None:
+    no_photo = {**ENGLISH, "id": "svp-999", "image": None, "rarity": "None"}
+    images = art(FakeTcgdex([ORIGINAL]), FakeTcgdex([no_photo]))
+    assert await images.for_card("svp-999", "en") == ("https://assets/ja/SV9/033/high.webp", "TCGdex (SV9 #033)")
+
+
+async def test_other_language_needs_same_stage_and_rarity() -> None:
+    evolved = {**ENGLISH, "stage": "Stage1"}
+    rarer = {**ENGLISH, "id": "sv09-180", "rarity": "Special illustration rare"}
+    assert await art(FakeTcgdex([REPRINT]), FakeTcgdex([evolved, rarer])).find(REPRINT) is None
+
+
+async def test_trainer_without_dex_id_uses_same_language_only() -> None:
+    trainer = {**REPRINT, "dexId": None, "hp": None, "category": "Trainer", "stage": None}
+    original = {**ORIGINAL, "dexId": None, "hp": None, "category": "Trainer", "stage": None}
+    assert await art(FakeTcgdex([trainer])).find(trainer) is None
+    assert await art(FakeTcgdex([trainer, original])).find(trainer) is not None
+
+
+async def test_unknown_language_client() -> None:
+    images = SameArtImages({"ja": FakeTcgdex([REPRINT, ORIGINAL])}, TTLCache(600, 100))  # type: ignore[dict-item]
+    assert await images.for_card("sv09-056", "en") is None
+    assert await images.find(REPRINT) is not None
+    assert await images.find({**REPRINT, "id": "M2a-061", "name": "x"}) is None
+
+
+async def test_english_price_gets_same_art_photo() -> None:
+    no_photo = {**ENGLISH, "id": "svp-999", "image": None, "pricing": {}}
+    english = FakeTcgdex([no_photo])
+    provider = TcgdexPriceProvider(english, FakeTcgdex([]), 1.16, art(FakeTcgdex([ORIGINAL]), english))  # type: ignore[arg-type]
+    price = await provider.get_price("svp-999")
+    assert price.image == "https://assets/ja/SV9/033/high.webp"
+    assert price.image_source == "TCGdex (SV9 #033)"
+    with_photo = await TcgdexPriceProvider(FakeTcgdex([ENGLISH]), None, 1.16, art(FakeTcgdex([]))).get_price("sv09-056")  # type: ignore[arg-type]
+    assert with_photo.image_source is None

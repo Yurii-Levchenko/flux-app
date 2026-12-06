@@ -231,7 +231,7 @@ export const ukAccount: Record<string, string> = {
   "Welcome to Mintbinder": "Вітаємо в Mintbinder",
   "Who we are": "Хто ми",
   "Made by collectors, for collectors": "Від колекціонерів — для колекціонерів",
-  "We're team Flux, a small group of card collectors and builders. We made Mintbinder because checking prices and deciding what to grade took us hours.": "Ми — команда Flux, невелика група колекціонерів карток і розробників. Ми створили Mintbinder, бо перевіряти ціни й вирішувати, що віддати на грейдинг, забирало в нас години.",
+  "We're team Flux, a small group of card collectors and builders. We made Mintbinder because checking prices and deciding what to grade took us hours. And since the hobby is better together, Events helps you find trade nights, tournaments and card shows near you.": "Ми — команда Flux, невелика група колекціонерів карток і розробників. Ми створили Mintbinder, бо перевіряти ціни й вирішувати, що віддати на грейдинг, забирало в нас години. А оскільки хобі цікавіше разом, у «Подіях» знайдеш вечори обміну, турніри й виставки карток поруч.",
 
   // Політика конфіденційності (app/privacy.tsx)
   "Last updated: December 2, 2026": "Оновлено: 2 грудня 2026 р.",

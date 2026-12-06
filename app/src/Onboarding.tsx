@@ -43,7 +43,7 @@ const TEXT: Record<Step, string> = {
   price: tk("Point the camera at a card. Mintbinder recognizes it and shows today's market price with the source: TCGplayer in the US, Cardmarket in Europe."),
   grade: tk("Real PSA 9 and PSA 10 sales next to the raw price, the grading fee and typical odds — then a clear verdict."),
   binder: tk("Add cards raw or graded, tag what you want to sell or trade, and find trade nights near you."),
-  team: tk("We're team Flux, a small group of card collectors and builders. We made Mintbinder because checking prices and deciding what to grade took us hours."),
+  team: tk("We're team Flux, a small group of card collectors and builders. We made Mintbinder because checking prices and deciding what to grade took us hours. And since the hobby is better together, Events helps you find trade nights, tournaments and card shows near you."),
   games: tk("Pick one or more. Sets will open on your first pick."),
   scan: "",
 };

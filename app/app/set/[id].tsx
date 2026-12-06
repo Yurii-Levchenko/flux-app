@@ -95,8 +95,8 @@ function PokemonSet({ id, lang }: { id: string; lang: Lang }) {
   const n = activeCount(filters);
 
   // Японські сети без фото в TCGdex (напр. M2a): фото того самого арту з інших випусків, по ходу гортання.
-  const noImage = useMemo(() => (lang === "ja" ? cards.filter((c) => !c.image).map((c) => c.id) : []), [cards, lang]);
-  const art = useSameArt(noImage, noImage.length > 0);
+  const noImage = useMemo(() => cards.filter((c) => !c.image).map((c) => c.id), [cards]);
+  const art = useSameArt(noImage, lang, noImage.length > 0);
 
   const toggleDraftTag = (tag: CardTag) =>
     setDraft((d) => ({ ...d, tags: d.tags.includes(tag) ? d.tags.filter((x) => x !== tag) : [...d.tags, tag] }));

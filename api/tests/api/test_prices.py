@@ -50,7 +50,9 @@ def test_price_graded_source_down_is_not_500(
 
 
 class FakeSameArt:
-    async def for_card(self, card_id: str) -> tuple[str, str] | None:
+    async def for_card(self, card_id: str, lang: str = "ja") -> tuple[str, str] | None:
+        if lang == "en":
+            return ("https://assets/ja/SV9/033/high.webp", "TCGdex (SV9 #033)") if card_id == "svp-1" else None
         return ("https://assets/ja/SV9/033/high.webp", "TCGdex (SV9 #033)") if card_id == "M2a-060" else None
 
 
@@ -62,6 +64,9 @@ def test_card_art(client: TestClient, app: FastAPI) -> None:
         "items": [{"id": "M2a-060", "image": "https://assets/ja/SV9/033/high.webp", "source": "TCGdex (SV9 #033)"}]
     }
     assert client.get("/card-art", params={"ids": ","}).json() == {"items": []}
+    en = client.get("/card-art", params={"ids": "svp-1,M2a-060", "lang": "en"}).json()
+    assert [i["id"] for i in en["items"]] == ["svp-1"]
+    assert client.get("/card-art", params={"ids": "svp-1", "lang": "fr"}).status_code == 422
 
 
 def test_card_art_rejects_bad_ids(client: TestClient, app: FastAPI) -> None:

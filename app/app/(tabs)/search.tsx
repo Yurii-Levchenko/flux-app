@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getPrice } from "../../src/api";
 import { CardGrid, type Layout, type TileCard } from "../../src/cards";
 import { RARITIES, cardImage, cardLangLabel, listSets, sortByNameLabel, searchCards, setIdOf, type CardBrief, type Lang, type SetBrief, type SortField } from "../../src/catalog";
+import { useSameArt } from "../../src/sameArt";
 import { ownedIds, useCollection } from "../../src/collection";
 import { t, tk } from "../../src/i18n";
 import { useMoney } from "../../src/currency";
@@ -224,6 +225,8 @@ function CardResults({ query, lang, filters, owned, mine }: { query: string; lan
   const [page, setPage] = useState(1);
   const [more, setMore] = useState(true);
   const hasInput = !!query || !!filters.rarity;
+  const noImage = useMemo(() => (cards ?? []).filter((c) => !c.image).map((c) => c.id), [cards]);
+  const art = useSameArt(noImage, lang, noImage.length > 0, false);
 
   useEffect(() => {
     setError(null);
@@ -274,7 +277,7 @@ function CardResults({ query, lang, filters, owned, mine }: { query: string; lan
     key: c.id,
     cardId: c.id,
     name: c.name,
-    image: cardImage(c.image),
+    image: cardImage(c.image) ?? art.images.get(c.id),
     subtitle: `${setIdOf(c.id).toUpperCase()} #${c.localId}`,
     number: `#${c.localId}`,
     owned: owned.has(c.id),

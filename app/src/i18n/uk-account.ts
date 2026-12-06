@@ -164,7 +164,7 @@ export const ukAccount: Record<string, string> = {
 
   // Mintbinder Pro / Trader (app/pro.tsx)
   "Unlimited scans": "Безлімітні скани",
-  "Every game, no daily cap": "Усі ігри, без денного ліміту",
+  "No monthly limit": "Без місячного ліміту",
   "PSA 9 & 10 prices": "Ціни PSA 9 і 10",
   "Know what a slab really sells for": "Знай, за скільки насправді продають слеб",
   "Grade or not?": "Грейдити чи ні?",
@@ -186,7 +186,7 @@ export const ukAccount: Record<string, string> = {
   "Post the card you want, sellers come to you": "Опублікуй, яку картку шукаєш, — продавці напишуть самі",
   "Market spread": "Різниця ринків",
   "TCGplayer vs Cardmarket: buy low, sell high": "TCGplayer проти Cardmarket: купуй дешевше, продавай дорожче",
-  "Group chats & stickers": "Групові чати й стікери",
+  "Chat stickers": "Стікери в чатах",
   "Trade talk with your crew": "Обговорюй угоди зі своєю компанією",
   "Verified trader badge": "Значок перевіреного трейдера",
   "Buyers know you're legit": "Покупці знають, що тобі можна довіряти",

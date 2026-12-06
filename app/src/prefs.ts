@@ -19,12 +19,14 @@ export type Prefs = {
   sounds: boolean;
   /** Тариф. Оплата — демо: кнопка на пейволі вмикає тариф на цьому пристрої, нічого не списуючи. */
   plan: Plan;
+  /** Скільки безкоштовних сканів без тарифу вже використано на цьому пристрої (ліміт — FREE_SCANS у plans.ts). */
+  freeScansUsed: number;
 };
 
 export type Plan = "free" | "pro" | "trader";
 
 const KEY = "mintbinder.prefs";
-const DEFAULTS: Prefs = { theme: "system", language: "en", languageChosen: false, onboarded: false, currency: "USD", dailySummary: false, targetReached: true, priceAlerts: true, sounds: true, plan: "free" };
+const DEFAULTS: Prefs = { theme: "system", language: "en", languageChosen: false, onboarded: false, currency: "USD", dailySummary: false, targetReached: true, priceAlerts: true, sounds: true, plan: "free", freeScansUsed: 0 };
 
 let current: Prefs = DEFAULTS;
 let loading: Promise<Prefs> | null = null;

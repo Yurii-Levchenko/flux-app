@@ -1,6 +1,6 @@
 // Кореневий стек: вкладки + екрани поверх них (картка, сет, сканер, івенти, налаштування, акаунт).
 // Тут же: тема (світла / темна / як у системі), мова (англійська / українська) і онбординг при першому запуску,
-// після якого — жорсткий пейвол: без тарифу Pro / Trader застосунок не відкривається (тарифу Free немає).
+// після якого — 3 безкоштовні скани і жорсткий пейвол: без тарифу Pro / Trader застосунок не відкривається (тарифу Free немає).
 import { Ionicons } from "@expo/vector-icons";
 import {
   Nunito_400Regular,
@@ -17,6 +17,7 @@ import { Platform, View, useColorScheme } from "react-native";
 
 import { applyLang, resolveLang, t } from "../src/i18n";
 import { Onboarding } from "../src/Onboarding";
+import { freeScansLeft } from "../src/plans";
 import { loadPrefs, prefsLoaded, setPref, usePrefs } from "../src/prefs";
 import { takePendingRoute } from "../src/themeRoute";
 import { StackBottomNavGate } from "../src/BottomNav";
@@ -25,8 +26,11 @@ import { ToastHost } from "../src/toast";
 import { applyTheme, colors, fonts, type ThemeName } from "../src/ui";
 import "../src/accountData"; // слухач виходу з акаунта: перечитати колекцію, вішліст і сети
 
-// Жорсткий пейвол: без тарифу (Pro або Trader) після онбордингу доступні лише пейвол і юридичні сторінки.
-const OPEN_WITHOUT_PLAN = new Set(["/pro", "/privacy", "/terms"]);
+// Жорсткий пейвол: без тарифу (Pro або Trader) після онбордингу доступні пейвол, юридичні сторінки, сканер і картка.
+// Решта екранів веде в сканер, поки є безкоштовні скани, а далі — на пейвол. Ліміт сканів стереже сам сканер:
+// після третього скану людина ще має побачити результати й відкрити картку.
+const OPEN_WITHOUT_PLAN = new Set(["/pro", "/privacy", "/terms", "/scan"]);
+const openWithoutPlan = (path: string) => OPEN_WITHOUT_PLAN.has(path) || path.startsWith("/card/");
 
 // Екран, відкритий за прямим посиланням (картка, івент, чат), кладемо поверх вкладок:
 // без цього під ним нічого немає і в шапці зникає «назад» — глухий екран.
@@ -60,14 +64,18 @@ export default function RootLayout() {
     if (route && Platform.OS !== "web") setTimeout(() => router.push(route as never), 0);
   }, [theme, lang]);
 
-  // Тарифу Free немає: хто пройшов онбординг без тарифу, той бачить пейвол, хоч би куди йшов.
+  // Тарифу Free немає: хто пройшов онбординг без тарифу, той має 3 безкоштовні скани, а далі бачить пейвол.
   const needsPlan = fontsLoaded && ready && prefs.onboarded && prefs.plan === "free";
+  const scansLeft = freeScansLeft(prefs);
   useEffect(() => {
-    if (!needsPlan || OPEN_WITHOUT_PLAN.has(pathname)) return;
+    if (!needsPlan || openWithoutPlan(pathname)) return;
     // setTimeout — щоб навігатор устиг змонтуватися.
-    const timer = setTimeout(() => router.replace({ pathname: "/pro", params: { from: "onboarding" } }), 0);
+    const timer = setTimeout(
+      () => router.replace(scansLeft > 0 ? "/scan" : { pathname: "/pro", params: { from: "onboarding" } }),
+      0,
+    );
     return () => clearTimeout(timer);
-  }, [needsPlan, pathname]);
+  }, [needsPlan, pathname, scansLeft]);
 
   if (!fontsLoaded || !ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
 
@@ -125,7 +133,7 @@ export default function RootLayout() {
       {!prefs.onboarded && (
         <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
           <Onboarding
-            onDone={() => setPref("onboarded", true)} // далі пейвол відкриє жорстка перевірка тарифу вище
+            onDone={() => setPref("onboarded", true)} // далі сканер або пейвол відкриє перевірка тарифу вище
           />
         </View>
       )}

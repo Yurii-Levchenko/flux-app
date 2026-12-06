@@ -1,5 +1,6 @@
 // Картка: велике фото, ринкова ціна з джерелом, ціни за джерелами, ціни PSA 9/10 і порада «грейдити чи ні» (лише де є
 // PSA-ціни), історія цін (Pokémon, Trader), додати в колекцію (raw або слаб), зберегти у вішліст, теги. Кожен перегляд потрапляє в історію.
+// Без тарифу (після безкоштовних сканів) видно ринкову ціну й ціни за джерелами; PSA-ціни, порада й колекція — під замком Pro.
 // category: Pokémon — як раніше; One Piece, Magic, Yu-Gi-Oh!, Lorcana — ціни raw (JustTCG); спорт — raw і PSA (CardSight AI).
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
@@ -11,12 +12,13 @@ import { ApiError, addToPortfolio, apiImage, getGradeAdvice, getPrice, removeFro
 import { asCategory, catalogError, sourceLabel } from "../../src/categories";
 import { refreshCollection, useCollection } from "../../src/collection";
 import { recordView } from "../../src/history";
-import { t, tk } from "../../src/i18n";
+import { t, tk, tn } from "../../src/i18n";
 import { TAGS, toggleSaved, toggleTag, useMarks, type CardInfo } from "../../src/marks";
 import { useMoney } from "../../src/currency";
 import { usePrefs } from "../../src/prefs";
 import { MarketSpread } from "../../src/MarketSpread";
-import { PriceHistory } from "../../src/PriceHistory";
+import { freeScansLeft, openPaywall } from "../../src/plans";
+import { PriceHistory, UnlockButton } from "../../src/PriceHistory";
 import { useSession } from "../../src/supabase";
 import { SHOW_SOON, comingSoon, toast } from "../../src/toast";
 import type { Category, GradeAdvice, PricePoint, PriceResponse } from "../../src/types";
@@ -36,6 +38,7 @@ const VERDICT = {
 } as const;
 
 const COMPANIES = ["PSA", "BGS", "CGC"];
+const MASK = "•••";
 const GRADES = ["10", "9.5", "9", "8"];
 
 export default function CardScreen() {
@@ -47,6 +50,7 @@ export default function CardScreen() {
 function CardDetail({ id, category }: { id: string; category: Category }) {
   const prefs = usePrefs();
   const fmt = useMoney();
+  const free = prefs.plan === "free"; // без тарифу: PSA-ціни, порада й колекція закриті замком Pro
   const { data: collection } = useCollection();
   const [price, setPrice] = useState<PriceResponse | null>(null);
   const [loadError, setLoadError] = useState<{ message: string; retry: boolean } | null>(null);
@@ -189,6 +193,8 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
             )}
           </Card>
 
+          {free && <FreeScansCard left={freeScansLeft(prefs)} />}
+
           {sources.length > 0 && (
             <Card>
               <Text style={styles.h3}>{t("Prices by source")}</Text>
@@ -210,11 +216,14 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
 
           {price.graded && Object.keys(price.graded).length > 0 && (
             <Card>
-              <Text style={styles.h3}>{t("Graded prices")}</Text>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <Text style={styles.h3}>{t("Graded prices")}</Text>
+                {free && <UnlockButton tier="pro" from="graded-prices" />}
+              </View>
               {Object.entries(price.graded).map(([g, value]) => (
                 <View key={g} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 4 }}>
                   <Text style={styles.body}>{g}</Text>
-                  <Text style={[styles.body, { fontFamily: fonts.extrabold }]}>{fmt(value, "USD")}</Text>
+                  <Text style={[styles.body, { fontFamily: fonts.extrabold, color: free ? colors.faint : colors.text }]}>{free ? MASK : fmt(value, "USD")}</Text>
                 </View>
               ))}
               {price.graded_source && (
@@ -233,7 +242,11 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
                 p9: P9 * 100,
               })}
             </Text>
-            <Button title={t("Check")} variant="secondary" icon="calculator-outline" onPress={checkGrading} loading={adviceBusy} />
+            {free ? (
+              <Button title={t("Unlock with Pro")} variant="gold" icon="lock-closed" onPress={() => openPaywall("pro", "grade-advice")} />
+            ) : (
+              <Button title={t("Check")} variant="secondary" icon="calculator-outline" onPress={checkGrading} loading={adviceBusy} />
+            )}
             {advice && <Verdict advice={advice} profit={fmt(advice.expected_profit, "USD")} />}
           </Card>
           )}
@@ -259,8 +272,8 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
             )}
             <Button
               title={slab ? t("Add {company} {grade} to collection", { company, grade }) : t("Add to my collection")}
-              icon="add-circle-outline"
-              onPress={add}
+              icon={free ? "lock-closed" : "add-circle-outline"}
+              onPress={free ? () => openPaywall("pro", "collection") : add}
               loading={adding}
             />
             {SHOW_SOON && <Button title={t("Set a price alert")} icon="notifications-outline" variant="secondary" onPress={() => comingSoon(t("Price alerts"))} />}
@@ -293,7 +306,6 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
   );
 }
 
-/** Закладка в шапці: зберегти картку у вішліст. */
 /** Вердикт «грейдити чи ні» — кульмінація картки: тонована плашка, великий висновок і очікуваний прибуток. */
 function Verdict({ advice, profit }: { advice: GradeAdvice; profit: string }) {
   const v = VERDICT[advice.recommendation];
@@ -315,6 +327,21 @@ function Verdict({ advice, profit }: { advice: GradeAdvice; profit: string }) {
   );
 }
 
+/** Без тарифу: скільки безкоштовних сканів лишилось і куди далі — ще скан або trial. */
+function FreeScansCard({ left }: { left: number }) {
+  return (
+    <Card style={{ gap: 10 }}>
+      <Text style={styles.h3}>{left > 0 ? tn(left, "{n} free scan left", "{n} free scans left") : t("That was your last free scan")}</Text>
+      <Text style={styles.muted}>
+        {t("Pro adds unlimited scans, PSA 9 & 10 prices and grading advice. Try it free for 7 days.")}
+      </Text>
+      <Button title={t("Try Pro free")} icon="diamond" variant="gold" onPress={() => openPaywall("pro", "free-scans")} />
+      {left > 0 && <Button title={t("Scan another")} icon="scan" variant="secondary" onPress={() => router.replace("/scan")} />}
+    </Card>
+  );
+}
+
+/** Закладка в шапці: зберегти картку у вішліст. */
 function SaveButton({ card }: { card: CardInfo }) {
   const { items } = useMarks();
   const saved = items.get(card.cardId)?.saved ?? false;

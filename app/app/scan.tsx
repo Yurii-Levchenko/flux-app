@@ -1,4 +1,5 @@
 // Сканер: камера на весь екран з рамкою, затвор, вибір фото з галереї, результат розпізнавання.
+// Без тарифу — 3 безкоштовні скани (лічильник біля затвора), далі затвор і «Scan again» ведуть на пейвол.
 // Тап по кадру — фокус у цю точку (кільце фокуса), щипок — зум: зблизька камера телефона не фокусується,
 // тож краще тримати телефон далі й наблизити.
 import { Ionicons } from "@expo/vector-icons";
@@ -12,7 +13,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError, apiImage, scanCard, warmUp, type PhotoAsset } from "../src/api";
 import { categoryLabel } from "../src/categories";
-import { t, tk } from "../src/i18n";
+import { t, tk, tn } from "../src/i18n";
+import { freeScansLeft, spendFreeScan } from "../src/plans";
+import { usePrefs } from "../src/prefs";
 import { SHOW_SOON, comingSoon, toast } from "../src/toast";
 import type { Candidate, ScanResponse } from "../src/types";
 import { Button, ErrorBox, Loading, Pill, colors, fonts, styles } from "../src/ui";
@@ -48,6 +51,10 @@ export default function ScanScreen() {
   const [autofocus, setAutofocus] = useState<"on" | "off">("off");
   const [focus, setFocus] = useState<{ x: number; y: number; key: number } | null>(null);
   const { width, height } = useWindowDimensions();
+  const prefs = usePrefs();
+  const free = prefs.plan === "free";
+  const scansLeft = freeScansLeft(prefs);
+  const toPaywall = () => router.replace({ pathname: "/pro", params: { from: "scan" } });
 
   useEffect(warmUp, []);
 
@@ -101,12 +108,14 @@ export default function ScanScreen() {
   ).current;
 
   async function run(asset: PhotoAsset) {
+    if (scansLeft <= 0) return toPaywall();
     setPhoto(asset.uri);
     setResult(null);
     setError(null);
     setBusy(true);
     try {
       setResult(await scanCard(asset));
+      spendFreeScan();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t("Could not scan the card. Please try again."));
     } finally {
@@ -115,12 +124,14 @@ export default function ScanScreen() {
   }
 
   async function shoot() {
+    if (scansLeft <= 0) return toPaywall();
     if (!camera.current || busy) return;
     const pic = await camera.current.takePictureAsync({ quality: 0.7 }).catch(() => null);
     if (pic) await run({ uri: pic.uri, mimeType: "image/jpeg", fileName: "card.jpg" });
   }
 
   async function pickPhoto() {
+    if (scansLeft <= 0) return toPaywall();
     const res = await ImagePicker.launchImageLibraryAsync(PICKER_OPTIONS);
     if (!res.canceled && res.assets?.[0]) await run(res.assets[0]);
   }
@@ -186,9 +197,11 @@ export default function ScanScreen() {
 
       {/* Верхня панель */}
       <View style={{ position: "absolute", top: insets.top + 10, left: 16, right: 16, flexDirection: "row", gap: 10 }}>
-        <RoundButton icon="close" label={t("Close scanner")} onPress={() => router.back()} />
+        <RoundButton icon="close" label={t("Close scanner")} onPress={free ? toPaywall : () => router.back()} />
         <RoundButton icon="help" label={t("Scanning tips")} onPress={() => toast(`${t(GAMES)} ${t(TIPS)}`)} />
-        <View style={{ flex: 1 }} />
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+          {free && <Pill label={scansLeft > 0 ? tn(scansLeft, "{n} free scan left", "{n} free scans left") : t("No free scans left")} tone="gold" />}
+        </View>
         {Platform.OS !== "web" && <RoundButton icon={torch ? "flash" : "flash-outline"} label={t("Toggle flash")} onPress={() => setTorch((on) => !on)} />}
       </View>
 
@@ -261,9 +274,7 @@ export default function ScanScreen() {
             >
               <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: colors.gold }} />
             </Pressable>
-            <View style={{ width: 48, alignItems: "center" }}>
-              <Pill label={t("Free")} tone="gold" />
-            </View>
+            <View style={{ width: 48 }} />
           </View>
         </View>
       )}
@@ -286,8 +297,15 @@ export default function ScanScreen() {
             {result && <ScanResult result={result} />}
             {!busy && (
               <View style={{ flexDirection: "row", gap: 10 }}>
-                <Button title={t("Scan again")} icon="scan" variant="gold" onPress={reset} style={{ flex: 1 }} />
-                <Button title={t("Photos")} icon="images-outline" variant="secondary" onPress={pickPhoto} style={{ flex: 1 }} />
+                {scansLeft > 0 ? (
+                  <>
+                    <Button title={t("Scan again")} icon="scan" variant="gold" onPress={reset} style={{ flex: 1 }} />
+                    <Button title={t("Photos")} icon="images-outline" variant="secondary" onPress={pickPhoto} style={{ flex: 1 }} />
+                  </>
+                ) : (
+                  // Останній безкоштовний скан: картки зверху ще можна відкрити, а новий скан — уже з тарифом.
+                  <Button title={t("Unlock unlimited scans")} icon="diamond" variant="gold" onPress={toPaywall} style={{ flex: 1 }} />
+                )}
               </View>
             )}
           </ScrollView>

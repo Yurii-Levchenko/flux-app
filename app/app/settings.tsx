@@ -6,6 +6,7 @@ import { Pressable, ScrollView, Share, Text, View } from "react-native";
 
 import { Logo } from "../src/brand";
 import { t, type LangPref } from "../src/i18n";
+import { planSummary } from "../src/plans";
 import { setPref, usePrefs, type ThemePref } from "../src/prefs";
 import { rememberRoute } from "../src/themeRoute";
 import { useSession } from "../src/supabase";
@@ -49,6 +50,7 @@ function setLanguage(language: LangPref) {
 export default function Settings() {
   const prefs = usePrefs();
   const session = useSession();
+  const plan = planSummary(prefs.plan, t("Plans"));
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -72,14 +74,12 @@ export default function Settings() {
           <Ionicons name="diamond" size={20} color={colors.gold} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.h3}>Mintbinder Pro · Trader</Text>
-          <Text style={styles.muted}>
-            {t("Unlimited scans, price history")}
-          </Text>
+          <Text style={styles.h3}>{plan.title}</Text>
+          <Text style={styles.muted}>{plan.text}</Text>
         </View>
         <View
           style={{
-            backgroundColor: colors.gold,
+            backgroundColor: plan.cta ? colors.gold : colors.surfaceAlt,
             borderRadius: 999,
             paddingHorizontal: 14,
             paddingVertical: 8,
@@ -87,9 +87,9 @@ export default function Settings() {
         >
           <Text
             numberOfLines={1}
-            style={{ fontFamily: fonts.extrabold, color: "#122F5F" }}
+            style={{ fontFamily: fonts.extrabold, color: plan.cta ? "#122F5F" : colors.text }}
           >
-            {t("Plans")}
+            {plan.cta ?? t("Active")}
           </Text>
         </View>
       </Pressable>

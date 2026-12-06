@@ -4,7 +4,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Link, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
 import { reloadAccountData } from "./accountData";
 import { claimDevice } from "./api";
@@ -30,15 +30,19 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Помилки полів — під самим полем, щоб форма не стрибала і було видно, що виправити.
+  const [fieldError, setFieldError] = useState<{ email?: string; password?: string }>({});
+  const [showPassword, setShowPassword] = useState(false);
   const [checkEmail, setCheckEmail] = useState(false);
 
   async function submit() {
     const address = email.trim().toLowerCase();
-    if (!/^\S+@\S+\.\S+$/.test(address)) return setError(t("Enter a valid email."));
-    if (password.length < (signup ? MIN_PASSWORD : 1)) {
-      return setError(signup ? t("Password must be at least {n} characters.", { n: MIN_PASSWORD }) : t("Enter your password."));
-    }
     setError(null);
+    if (!/^\S+@\S+\.\S+$/.test(address)) return setFieldError({ email: t("Enter a valid email.") });
+    if (password.length < (signup ? MIN_PASSWORD : 1)) {
+      return setFieldError({ password: signup ? t("Password must be at least {n} characters.", { n: MIN_PASSWORD }) : t("Enter your password.") });
+    }
+    setFieldError({});
     setBusy(true);
     try {
       const { data, error: authError } = signup
@@ -97,7 +101,6 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
       {reason && <ReasonBanner reason={reason} />}
       {signup && <Perks />}
-      {error && <ErrorBox message={error} />}
 
       <View style={styles.card}>
         <Text style={styles.muted}>{t("Email")}</Text>
@@ -105,27 +108,59 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           style={styles.input}
           placeholderTextColor={colors.faint}
           value={email}
-          onChangeText={setEmail}
+          onChangeText={(v) => {
+            setEmail(v);
+            if (fieldError.email) setFieldError({});
+          }}
           placeholder="you@example.com"
           autoCapitalize="none"
           autoComplete="email"
           keyboardType="email-address"
           textContentType="emailAddress"
         />
+        {fieldError.email && <FieldError text={fieldError.email} />}
         <Text style={[styles.muted, { marginTop: 6 }]}>{t("Password")}</Text>
-        <TextInput
-          style={styles.input}
-          placeholderTextColor={colors.faint}
-          value={password}
-          onChangeText={setPassword}
-          placeholder={signup ? t("At least {n} characters", { n: MIN_PASSWORD }) : t("Your password")}
-          secureTextEntry
-          autoComplete={signup ? "new-password" : "current-password"}
-          textContentType={signup ? "newPassword" : "password"}
-          onSubmitEditing={submit}
-        />
+        <View style={{ justifyContent: "center" }}>
+          <TextInput
+            style={[styles.input, { paddingRight: 48 }]}
+            placeholderTextColor={colors.faint}
+            value={password}
+            onChangeText={(v) => {
+              setPassword(v);
+              if (fieldError.password) setFieldError({});
+            }}
+            placeholder={signup ? t("At least {n} characters", { n: MIN_PASSWORD }) : t("Your password")}
+            secureTextEntry={!showPassword}
+            autoComplete={signup ? "new-password" : "current-password"}
+            textContentType={signup ? "newPassword" : "password"}
+            onSubmitEditing={submit}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={showPassword ? t("Hide password") : t("Show password")}
+            onPress={() => setShowPassword((v) => !v)}
+            hitSlop={8}
+            style={{ position: "absolute", right: 12, padding: 4 }}
+          >
+            <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={20} color={colors.muted} />
+          </Pressable>
+        </View>
+        {fieldError.password && <FieldError text={fieldError.password} />}
       </View>
+      {error && <ErrorBox message={error} />}
       <Button title={signup ? t("Create account") : t("Log in")} variant={signup ? "gold" : "primary"} onPress={submit} loading={busy} />
+      {signup && (
+        <Text style={[styles.muted, { textAlign: "center", fontSize: 12, lineHeight: 18 }]}>
+          {t("By creating an account, you accept:")}{" "}
+          <Text style={{ color: colors.navy, fontFamily: fonts.bold }} onPress={() => router.push("/terms")}>
+            {t("Terms of Use")}
+          </Text>
+          {" · "}
+          <Text style={{ color: colors.navy, fontFamily: fonts.bold }} onPress={() => router.push("/privacy")}>
+            {t("Privacy Policy")}
+          </Text>
+        </Text>
+      )}
 
       {signup ? (
         <Link href={{ pathname: "/login", params }} replace style={{ color: colors.navy, textAlign: "center", padding: 8, fontFamily: fonts.bold }}>
@@ -144,6 +179,15 @@ function finish(reason: AuthReason | null) {
   if (next) router.replace(next);
   else if (reason && router.canGoBack()) router.back();
   else router.replace("/profile");
+}
+
+function FieldError({ text }: { text: string }) {
+  return (
+    <View accessibilityRole="alert" style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
+      <Ionicons name="alert-circle" size={15} color={colors.danger} />
+      <Text style={[styles.muted, { color: colors.danger, flex: 1 }]}>{text}</Text>
+    </View>
+  );
 }
 
 function Badge({ icon }: { icon: IconName }) {

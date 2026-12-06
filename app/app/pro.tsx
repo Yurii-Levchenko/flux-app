@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Logo } from "../src/brand";
 import { locale, t, tk } from "../src/i18n";
+import { cancelPlace } from "../src/plans";
 import { setPref, usePrefs } from "../src/prefs";
 import { comingSoon, toast } from "../src/toast";
 import { Button, colors, fonts, styles, type IconName } from "../src/ui";
@@ -147,8 +148,8 @@ export default function Pro() {
         />
         <Text style={{ color: colors.steel, fontFamily: fonts.semibold, fontSize: 12, textAlign: "center" }}>
           {period === "year"
-            ? t("Free for 7 days, then {price} per year. Renews automatically, cancel anytime in your App Store settings.", { price: money(p.year) })
-            : t("{price} per month. Renews automatically, cancel anytime in your App Store settings.", { price: money(p.month) })}
+            ? t("Free for 7 days, then {price} per year. Renews automatically, cancel anytime in {place}.", { price: money(p.year), place: cancelPlace() })
+            : t("{price} per month. Renews automatically, cancel anytime in {place}.", { price: money(p.month), place: cancelPlace() })}
         </Text>
         {afterOnboarding && (
           <Pressable accessibilityRole="button" onPress={close} hitSlop={8} style={{ alignSelf: "center", paddingVertical: 4 }}>

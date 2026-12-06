@@ -7,12 +7,13 @@ import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable,
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError, getChat, getMessages, leaveChat, markChatRead, sendMessage } from "../../src/api";
+import { askToSignIn } from "../../src/authGate";
 import { refreshUnreadChats } from "../../src/chats";
 import { locale, t, tn } from "../../src/i18n";
 import { Avatar, ChatAvatar } from "../../src/people";
 import { toast } from "../../src/toast";
 import type { Chat, ChatMessage } from "../../src/types";
-import { ErrorBox, HeaderAction, IconButton, Loading, colors, confirmAction, fonts, isDark, styles } from "../../src/ui";
+import { Button, ErrorBox, HeaderAction, IconButton, Loading, colors, confirmAction, fonts, isDark, styles } from "../../src/ui";
 
 const POLL_MS = 4000;
 
@@ -68,6 +69,7 @@ export default function ChatScreen() {
   const [hasMore, setHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false); // 404: повтор не допоможе — ведемо до списку чатів
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const lastId = useRef(0);
@@ -96,7 +98,13 @@ export default function ChatScreen() {
         setHasMore(page.has_more);
         read();
       },
-      (e) => setError(e instanceof ApiError && e.status === 404 ? t("This chat doesn't exist or you left it.") : t("Couldn't load the chat.")),
+      (e) => {
+        // Посилання на чат відкрив гість — показуємо вхід з поясненням, а не «не вдалося завантажити».
+        if (e instanceof ApiError && e.code === "account_required") return askToSignIn("chats", { replace: true });
+        const gone = e instanceof ApiError && e.status === 404;
+        setMissing(gone);
+        setError(gone ? t("This chat doesn't exist or you left it.") : t("Couldn't load the chat."));
+      },
     );
   }, [id, append, read]);
   useFocusEffect(load);
@@ -189,7 +197,8 @@ export default function ChatScreen() {
     return (
       <View style={[styles.screen, styles.content]}>
         {header}
-        <ErrorBox message={error} onRetry={load} />
+        <ErrorBox message={error} onRetry={missing ? undefined : load} />
+        {missing && <Button title={t("All chats")} variant="secondary" icon="chatbubbles-outline" onPress={() => router.replace("/chats")} />}
       </View>
     );
   if (!chat || !messages) return <Loading />;
@@ -198,6 +207,8 @@ export default function ChatScreen() {
   return (
     <KeyboardAvoidingView style={[styles.screen, { flex: 1 }]} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={insets.top + 44}>
       {header}
+      {/* На широкому екрані (браузер на комп'ютері) чат — колонкою, як решта екранів, а не на всю ширину. */}
+      <View style={{ flex: 1, width: "100%", maxWidth: 640, alignSelf: "center" }}>
       <FlatList
         inverted
         data={newestFirst}
@@ -273,6 +284,7 @@ export default function ChatScreen() {
         >
           {sending ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name="arrow-up" size={22} color="#FFFFFF" />}
         </Pressable>
+      </View>
       </View>
     </KeyboardAvoidingView>
   );

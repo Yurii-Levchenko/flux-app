@@ -58,6 +58,9 @@ export function BottomNav({ active, onTab }: { active: TabName | null; onTab: (n
             width: "94%",
             maxWidth: 520,
             shadowOpacity: 0.12,
+            // Рамка — щоб у темній темі панель не зливалася з картками під нею (графік виглядав «поверх» панелі).
+            borderWidth: 1,
+            borderColor: colors.border,
           },
         ]}
       >

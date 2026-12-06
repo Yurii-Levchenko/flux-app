@@ -37,7 +37,6 @@ export const ukCards: Record<string, string> = {
   "Trade nights, tournaments, card shows": "Вечори обміну, турніри, виставки карток",
   "Pokémon, trainers, artists": "Покемони, тренери, художники",
   "Get pinged on price moves": "Дізнавайся про зміни цін",
-  "Unlimited scans, PSA prices, price history": "Безлімітні сканування, ціни PSA, історія цін",
   "Try Pro": "Спробувати Pro",
 
   // Колекція (app/(tabs)/collection.tsx)
@@ -196,7 +195,8 @@ export const ukCards: Record<string, string> = {
   "Saved. Find it in Collection → Saved.": "Збережено. Шукай у «Колекція» → «Збережені».",
   "Couldn't save the card.": "Не вдалося зберегти картку.",
   "Tags": "Теги",
-  "Friends see these on your profile": "Друзі бачать їх у твоєму профілі",
+  "Shown on your public profile": "Видно у твоєму публічному профілі",
+  "Log in to show them on your profile": "Увійди, щоб показати їх у профілі",
   "Couldn't update tags.": "Не вдалося оновити теги.",
 
   // Теги (src/marks.ts) — фіксований набір, на сервері зберігаються value

@@ -78,6 +78,7 @@ export default function EventScreen() {
   const [event, setEvent] = useState<EventDetail | null>(null);
   const [me, setMe] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false); // 404: повтор не допоможе — пропонуємо інші івенти
   const [busy, setBusy] = useState<Rsvp | "delete" | null>(null);
   const [register, setRegister] = useState(false);
   const [more, setMore] = useState(false);
@@ -86,7 +87,11 @@ export default function EventScreen() {
 
   const load = useCallback(() => {
     setError(null);
-    getEvent(id).then(setEvent, (e) => setError(e instanceof ApiError && e.status === 404 ? t("This event doesn't exist or is private.") : t("Couldn't load the event.")));
+    getEvent(id).then(setEvent, (e) => {
+      const gone = e instanceof ApiError && e.status === 404;
+      setMissing(gone);
+      setError(gone ? t("This event doesn't exist or is private.") : t("Couldn't load the event."));
+    });
     if (session) getMyProfile().then(setMe, () => undefined);
   }, [id, session]);
   useFocusEffect(load);
@@ -149,7 +154,8 @@ export default function EventScreen() {
   if (error) {
     return (
       <View style={[styles.screen, styles.content]}>
-        <ErrorBox message={error} onRetry={load} />
+        <ErrorBox message={error} onRetry={missing ? undefined : load} />
+        {missing && <Button title={t("See all events")} variant="secondary" icon="calendar" onPress={() => router.replace("/events")} />}
       </View>
     );
   }

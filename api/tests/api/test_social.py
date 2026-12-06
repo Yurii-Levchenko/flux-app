@@ -21,7 +21,8 @@ def test_profile_created_on_first_request(client: TestClient) -> None:
     assert r.status_code == 200
     body = r.json()
     assert body["handle"].startswith("collector")
-    assert body["display_name"] == "Collector"
+    # Ім'я з тими ж цифрами, що й нік: нових людей можна розрізнити.
+    assert body["display_name"] == "Collector " + body["handle"].removeprefix("collector")
     assert client.get("/me/profile", headers=ALICE).json() == body  # той самий профіль
 
 

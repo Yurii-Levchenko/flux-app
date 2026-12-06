@@ -55,6 +55,14 @@ function variantLabel(v: string): string {
   return VARIANTS[v] ? t(VARIANTS[v]) : v;
 }
 
+
+/** «TCGdex (SV9 #033)» — фото того самого арту з іншого випуску; старий формат кешу «TCGdex · same art, SV9 #033» теж розуміємо. */
+function photoCredit(source: string): string {
+  const m = source.match(/^(.+?) (?:\((.+)\)|· same art, (.+))$/);
+  if (!m) return t("Photo: {source}", { source });
+  return t("Photo of the same art from {print}, {source}", { print: m[2] ?? m[3], source: m[1] });
+}
+
 export default function CardScreen() {
   // lang=ja лишився в посиланнях на японські картки: ціну й дані для них бекенд бере з японського TCGdex.
   const { id, category } = useLocalSearchParams<{ id: string; category?: string }>();
@@ -216,7 +224,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
               <Text style={styles.muted}>{t("No market sales for this card yet.")}</Text>
             )}
             {price.image && price.image_source ? (
-              <Text style={[styles.muted, { fontSize: 11 }]}>{t("Photo: {source}", { source: price.image_source })}</Text>
+              <Text style={[styles.muted, { fontSize: 11 }]}>{photoCredit(price.image_source)}</Text>
             ) : null}
           </Card>
 

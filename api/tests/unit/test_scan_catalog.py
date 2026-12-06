@@ -214,7 +214,7 @@ class TestCardSightScan:
             reading("sports", "Victor Wembanyama", "#2", year=2023, set_name="Prizm Draft Picks")
         )
         assert [c.id for c in found] == ["base", "refractor", "other-year", "triple"]
-        assert found[0].set_name == "2023 Panini Prizm Draft Picks · Base Set"
+        assert found[0].set_name == "2023 Panini Prizm Draft Picks, Base Set"
         assert found[0].image == "/images/sports/base"
         assert found[1].image == "/images/sports/refractor"  # не перевіряємо наперед — заглушка в застосунку
         assert {c.category for c in found} == {"sports"}

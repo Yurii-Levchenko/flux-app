@@ -130,7 +130,7 @@ class CardSightCatalog:
                 category="sports",
                 name=c.get("name") or c["id"],
                 number=c.get("number"),
-                set_name=" · ".join(
+                set_name=", ".join(
                     p for p in (release_name(c.get("releaseYear"), c.get("releaseName")), c.get("setName")) if p
                 )
                 or None,

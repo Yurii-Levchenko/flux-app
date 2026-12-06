@@ -6,8 +6,8 @@ import { tk } from "./i18n";
 import { colors, fonts, isDark } from "./ui";
 
 // Кольори словесного знака на світлому тлі (з брендбуку).
-const BRAND_NAVY = "#001A44";
-const BRAND_BLUE = "#1F5AEA";
+const BRAND_NAVY = "#01153E";
+const BRAND_BLUE = "#0B4DE7";
 
 /** Іконка темно-синя: на темному тлі без рамки її край губиться. */
 const darkEdge = () => (isDark ? { borderWidth: 1, borderColor: colors.border } : null);

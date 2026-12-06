@@ -41,7 +41,7 @@ const PERKS: Record<Tier, Perk[]> = {
     { icon: "albums", title: tk("Your collection, valued daily"), text: tk("Add cards raw or graded and watch the total") },
     { icon: "notifications", title: tk("Price alerts"), text: tk("We ping you on real moves, never fake timers"), soon: true },
     { icon: "book", title: tk("Unlimited binders"), text: tk("Organize cards the way you do at home"), soon: true },
-    { icon: "download", title: tk("Export your collection"), text: tk("CSV for insurance or resale"), soon: true },
+    { icon: "download", title: tk("Export your collection"), text: tk("CSV or JSON, for insurance or resale") },
   ],
   trader: [
     { icon: "diamond", title: tk("Everything in Basic"), text: tk("Unlimited scans, PSA prices, grading advice") },

@@ -154,6 +154,20 @@ export const addToPortfolio = (cardId: string, opts: AddOptions = {}) =>
     }),
   });
 
+/** Рядок з файлу імпорту — як є (кількість, варіант, грейд), без перетворень addToPortfolio. */
+export type ImportRow = {
+  card_id: string;
+  category: Category;
+  quantity: number;
+  condition: "raw" | "graded";
+  grade_company: string | null;
+  grade: string | null;
+  variant: string | null;
+  purchase_price: number | null;
+};
+
+export const importPortfolioItem = (row: ImportRow) => request<PortfolioItem>("/portfolio", { method: "POST", ...json(row) });
+
 export const removeFromPortfolio = (itemId: number) =>
   request<void>(`/portfolio/${itemId}`, { method: "DELETE" });
 

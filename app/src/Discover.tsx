@@ -65,7 +65,7 @@ export function CityCard({ city, width = 160 }: { city: CityCount; width?: numbe
         <Ionicons name="business" size={16} color="#FFFFFF" />
       </View>
       <View>
-        <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 20 }} numberOfLines={1}>
+        <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 20 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
           {cityName(city.city)}
         </Text>
         <Text style={{ color: "#FFFFFF", fontFamily: fonts.semibold, fontSize: 12 }}>

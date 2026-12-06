@@ -69,7 +69,7 @@ export default function Home() {
               </View>
             </Pressable>
 
-            <SectionHeader title={t("✨ Fresh Catch")} onSeeAll={() => router.push("/collection")} />
+            <SectionHeader title={t("Fresh Catch")} onSeeAll={() => router.push("/collection")} />
             <CardGrid
               layout="3"
               cards={items.slice(0, 6).map(portfolioTile)}
@@ -86,8 +86,8 @@ export default function Home() {
         )}
 
         <Text style={[styles.h2, { marginTop: 8 }]}>{t("Explore")}</Text>
-        <Pressable onPress={() => router.push("/events")} style={({ pressed }) => [styles.card, { flexDirection: "row", alignItems: "center", gap: 12 }, pressed && { opacity: 0.85 }]}>
-          <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: "#E0584A", alignItems: "center", justifyContent: "center" }}>
+        <Pressable accessibilityRole="button" onPress={() => router.push("/events")} style={({ pressed }) => [styles.card, { flexDirection: "row", alignItems: "center", gap: 12 }, pressed && { opacity: 0.85 }]}>
+          <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: colors.hero, alignItems: "center", justifyContent: "center" }}>
             <Ionicons name="calendar" size={20} color="#FFFFFF" />
           </View>
           <View style={{ flex: 1 }}>
@@ -103,7 +103,7 @@ export default function Home() {
           </View>
         ) : (
           // Без Alerts одна плитка на всю ширину виглядає порожньою — показуємо Atlas рядком, як Events.
-          <Pressable onPress={() => router.push("/atlas")} style={({ pressed }) => [styles.card, { flexDirection: "row", alignItems: "center", gap: 12 }, pressed && { opacity: 0.85 }]}>
+          <Pressable accessibilityRole="button" onPress={() => router.push("/atlas")} style={({ pressed }) => [styles.card, { flexDirection: "row", alignItems: "center", gap: 12 }, pressed && { opacity: 0.85 }]}>
             <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: colors.blue, alignItems: "center", justifyContent: "center" }}>
               <Ionicons name="planet-outline" size={20} color="#FFFFFF" />
             </View>
@@ -115,7 +115,7 @@ export default function Home() {
           </Pressable>
         )}
 
-        <Pressable onPress={() => router.push("/pro")} style={[styles.card, { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.creamSoft }]}>
+        <Pressable accessibilityRole="button" onPress={() => router.push("/pro")} style={[styles.card, { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.creamSoft }]}>
           <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: colors.hero, alignItems: "center", justifyContent: "center" }}>
             <Ionicons name="diamond" size={20} color={colors.gold} />
           </View>
@@ -134,7 +134,7 @@ export default function Home() {
 
 function Tile({ icon, tint, title, text, onPress }: { icon: IconName; tint: string; title: string; text: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.card, { flex: 1, gap: 8 }, pressed && { opacity: 0.85 }]}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.card, { flex: 1, gap: 8 }, pressed && { opacity: 0.85 }]}>
       <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: tint, alignItems: "center", justifyContent: "center" }}>
         <Ionicons name={icon} size={19} color="#FFFFFF" />
       </View>

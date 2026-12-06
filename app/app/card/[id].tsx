@@ -28,10 +28,11 @@ const P10 = 0.3;
 const P9 = 0.5;
 const GRADING_FEE = 25;
 
+// Колір беремо в рендері: `colors` міняється з темою, а константа модуля застигла б у світлій палітрі.
 const VERDICT = {
-  grade: { label: tk("Worth grading"), color: colors.up, icon: "checkmark-circle" },
-  borderline: { label: tk("Borderline"), color: colors.warn, icon: "remove-circle" },
-  dont_grade: { label: tk("Not worth grading"), color: colors.danger, icon: "close-circle" },
+  grade: { label: tk("Worth grading"), tone: "up", icon: "checkmark-circle" },
+  borderline: { label: tk("Borderline"), tone: "warn", icon: "remove-circle" },
+  dont_grade: { label: tk("Not worth grading"), tone: "danger", icon: "close-circle" },
 } as const;
 
 const COMPANIES = ["PSA", "BGS", "CGC"];
@@ -48,7 +49,6 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
   const fmt = useMoney();
   const { data: collection } = useCollection();
   const [price, setPrice] = useState<PriceResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<{ message: string; retry: boolean } | null>(null);
   const [advice, setAdvice] = useState<GradeAdvice | null>(null);
   const [adviceBusy, setAdviceBusy] = useState(false);
@@ -94,12 +94,11 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
 
   async function checkGrading() {
     if (!canAdvise) return;
-    setError(null);
     setAdviceBusy(true);
     try {
       setAdvice(await getGradeAdvice({ card_id: id, category, p10: P10, p9: P9, grading_fee: GRADING_FEE }));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t("Could not get a grading tip."));
+      toast(e instanceof ApiError ? e.message : t("Could not get a grading tip."));
     } finally {
       setAdviceBusy(false);
     }
@@ -113,7 +112,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
       toast(slab ? t("Fresh Catch! Added as {company} {grade}.", { company, grade }) : t("Fresh Catch! Added to your collection."));
       setSlab(false);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t("Could not add the card."));
+      toast(e instanceof ApiError ? e.message : t("Could not add the card."));
     } finally {
       setAdding(false);
     }
@@ -136,7 +135,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
       await refreshCollection();
       toast(t("Removed from your collection."));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : t("Could not remove the card."));
+      toast(e instanceof ApiError ? e.message : t("Could not remove the card."));
     }
   }
 
@@ -146,13 +145,17 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Stack.Screen options={{ title: price?.name ?? t("Card"), headerRight: () => (info ? <HeaderAction><SaveButton card={info} /></HeaderAction> : null) }} />
       {loadError && <ErrorBox message={loadError.message} onRetry={loadError.retry ? load : undefined} />}
-      {error && <ErrorBox message={error} />}
 
       {price && (
         <>
           <View style={{ alignItems: "center", paddingVertical: 8 }}>
             {image ? (
-              <Image source={{ uri: image }} style={[{ width: 230, height: 321, borderRadius: 14 }, styles.shadow]} contentFit={category === "pokemon" ? "cover" : "contain"} transition={200} />
+              <Image
+                source={{ uri: image }}
+                style={[{ width: 230, height: 321, borderRadius: 14 }, category === "pokemon" && { backgroundColor: colors.surfaceAlt }, styles.shadow]}
+                contentFit={category === "pokemon" ? "cover" : "contain"}
+                transition={200}
+              />
             ) : (
               // Джерело без фото (One Piece, Magic, Yu-Gi-Oh!, Lorcana — JustTCG): заглушка з назвою і номером.
               <View
@@ -205,9 +208,6 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
             </Card>
           )}
 
-          <MarketSpread raw={price.raw} />
-          {category === "pokemon" && <PriceHistory cardId={id} trend={price.trend} />}
-
           {price.graded && Object.keys(price.graded).length > 0 && (
             <Card>
               <Text style={styles.h3}>{t("Graded prices")}</Text>
@@ -221,6 +221,21 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
                 <Text style={[styles.muted, { fontSize: 11 }]}>{t("Source: {source} · based on eBay sales", { source: price.graded_source })}</Text>
               )}
             </Card>
+          )}
+
+          {canAdvise && (
+          <Card style={{ gap: 10 }}>
+            <Text style={styles.h3}>{t("Should I grade it?")}</Text>
+            <Text style={styles.muted}>
+              {t("We use the PSA 9 and PSA 10 prices above, a ${fee} fee and typical odds: PSA 10 — {p10}%, PSA 9 — {p9}%.", {
+                fee: GRADING_FEE,
+                p10: P10 * 100,
+                p9: P9 * 100,
+              })}
+            </Text>
+            <Button title={t("Check")} variant="secondary" icon="calculator-outline" onPress={checkGrading} loading={adviceBusy} />
+            {advice && <Verdict advice={advice} profit={fmt(advice.expected_profit, "USD")} />}
+          </Card>
           )}
 
           <Card style={{ gap: 10 }}>
@@ -268,30 +283,9 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
             </Card>
           )}
 
-          {canAdvise && (
-          <Card style={{ gap: 10 }}>
-            <Text style={styles.h3}>{t("Should I grade it?")}</Text>
-            <Text style={styles.muted}>
-              {t("We use the PSA 9 and PSA 10 prices above, a ${fee} fee and typical odds: PSA 10 — {p10}%, PSA 9 — {p9}%.", {
-                fee: GRADING_FEE,
-                p10: P10 * 100,
-                p9: P9 * 100,
-              })}
-            </Text>
-            <Button title={t("Check")} variant="secondary" icon="calculator-outline" onPress={checkGrading} loading={adviceBusy} />
-            {advice && (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: colors.surfaceAlt, borderRadius: 14, padding: 12 }}>
-                <Ionicons name={VERDICT[advice.recommendation].icon} size={28} color={VERDICT[advice.recommendation].color} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.h3, { color: VERDICT[advice.recommendation].color }]}>{t(VERDICT[advice.recommendation].label)}</Text>
-                  <Text style={styles.muted}>
-                    {t("Expected profit {profit} · ROI {roi}%", { profit: fmt(advice.expected_profit, "USD"), roi: Math.round(advice.roi * 100) })}
-                  </Text>
-                </View>
-              </View>
-            )}
-          </Card>
-          )}
+          {/* Заблоковані Trader-блоки — після основних дій, щоб не відсували ціну PSA, пораду й «Add». */}
+          <MarketSpread raw={price.raw} />
+          {category === "pokemon" && <PriceHistory cardId={id} trend={price.trend} />}
           {/* price.notes — службові примітки бекенду (українською, для розробників), користувачу не показуємо. */}
         </>
       )}
@@ -300,6 +294,27 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
 }
 
 /** Закладка в шапці: зберегти картку у вішліст. */
+/** Вердикт «грейдити чи ні» — кульмінація картки: тонована плашка, великий висновок і очікуваний прибуток. */
+function Verdict({ advice, profit }: { advice: GradeAdvice; profit: string }) {
+  const v = VERDICT[advice.recommendation];
+  const tone = {
+    up: { fg: colors.up, bg: colors.upSoft },
+    warn: { fg: colors.warn, bg: colors.creamSoft },
+    danger: { fg: colors.danger, bg: colors.dangerSoft },
+  }[v.tone];
+  return (
+    <View accessibilityRole="summary" style={{ flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: tone.bg, borderRadius: 16, padding: 14 }}>
+      <Ionicons name={v.icon} size={40} color={tone.fg} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[styles.h2, { color: tone.fg }]}>{t(v.label)}</Text>
+        <Text style={[styles.body, { color: colors.text }]}>
+          {t("Expected profit {profit} · ROI {roi}%", { profit, roi: Math.round(advice.roi * 100) })}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 function SaveButton({ card }: { card: CardInfo }) {
   const { items } = useMarks();
   const saved = items.get(card.cardId)?.saved ?? false;

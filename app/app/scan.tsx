@@ -297,7 +297,7 @@ export default function ScanScreen() {
 }
 
 const TIPS = tk(
-  "Tips: lay the card on a plain dark surface and avoid glare on holo cards. If the photo is blurry, hold the phone a bit farther (15–20 cm), pinch to zoom in and tap the card to focus.",
+  "Tips: lay the card on a plain dark surface and avoid glare on holo cards. If the photo is blurry, hold the phone a bit farther (6–8 in), pinch to zoom in and tap the card to focus.",
 );
 
 function ScanResult({ result }: { result: ScanResponse }) {

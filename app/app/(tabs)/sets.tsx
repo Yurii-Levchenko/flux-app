@@ -1,7 +1,6 @@
 // Sets: ряд категорій (Pokémon, One Piece, Magic, Yu-Gi-Oh!, Lorcana, спорт). Pokémon — усі сети TCGdex (англійські або
 // японські), прогрес збору, фільтри за серією, сортування, приховування промо. Пошук — спершу сети, нижче картки
 // з такою назвою (з назвою свого сету): можна ввести «Charizard» і перейти до потрібного сету чи картки. Інші категорії — з нашого бекенду (CatalogSets).
-import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
@@ -200,9 +199,10 @@ export default function Sets() {
           value={tab}
           onChange={setTab}
           options={[
-            { value: "saved", label: tc("sets", "Saved") },
-            { value: "progress", label: t("In progress") },
+            // «All» — вкладка за замовчуванням, тож вона перша.
             { value: "all", label: t("All") },
+            { value: "progress", label: t("In progress") },
+            { value: "saved", label: tc("sets", "Saved") },
             { value: "done", label: t("Done") },
           ]}
         />
@@ -211,8 +211,7 @@ export default function Sets() {
 
         {sets && filtered.length === 0 && tab === "progress" && (
           <EmptyState art="set" title={t("No set started")} text={t("Add a card from any set and track how close you are to completing it.")}>
-            <Button title={t("Track a set")} icon="flag-outline" onPress={() => router.push("/scan")} variant="gold" />
-            <Button title={t("Browse all sets")} icon="grid-outline" variant="secondary" onPress={() => setTab("all")} />
+            <Button title={t("Browse all sets")} icon="grid-outline" onPress={() => setTab("all")} />
           </EmptyState>
         )}
         {sets && filtered.length === 0 && tab === "saved" && (

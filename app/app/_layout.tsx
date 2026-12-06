@@ -1,6 +1,7 @@
 // Кореневий стек: вкладки + екрани поверх них (картка, сет, сканер, івенти, налаштування, акаунт).
 // Тут же: тема (світла / темна / як у системі), мова (англійська / українська) і онбординг при першому запуску,
 // після якого один раз показуємо пейвол Pro (його можна закрити й користуватися безкоштовно).
+import { Ionicons } from "@expo/vector-icons";
 import {
   Nunito_400Regular,
   Nunito_600SemiBold,
@@ -29,7 +30,8 @@ import "../src/accountData"; // слухач виходу з акаунта: п�
 export const unstable_settings = { initialRouteName: "(tabs)" };
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({ Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black });
+  // Шрифт іконок вантажимо разом із Nunito: інакше на першому відкритті кнопки ~1 с порожні кружечки.
+  const [fontsLoaded] = useFonts({ ...Ionicons.font, Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black });
   const [ready, setReady] = useState(prefsLoaded());
   const prefs = usePrefs();
   const system = useColorScheme();

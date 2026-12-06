@@ -1,5 +1,6 @@
 // Експорт колекції в CSV / JSON (страховка, перепродаж, перенесення) і імпорт назад з такого ж файлу.
 // Ціни — у USD, як їх зберігає бекенд; у файлі це видно з назв колонок.
+import * as DocumentPicker from "expo-document-picker";
 import * as Sharing from "expo-sharing";
 import { File, Paths } from "expo-file-system";
 import { Platform } from "react-native";
@@ -216,7 +217,11 @@ export async function pickImportFile(): Promise<string | null> {
       input.click();
     });
   }
-  const picked = await File.pickFileAsync({ mimeTypes: ["text/csv", "text/comma-separated-values", "application/json", "text/plain"] });
-  if (picked.canceled) return null;
-  return picked.result.text();
+  // DocumentPicker, а не File.pickFileAsync: у Expo Go на iOS той не показував вікно і проміс висів назавжди.
+  const picked = await DocumentPicker.getDocumentAsync({
+    type: ["text/csv", "text/comma-separated-values", "application/json", "text/plain", "public.comma-separated-values-text"],
+    copyToCacheDirectory: true,
+  });
+  if (picked.canceled || !picked.assets?.[0]) return null;
+  return new File(picked.assets[0].uri).text();
 }

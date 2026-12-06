@@ -61,10 +61,16 @@ function CollectionData() {
 
   async function importFile() {
     if (busy) return;
+    // «Імпортуємо…» — лише після вибору файлу: закритий чи завислий системний вибір не блокує рядок.
+    let text: string | null;
+    try {
+      text = await pickImportFile();
+    } catch {
+      return toast(t("Couldn't import the file. Try again in a moment."));
+    }
+    if (text == null) return;
     setBusy("import");
     try {
-      const text = await pickImportFile();
-      if (text == null) return;
       let parsed: ReturnType<typeof parseImport>;
       try {
         parsed = parseImport(text);

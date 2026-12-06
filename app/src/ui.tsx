@@ -32,7 +32,7 @@ const light = {
   blueSoft: "#E6EEFC",
   steel: "#87AEC2",
   gold: "#F6C868",
-  goldDark: "#C9952B",
+  goldDark: "#8A6614", // текст «золотом» на світлому: #C9952B мав 2,5:1, цей — ≥4,5:1 (AA)
   cream: "#F0DD9B",
   creamSoft: "#FBF3DA",
   bg: "#FBF8F1",
@@ -41,14 +41,14 @@ const light = {
   raised: "#FFFFFF", // активний сегмент: світліший за доріжку surfaceAlt
   text: "#14223D",
   muted: "#5E6B80",
-  faint: "#9AA5B5",
+  faint: "#6B778B", // було #9AA5B5 (2,4:1) — підписи й плейсхолдери не читались
   border: "#E8E1D2",
-  up: "#2F9E6E",
+  up: "#1F7A52", // AA і як текст на upSoft, і під білим текстом
   upSoft: "#E3F4EC",
   down: "#D0453B",
   danger: "#C0392B",
   dangerSoft: "#FDECEA",
-  warn: "#B7791F",
+  warn: "#9A6412",
   ghostBg: "#FAF7EF",
   ghostBorder: "#D9D1BE",
   overlay: "rgba(18,47,95,0.35)",
@@ -75,7 +75,7 @@ const dark: Palette = {
   raised: "#30416A",
   text: "#EDF1F9",
   muted: "#A4AFC3",
-  faint: "#6C7891",
+  faint: "#7A87A0", // було #6C7891 (4,1:1 на тлі)
   border: "#27344F",
   up: "#46C58E",
   upSoft: "#14382A",
@@ -403,8 +403,10 @@ export function SearchField({
   right?: ReactNode;
   autoFocus?: boolean;
 }) {
+  const [focused, setFocused] = useState(false);
   return (
-    <View style={styles.searchField}>
+    // Рамку фокусу браузера прибрано (noOutline) — показуємо свою, щоб з клавіатури було видно, де курсор.
+    <View style={[styles.searchField, focused && { borderColor: colors.navy }]}>
       <Ionicons name="search" size={18} color={colors.faint} />
       <TextInput
         value={value}
@@ -417,6 +419,8 @@ export function SearchField({
         autoCorrect={false}
         autoCapitalize="none"
         autoFocus={autoFocus}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
       />
       {value.length > 0 && (
         <Pressable onPress={() => onChangeText("")} hitSlop={8} accessibilityLabel={t("Clear search")}>
@@ -487,7 +491,7 @@ export function ListRow({
   );
   if (!onPress) return content;
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => pressed && { backgroundColor: colors.surfaceAlt }}>
+    <Pressable onPress={onPress} accessibilityRole={external ? "link" : "button"} style={({ pressed }) => pressed && { backgroundColor: colors.surfaceAlt }}>
       {content}
     </Pressable>
   );
@@ -600,7 +604,7 @@ const makeStyles = (colors: Palette) =>
   big: { fontSize: 32, fontFamily: fonts.black, color: colors.text, letterSpacing: -0.5 },
   sectionLabel: { fontSize: 11, fontFamily: fonts.extrabold, color: colors.faint, letterSpacing: 1.4, marginTop: 10, marginLeft: 4 },
   button: { borderRadius: 999, paddingVertical: 15, paddingHorizontal: 18, alignItems: "center", borderWidth: 1 },
-  buttonText: { fontSize: 16, fontFamily: fonts.extrabold },
+  buttonText: { fontSize: 16, fontFamily: fonts.extrabold, textAlign: "center" }, // довгі переклади переносяться — по центру
   iconButton: {
     width: 40,
     height: 40,

@@ -188,7 +188,8 @@ const REGION: Record<string, string> = {
   "Asia/": tk("Asia & Pacific"),
   "Australia/": tk("Asia & Pacific"),
 };
-const CITY_TINTS = ["#D0453B", "#3E7CB1", "#2F9E6E", "#C9952B", "#8E5BD0", "#E07A3F", "#1B4284", "#C2477F", "#2A9D8F"];
+// Тони під білий текст картки міста: кожен дає ≥4,5:1 (світліші золотий, бірюзовий, помаранчевий не читались).
+const CITY_TINTS = ["#D0453B", "#356DA0", "#1F7A52", "#8A6614", "#8E5BD0", "#B85A22", "#1B4284", "#C2477F", "#1F7A70"];
 
 export function cityRegion(city: string): string {
   const tz = eventTz(city);

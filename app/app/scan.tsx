@@ -317,7 +317,7 @@ export default function ScanScreen() {
 
 const GAMES = tk("Scans Pokémon, One Piece, Magic, Yu-Gi-Oh!, Lorcana and sports cards: one card per photo, with the name and number in focus.");
 const TIPS = tk(
-  "Tips: lay the card on a plain dark surface and avoid glare on holo cards. If the photo is blurry, hold the phone a bit farther (15–20 cm), pinch to zoom in and tap the card to focus.",
+  "Tips: lay the card on a plain dark surface and avoid glare on holo cards. If the photo is blurry, hold the phone a bit farther (6–8 in), pinch to zoom in and tap the card to focus.",
 );
 
 /** Екран картки бере ціну з каталогу категорії: Pokémon — без параметра, як раніше. */

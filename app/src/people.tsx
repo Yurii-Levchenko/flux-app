@@ -36,7 +36,8 @@ export function Avatar({ person, size = 40, ring }: { person: Pick<Profile, "dis
         borderColor: colors.surface,
       }}
     >
-      <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: size * 0.38 }}>{initials(person)}</Text>
+      {/* На крихітних аватарках (хост у картці івенту) ініціали виходять ~7 px — нечитабельно; ім'я й так поруч. */}
+      {size >= 24 && <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: size * 0.38 }}>{initials(person)}</Text>}
     </View>
   );
 }

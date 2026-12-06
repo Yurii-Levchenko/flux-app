@@ -68,7 +68,7 @@ export function CityCard({ city, width = 160 }: { city: CityCount; width?: numbe
         <Text style={{ color: "#FFFFFF", fontFamily: fonts.extrabold, fontSize: 20 }} numberOfLines={1}>
           {cityName(city.city)}
         </Text>
-        <Text style={{ color: "rgba(255,255,255,0.85)", fontFamily: fonts.semibold, fontSize: 12 }}>
+        <Text style={{ color: "#FFFFFF", fontFamily: fonts.semibold, fontSize: 12 }}>
           {tn(city.count, "{n} event", "{n} events")}
         </Text>
       </View>

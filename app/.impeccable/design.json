@@ -1,0 +1,486 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T15:31:59+00:00",
+  "title": "Design System: Mintbinder",
+  "extensions": {
+    "colorMeta": {
+      "navy": {
+        "role": "primary",
+        "displayName": "Фірмовий темно-синій (бренд, фіксований)",
+        "canonical": "#1B4284",
+        "tonalRamp": [
+          "#081428",
+          "#0E2142",
+          "#132E5C",
+          "#183B77",
+          "#49689D",
+          "#8297BB",
+          "#BBC6DA",
+          "#E8ECF3"
+        ]
+      },
+      "hero": {
+        "role": "primary",
+        "displayName": "Обкладинка hero (= navy в обох темах)",
+        "canonical": "#1B4284",
+        "tonalRamp": [
+          "#081428",
+          "#0E2142",
+          "#132E5C",
+          "#183B77",
+          "#49689D",
+          "#8297BB",
+          "#BBC6DA",
+          "#E8ECF3"
+        ]
+      },
+      "navy-deep": {
+        "role": "primary",
+        "displayName": "Глибокий синій",
+        "canonical": "#122F5F",
+        "tonalRamp": [
+          "#050E1D",
+          "#091830",
+          "#0D2142",
+          "#102A56",
+          "#41597F",
+          "#7D8DA7",
+          "#B8C1CF",
+          "#E7EAEF"
+        ]
+      },
+      "gold": {
+        "role": "secondary",
+        "displayName": "Золото колекціонера (бренд, фіксований)",
+        "canonical": "#F6C868",
+        "tonalRamp": [
+          "#4A3C1F",
+          "#7B6434",
+          "#AC8C49",
+          "#DDB45E",
+          "#F8D386",
+          "#FAE1AC",
+          "#FCEED2",
+          "#FEFAF0"
+        ]
+      },
+      "gold-dark": {
+        "role": "secondary",
+        "displayName": "Темне золото",
+        "canonical": "#C9952B",
+        "tonalRamp": [
+          "#3C2D0D",
+          "#644A16",
+          "#8D681E",
+          "#B58627",
+          "#D4AA55",
+          "#E1C58A",
+          "#EFDFBF",
+          "#FAF4EA"
+        ]
+      },
+      "cream": {
+        "role": "secondary",
+        "displayName": "Крем (бренд, фіксований)",
+        "canonical": "#F0DD9B",
+        "tonalRamp": [
+          "#48422F",
+          "#786E4E",
+          "#A89B6C",
+          "#D8C78C",
+          "#F3E4AF",
+          "#F7ECC8",
+          "#FAF5E1",
+          "#FEFCF5"
+        ]
+      },
+      "blue": {
+        "role": "tertiary",
+        "displayName": "Небесний (бренд, фіксований)",
+        "canonical": "#6793E6",
+        "tonalRamp": [
+          "#1F2C45",
+          "#344A73",
+          "#4867A1",
+          "#5D84CF",
+          "#85A9EB",
+          "#ABC4F1",
+          "#D1DFF8",
+          "#F0F4FC"
+        ]
+      },
+      "steel": {
+        "role": "tertiary",
+        "displayName": "Сталевий (бренд, фіксований)",
+        "canonical": "#87AEC2",
+        "tonalRamp": [
+          "#29343A",
+          "#445761",
+          "#5E7A88",
+          "#7A9DAF",
+          "#9FBECE",
+          "#BDD2DD",
+          "#DBE7ED",
+          "#F3F7F9"
+        ]
+      },
+      "bg": {
+        "role": "neutral",
+        "displayName": "Кремовий папір",
+        "canonical": "#FBF8F1",
+        "tonalRamp": [
+          "#4B4A48",
+          "#7E7C78",
+          "#B0AEA9",
+          "#E2DFD9",
+          "#FCF9F4",
+          "#FDFBF7",
+          "#FEFDFB",
+          "#FFFEFE"
+        ]
+      },
+      "surface-alt": {
+        "role": "neutral",
+        "displayName": "Пергамент",
+        "canonical": "#F3EEE2",
+        "tonalRamp": [
+          "#494744",
+          "#7A7771",
+          "#AAA79E",
+          "#DBD6CB",
+          "#F5F1E8",
+          "#F8F6EF",
+          "#FBFAF6",
+          "#FEFDFC"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Чорнило",
+        "canonical": "#14223D",
+        "tonalRamp": [
+          "#060A12",
+          "#0A111E",
+          "#0E182B",
+          "#121F37",
+          "#434E64",
+          "#7E8594",
+          "#B8BDC5",
+          "#E8E9EC"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Сірий графіт",
+        "canonical": "#5E6B80",
+        "tonalRamp": [
+          "#1C2026",
+          "#2F3640",
+          "#424B5A",
+          "#556073",
+          "#7E8999",
+          "#A6AEB9",
+          "#CFD3D9",
+          "#EFF0F2"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Рамка",
+        "canonical": "#E8E1D2",
+        "tonalRamp": [
+          "#46443F",
+          "#747069",
+          "#A29E93",
+          "#D1CABD",
+          "#EDE7DB",
+          "#F2EEE6",
+          "#F8F6F2",
+          "#FDFCFA"
+        ]
+      },
+      "up": {
+        "role": "semantic",
+        "displayName": "Зростання ціни",
+        "canonical": "#2F9E6E",
+        "tonalRamp": [
+          "#0E2F21",
+          "#184F37",
+          "#216F4D",
+          "#2A8E63",
+          "#59B18B",
+          "#8DCAAF",
+          "#C1E2D4",
+          "#EAF5F0"
+        ]
+      },
+      "down": {
+        "role": "semantic",
+        "displayName": "Падіння ціни",
+        "canonical": "#D0453B",
+        "tonalRamp": [
+          "#3E1512",
+          "#68221E",
+          "#923029",
+          "#BB3E35",
+          "#D96A62",
+          "#E59993",
+          "#F1C7C4",
+          "#FAECEB"
+        ]
+      },
+      "night-bg": {
+        "role": "neutral",
+        "displayName": "Нічний синій (тло темної теми)",
+        "canonical": "#0C1424",
+        "tonalRamp": [
+          "#04060B",
+          "#060A12",
+          "#080E19",
+          "#0B1220",
+          "#3D4350",
+          "#797E87",
+          "#B6B8BD",
+          "#E7E8E9"
+        ]
+      },
+      "night-surface": {
+        "role": "neutral",
+        "displayName": "Нічна картка",
+        "canonical": "#151F35",
+        "tonalRamp": [
+          "#060910",
+          "#0A101A",
+          "#0F1625",
+          "#131C30",
+          "#444C5D",
+          "#7E8490",
+          "#B9BCC2",
+          "#E8E9EB"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Великі суми: вартість колекції, ціна картки (38px на банері й картці)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Заголовок вкладки в LargeHeader."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "SectionHeader, порожні стани."
+      },
+      "title-sm": {
+        "displayName": "Title small",
+        "purpose": "Заголовки в картках і шторках."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Основний текст."
+      },
+      "body-muted": {
+        "displayName": "Body muted",
+        "purpose": "Підписи, другорядний текст."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Підписи кнопок."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Чипи, сегменти, See all."
+      },
+      "group-label": {
+        "displayName": "Group label",
+        "purpose": "Лише підпис групи рядків списку (SectionLabel), uppercase."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card",
+        "value": "0 3px 12px rgba(138,118,80,0.08)",
+        "purpose": "Card і банер hero; у темній темі чорна тінь 0.3."
+      },
+      {
+        "name": "action",
+        "value": "0 4px 10px rgba(18,47,95,0.18)",
+        "purpose": "Primary-кнопка; нижня панель 0.12, кнопка скану 0.28."
+      },
+      {
+        "name": "segment",
+        "value": "0 0 6px rgba(138,118,80,0.12)",
+        "purpose": "Активний сегмент Segmented."
+      },
+      {
+        "name": "loader",
+        "value": "0 6px 10px rgba(138,118,80,0.25)",
+        "purpose": "Картка-лоадер."
+      }
+    ],
+    "motion": [
+      {
+        "name": "loader-loop",
+        "value": "1600ms ease-in-out, infinite",
+        "purpose": "Гойдання картки-лоадера й відблиск."
+      },
+      {
+        "name": "press",
+        "value": "opacity 0.85 + scale 0.99 (скан 0.96)",
+        "purpose": "Натиснута кнопка."
+      },
+      {
+        "name": "sheet-dismiss",
+        "value": "180ms timing / spring bounciness 4",
+        "purpose": "Закриття шторки свайпом або повернення."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "content-max",
+        "value": "640px"
+      },
+      {
+        "name": "nav-max",
+        "value": "520px"
+      },
+      {
+        "name": "test-viewport",
+        "value": "375px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Основна дія: синя таблетка з тінню.",
+      "html": "<button class=\"ds-btn-primary\">Add to collection</button>",
+      "css": ".ds-btn-primary { font-family: Nunito, system-ui, sans-serif; background:#1B4284; color:#FFFFFF; border:1px solid #1B4284; border-radius:999px; padding:15px 18px; font-size:16px; font-weight:800; box-shadow:0 4px 10px rgba(18,47,95,0.18); transition:opacity .15s, transform .15s; cursor:pointer; } .ds-btn-primary:hover { opacity:.92; } .ds-btn-primary:active { opacity:.85; transform:scale(.99); } .ds-btn-primary:focus-visible { outline:2px solid #6793E6; outline-offset:2px; }"
+    },
+    {
+      "name": "Gold Button",
+      "kind": "button",
+      "refersTo": "button-gold",
+      "description": "Головна дія скану; одна на екран.",
+      "html": "<button class=\"ds-btn-gold\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#122F5F\" stroke-width=\"2.2\" stroke-linecap=\"round\"><path d=\"M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2\"/></svg>Scan your first card</button>",
+      "css": ".ds-btn-gold { font-family: Nunito, system-ui, sans-serif; display:inline-flex; align-items:center; gap:8px; background:#F6C868; color:#122F5F; border:1px solid #F6C868; border-radius:999px; padding:15px 18px; font-size:16px; font-weight:800; cursor:pointer; transition:opacity .15s, transform .15s; } .ds-btn-gold:hover { opacity:.92; } .ds-btn-gold:active { opacity:.85; transform:scale(.99); } .ds-btn-gold:focus-visible { outline:2px solid #1B4284; outline-offset:2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Другорядна дія: біла таблетка з рамкою.",
+      "html": "<button class=\"ds-btn-secondary\">Search &amp; add</button>",
+      "css": ".ds-btn-secondary { font-family: Nunito, system-ui, sans-serif; background:#FFFFFF; color:#1B4284; border:1px solid #E8E1D2; border-radius:999px; padding:15px 18px; font-size:16px; font-weight:800; cursor:pointer; transition:opacity .15s, transform .15s; } .ds-btn-secondary:hover { background:#F3EEE2; } .ds-btn-secondary:active { opacity:.85; transform:scale(.99); } .ds-btn-secondary:focus-visible { outline:2px solid #6793E6; outline-offset:2px; }"
+    },
+    {
+      "name": "Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Фільтр або тег; вибраний — hero з білим текстом.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip ds-chip-active\">Pokémon</button><button class=\"ds-chip\">One Piece</button></div>",
+      "css": ".ds-chips { display:flex; gap:8px; } .ds-chip { font-family: Nunito, system-ui, sans-serif; background:#FFFFFF; color:#14223D; border:1px solid #E8E1D2; border-radius:999px; padding:8px 14px; font-size:13px; font-weight:700; cursor:pointer; } .ds-chip:hover { border-color:#D9D1BE; } .ds-chip:focus-visible { outline:2px solid #6793E6; outline-offset:2px; } .ds-chip-active { background:#1B4284; border-color:#1B4284; color:#FFFFFF; }"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "search-field",
+      "description": "Поле пошуку 48px з іконкою.",
+      "html": "<label class=\"ds-search\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#9AA5B5\" stroke-width=\"2.2\" stroke-linecap=\"round\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.5-3.5\"/></svg><input placeholder=\"Search cards\"></label>",
+      "css": ".ds-search { display:flex; align-items:center; gap:8px; height:48px; padding:0 14px; background:#FFFFFF; border:1px solid #E8E1D2; border-radius:16px; } .ds-search input { font-family: Nunito, system-ui, sans-serif; flex:1; border:none; outline:none; background:transparent; font-size:16px; font-weight:600; color:#14223D; } .ds-search input::placeholder { color:#9AA5B5; } .ds-search:focus-within { border-color:#87AEC2; }"
+    },
+    {
+      "name": "Segmented",
+      "kind": "custom",
+      "refersTo": "segmented",
+      "description": "Перемикач-таблетки на пергаментній доріжці.",
+      "html": "<div class=\"ds-seg\"><button class=\"ds-seg-item\">System</button><button class=\"ds-seg-item ds-seg-on\">Light</button><button class=\"ds-seg-item\">Dark</button></div>",
+      "css": ".ds-seg { display:flex; gap:2px; padding:4px; background:#F3EEE2; border-radius:999px; } .ds-seg-item { font-family: Nunito, system-ui, sans-serif; flex:1; border:none; background:transparent; border-radius:999px; padding:8px 6px; font-size:13px; font-weight:700; color:#5E6B80; cursor:pointer; } .ds-seg-item:hover { color:#14223D; } .ds-seg-item:focus-visible { outline:2px solid #6793E6; } .ds-seg-on { background:#FFFFFF; color:#1B4284; font-weight:800; box-shadow:0 1px 6px rgba(138,118,80,0.12); }"
+    },
+    {
+      "name": "Collection Value Card",
+      "kind": "card",
+      "refersTo": "card-hero",
+      "description": "Банер hero: вартість колекції Black 38px.",
+      "html": "<div class=\"ds-hero\"><div class=\"ds-hero-label\">Collection value</div><div class=\"ds-hero-value\">$1,284.50</div><div class=\"ds-hero-row\"><span class=\"ds-hero-count\">42 cards</span><span class=\"ds-pill-up\">▲ $36.20</span></div></div>",
+      "css": ".ds-hero { font-family: Nunito, system-ui, sans-serif; background:#1B4284; border-radius:20px; padding:20px; display:flex; flex-direction:column; gap:6px; box-shadow:0 3px 12px rgba(138,118,80,0.08); max-width:360px; } .ds-hero-label { color:#F0DD9B; font-size:13px; font-weight:700; } .ds-hero-value { color:#FFFFFF; font-size:38px; font-weight:900; letter-spacing:-0.5px; } .ds-hero-row { display:flex; gap:8px; align-items:center; } .ds-hero-count { color:#87AEC2; font-weight:600; font-size:15px; } .ds-pill-up { background:#E3F4EC; color:#2F9E6E; border-radius:999px; padding:3px 8px; font-size:11px; font-weight:800; }"
+    },
+    {
+      "name": "Bottom Nav",
+      "kind": "nav",
+      "refersTo": "bottom-nav",
+      "description": "Плаваюча панель з золотою кнопкою скану по центру.",
+      "html": "<div class=\"ds-nav-wrap\"><nav class=\"ds-nav\"><a class=\"ds-tab ds-tab-on\"><span class=\"ds-tab-ic\">●</span>Home</a><a class=\"ds-tab\"><span class=\"ds-tab-ic\">○</span>Collection</a><span class=\"ds-gap\"></span><a class=\"ds-tab\"><span class=\"ds-tab-ic\">○</span>Sets</a><a class=\"ds-tab\"><span class=\"ds-tab-ic\">○</span>Events</a></nav><button class=\"ds-scan\" aria-label=\"Scan a card\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#122F5F\" stroke-width=\"2.2\" stroke-linecap=\"round\"><path d=\"M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2\"/></svg></button></div>",
+      "css": ".ds-nav-wrap { position:relative; padding-top:30px; max-width:375px; } .ds-nav { font-family: Nunito, system-ui, sans-serif; display:flex; align-items:center; height:64px; padding:0 6px; background:#FFFFFF; border:1px solid #E8E1D2; border-radius:28px; box-shadow:0 4px 10px rgba(18,47,95,0.12); } .ds-tab { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:11px; font-weight:600; color:#5E6B80; cursor:pointer; } .ds-tab-ic { padding:3px 14px; border-radius:999px; font-size:14px; } .ds-tab-on { color:#1B4284; font-weight:800; } .ds-tab-on .ds-tab-ic { background:#E6EEFC; } .ds-tab:hover { color:#14223D; } .ds-gap { width:76px; } .ds-scan { position:absolute; left:50%; top:0; transform:translateX(-50%); width:66px; height:66px; border-radius:50%; background:#F6C868; border:4px solid #FBF8F1; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 10px rgba(18,47,95,0.28); cursor:pointer; } .ds-scan:active { transform:translateX(-50%) scale(.96); } .ds-scan:focus-visible { outline:2px solid #1B4284; outline-offset:2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Біндер колекціонера",
+    "overview": "**Creative North Star: \"Біндер колекціонера\"**\n\nMintbinder виглядає як добре доглянутий альбом для карток: теплий кремовий папір сторінок (`bg`), білі кишені-картки (`surface`), фірмовий темно-синій як обкладинка і золото як позначка цінності. Інтерфейс м'який і дружній: усе, що натискається, має форму «таблетки» (999px), контейнери — великі заокруглення 20–28px, шрифт Nunito у важких накресленнях (800–900) робить цифри цін упевненими й трохи ігровими, без холодності фінтеху.\n\nЩільність помірна, один стовпчик на мобільній ширині: контент обмежений 640px і центрований, тож веб на десктопі лишається «телефоном посередині». Ієрархію тримають вага шрифту й колір, а не лінії: розділювачі — лише hairline у групах налаштувань, картки відділяються м'якою теплою тінню. Синій відповідає за дію й навігацію, золото — за головну дію скану та цінність, зелений і червоний — лише за рух ціни.\n\nДві теми — рівноправні. Темна — не чорна, а глибокий нічний синій (`night-bg`), акценти бренду в ній світлішають, щоб читатися; при цьому `hero` (банери, обкладинки, активні чипи) у темній темі лишається фірмовим #1B4284.",
+    "keyCharacteristics": [
+      "Кремове тло, білі картки, синя «обкладинка» `hero`, золотий скан.",
+      "Таблетки для всіх інтерактивних елементів; великі м'які радіуси для контейнерів.",
+      "Nunito 600–900; цифри цін — Black із від'ємним трекінгом.",
+      "Тепла м'яка тінь замість ліній.",
+      "Мотив колекційної картки (пропорції 63×88 мм, пунктирні «заготовки», золота рамка) у станах завантаження й порожнечі."
+    ],
+    "rules": [
+      {
+        "name": "The Brand Is Fixed Rule",
+        "body": "Фірмові кольори (#1B4284, #F6C868, #F0DD9B, #87AEC2, #6793E6) і лого належать брендинг-дизайнеру. Їх не змінюють, не відтінюють «на око» і не додають нових фірмових кольорів без підтвердження власника продукту.",
+        "section": "colors"
+      },
+      {
+        "name": "The Only Through `colors` Rule",
+        "body": "Колір у компоненті — лише `colors.<ключ>`. Новий колір спершу додається в обидві палітри (`light` і `dark`), потім використовується.",
+        "section": "colors"
+      },
+      {
+        "name": "The White Only On Hero Rule",
+        "body": "Білий текст (`#FFFFFF`) дозволено лише на `colors.hero` і на заливках, які в коді вже несуть білий передній план: primary-кнопка, активний чип, кольорова іконкова плитка `ListRow`. На будь-якому іншому тлі текст — `text` / `navy`.",
+        "section": "colors"
+      },
+      {
+        "name": "The Gold Means Value Rule",
+        "body": "Золото — головна дія скану та позначка цінності. На екрані одна золота кнопка.",
+        "section": "colors"
+      },
+      {
+        "name": "The Heavy Numbers Rule",
+        "body": "Гроші завжди Black 900 з трекінгом -0.5 і форматуються лише через `money()` (Intl, вузький символ валюти); відсутнє значення — «—».",
+        "section": "typography"
+      },
+      {
+        "name": "The Group Label Only Rule",
+        "body": "Uppercase-трекінговий `SectionLabel` — підпис групи рядків списку, як у системних налаштуваннях. Над звичайними секціями екрана — `SectionHeader` (20px, без верхнього регістру).",
+        "section": "typography"
+      },
+      {
+        "name": "The Soft Lift Rule",
+        "body": "Тіні лише м'які й розмиті, вертикальне зміщення 3–6px, колір — `card-shadow` або `navy-deep`. Жорстких зміщених тіней немає.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** бери кольори лише з `colors.*` і додавай новий колір одразу в обидві палітри `light` / `dark`.",
+      "**Do** використовуй готові компоненти `src/ui.tsx` (`Button`, `IconButton`, `Chip`, `Segmented`, `SectionHeader`, `EmptyState`, `Loading`, `ListRow`, `Pill`, `Card`, `SearchField`) і шторки лише через `Sheet` / `SheetModal`.",
+      "**Do** роби все інтерактивне таблеткою (999px), контейнери — 20px, шторки й нижню панель — 28px.",
+      "**Do** показуй гроші Black 900 через `money()`, рух ціни — лише `up` / `down`.",
+      "**Do** став `hero` під банери й обкладинки — він лишається фірмово-синім і в темній темі.",
+      "**Do** перевіряй кожну зміну на 375×812 у світлій і темній темах та обох мовах; усі тексти — через `t` / `tn` / `tc` / `tk`."
+    ],
+    "donts": [
+      "**Don't** змінюй фірмові кольори, лого чи словесний знак без підтвердження власника бренду.",
+      "**Don't** хардкодь кольори в екранах; білий текст — лише на `hero` і заливках, що вже його несуть (primary-кнопка, активний чип, іконкова плитка).",
+      "**Don't** став більше однієї золотої кнопки на екран — золото означає скан і цінність.",
+      "**Don't** використовуй чорне тло в темній темі — лише нічний синій `night-bg`.",
+      "**Don't** додавай жорсткі зміщені тіні або лінії-розділювачі між картками; глибина — тоном і м'якою тінню.",
+      "**Don't** став uppercase-трекінговий `SectionLabel` над звичайними секціями екрана — лише над групою рядків списку.",
+      "**Don't** використовуй системний спінер замість `Loading` і текст «coming soon» замість схованої функції."
+    ]
+  }
+}

@@ -200,6 +200,70 @@ class TestCardSight:
         assert requests[0].headers["X-API-Key"] == "cs-key"
 
     @pytest.mark.anyio
+    async def test_sets_with_photos_get_cover_in_background(self) -> None:
+        requests: list[httpx.Request] = []
+        releases = {"releases": [{"id": "r-photo", "name": "Topps", "year": "2026"}, {"id": "r-none", "name": "Hoops"}]}
+        routes = {
+            "/v1/catalog/releases": releases,
+            "/v1/catalog/releases/r-photo/cards": {"cards": [{"id": "c-0"}, {"id": "c-1"}], "total_count": 2},
+            "/v1/catalog/releases/r-none/cards": {"cards": [{"id": "c-9"}], "total_count": 1},  # c-9 — справжній 404
+            "/v1/images/cards/c-0": httpx.Response(429),  # збій перевірки — обкладинкою не стає
+            "/v1/images/cards/c-1": httpx.Response(200, content=b"\xff\xd8\xffjpeg"),
+        }
+        catalog = cardsight(routes, requests)
+        first = await catalog.list_sets()
+        assert all(s.logo is None for s in first)  # список не чекає перевірки фото
+        probe = catalog._probe
+        assert probe is not None
+        await probe
+        covers = {s.id: s.logo for s in await catalog.list_sets()}
+        assert covers == {"r-photo": "/images/sports/c-1", "r-none": None}  # застосунок поставить r-photo першим
+        assert catalog._probe is probe  # обидва сети вже перевірені — нової перевірки немає
+        assert len([r for r in requests if r.url.path.endswith("/cards")]) == 2  # по запиту на сет
+
+    @pytest.mark.anyio
+    async def test_cover_retried_after_429_and_cached_page(self) -> None:
+        requests: list[httpx.Request] = []
+        routes: dict[str, Any] = {
+            "/v1/catalog/releases": {"releases": [{"id": "r-1", "name": "Topps"}]},
+            "/v1/catalog/releases/r-1/cards": {"cards": [{"id": "c-1"}], "total_count": 1},
+            "/v1/images/cards/c-1": httpx.Response(429),
+        }
+        catalog = cardsight(routes, requests)
+        await catalog.set_cards("r-1")  # сторінка вже в кеші до перевірки
+        await catalog.list_sets()
+        assert catalog._probe is not None
+        await catalog._probe
+        assert all(s.logo is None for s in await catalog.list_sets())  # 429 — не «без фото на 30 днів»
+        routes["/v1/images/cards/c-1"] = httpx.Response(200, content=b"\xff\xd8\xffjpeg")
+        await catalog._probe  # друга перевірка, запущена попереднім list_sets
+        assert {s.logo for s in await catalog.list_sets()} == {"/images/sports/c-1"}
+        assert len([r for r in requests if r.url.path.endswith("/cards")]) == 1  # сторінка — з кешу
+
+    @pytest.mark.anyio
+    async def test_cover_probe_survives_unexpected_error(self) -> None:
+        routes = {
+            "/v1/catalog/releases": {"releases": [{"id": "r-1", "name": "Topps"}]},
+            "/v1/catalog/releases/r-1/cards": httpx.Response(200, content=b"not json"),
+        }
+        catalog = cardsight(routes, [])
+        await catalog.list_sets()
+        assert catalog._probe is not None
+        await catalog._probe  # не падає: лише запис у лог
+
+    @pytest.mark.anyio
+    async def test_cover_probe_stops_on_limit(self) -> None:
+        routes = {
+            "/v1/catalog/releases": {"releases": [{"id": "r-1", "name": "Topps"}]},
+            "/v1/catalog/releases/r-1/cards": httpx.Response(429),
+        }
+        catalog = cardsight(routes, [])
+        await catalog.list_sets()
+        assert catalog._probe is not None
+        await catalog._probe  # без винятку: спробуємо при наступному відкритті списку
+        assert all(s.logo is None for s in await catalog.list_sets())
+
+    @pytest.mark.anyio
     async def test_release_cards_paging(self) -> None:
         cards = {
             "cards": [

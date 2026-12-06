@@ -4,7 +4,10 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-Category = Literal["pokemon", "sports", "other"]
+from app.schemas.catalog import DEFAULT_CATEGORY, TcgCategory
+
+# Що за картка на фото: гра або спорт (як категорії каталогу, ADR-0014); other — щось інше.
+Category = Literal["pokemon", "onepiece", "magic", "yugioh", "lorcana", "sports", "other"]
 
 
 class CardReading(BaseModel):
@@ -27,12 +30,15 @@ class CardReading(BaseModel):
 
 
 class CatalogCandidate(BaseModel):
-    id: str
+    id: str = Field(description="ID картки для /price/{card_id}?category=… і POST /portfolio")
+    category: TcgCategory = Field(default=DEFAULT_CATEGORY, description="З якого каталогу картка")
     lang: Literal["en", "ja"] = Field(default="en", description="Мова каталогу: ja — картка з японського TCGdex")
     name: str
     number: str | None = None
     set_name: str | None = None
-    image: str | None = None
+    image: str | None = Field(
+        default=None, description="URL зображення. Шлях, що починається з '/', — відносно адреси API"
+    )
 
 
 class ScanResponse(BaseModel):

@@ -247,6 +247,9 @@ export const ukCards: Record<string, string> = {
   "Demo mode: the server returns a sample card.": "Демо-режим: сервер повертає приклад картки.",
   "Which card is it?": "Яка це картка?",
   "No matches in the catalog": "У каталозі збігів немає",
+  "This doesn't look like a card we support yet.": "Схоже, таких карток ми поки не підтримуємо.",
+  "Check the name and number above. Retake the photo with the bottom edge of the card in focus, or find the card in Sets.": "Перевір назву й номер вище. Зроби фото ще раз так, щоб низ картки був у фокусі, або знайди картку в «Сетах».",
+  "Scans Pokémon, One Piece, Magic, Yu-Gi-Oh!, Lorcana and sports cards: one card per photo, with the name and number in focus.": "Сканує Pokémon, One Piece, Magic, Yu-Gi-Oh!, Lorcana і спортивні картки: одна картка на фото, назва й номер — у фокусі.",
 
   // Атлас (app/atlas.tsx)
   "Kanto villains": "Лиходії з Kanto",

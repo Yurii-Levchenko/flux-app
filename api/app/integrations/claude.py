@@ -13,17 +13,22 @@ from app.services.ports import Recognition
 MediaType = Literal["image/jpeg", "image/png", "image/webp", "image/gif"]
 ALLOWED_MEDIA_TYPES: frozenset[str] = frozenset({"image/jpeg", "image/png", "image/webp", "image/gif"})
 
-PROMPT = """You are reading a photo of a single collectible trading card (Pokémon TCG or a sports card).
+PROMPT = """You are reading a photo of a single collectible trading card.
 Extract only what is printed or clearly visible on the card:
-- category: "pokemon", "sports" or "other";
-- name: the card name (Pokémon cards) or the player's name (sports cards), exactly as printed in the card's own
+- category: which game the card belongs to — "pokemon" (Pokémon TCG), "onepiece" (One Piece Card Game),
+  "magic" (Magic: The Gathering), "yugioh" (Yu-Gi-Oh!), "lorcana" (Disney Lorcana), "sports" (baseball,
+  basketball, football, hockey, soccer and other sports cards) or "other" (anything else);
+- name: the card name (games) or the player's name (sports cards), exactly as printed in the card's own
   language and script — do not translate (a Japanese card keeps its Japanese name, e.g. "リーリエのピッピex");
-- name_en: for a non-English card, the official English name of that Pokémon card (e.g. "Lillie's Clefairy ex"),
+  for sports cards use only the player's name, without team or position;
+- name_en: for a non-English card, the official English name of that card (e.g. "Lillie's Clefairy ex"),
   only if you are sure of the translation; otherwise null;
 - language: the card's language code ("en", "ja", ...);
 - set_code: the small set code printed at the bottom left (e.g. "sv3", "SV9", "PAL"), without the regulation mark;
 - hp: the HP number printed at the top right (Pokémon cards);
-- set_name, number (exactly as printed at the bottom, e.g. "4/102" or "037/128"), year if printed;
+- set_name, number (exactly as printed, e.g. "4/102" or "037/128" for Pokémon, "OP01-120" for One Piece,
+  "157/274" for Magic, "LOB-EN001" for Yu-Gi-Oh!, "#271" or "RA-VW" on the back of sports cards), year if printed;
+  for sports cards set_name is the product line (e.g. "Panini Prizm", "Topps Chrome");
   reprints keep the original number but add a small stamp on the artwork — e.g. a Pikachu "25" anniversary logo
   on a classic card (Charizard 4/102) means set_name "Celebrations: Classic Collection", not the original set;
 - variant (holo, reverse holo, 1st edition, parallel, refractor, etc.);

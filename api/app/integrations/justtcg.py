@@ -32,6 +32,14 @@ class JustTcgClient:
         params = {"game": game, "set": set_id, "offset": str(offset), "limit": str(limit)}
         return await self._get("/cards", params)
 
+    async def search(self, game: str, query: str, number: str | None, limit: int) -> list[JtItem]:
+        """Пошук карток гри за назвою (`q`) і, якщо є, номером — для скану. Ціни приходять разом з картками."""
+        params = {"game": game, "q": query, "limit": str(limit)}
+        if number:
+            params["number"] = number
+        data, _ = await self._get("/cards", params)
+        return data
+
     async def card(self, card_id: str) -> JtItem | None:
         """Картка за ID JustTCG (UUID або текстовий ID). None — не знайдено."""
         data, _ = await self._get("/cards", {"cardId": card_id})

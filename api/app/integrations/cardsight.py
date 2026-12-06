@@ -35,6 +35,13 @@ class CardSightClient:
         total = body.get("total_count") if isinstance(body, dict) else None
         return _items(body, "cards"), total if isinstance(total, int) else 0
 
+    async def search_cards(self, name: str, number: str | None, take: int) -> list[CsItem]:
+        """Пошук по всьому каталогу: ім'я гравця (частковий збіг) і, якщо є, точний номер — для скану."""
+        params = {"name": name, "take": str(take)}
+        if number:
+            params["number"] = number
+        return _items(await self._json("/v1/catalog/cards", params), "cards")
+
     async def pricing(self, card_id: str, period: str) -> CsItem | None:
         """Продажі картки: raw і за грейдами. None — картки немає."""
         body = await self._json(f"/v1/pricing/{card_id}", {"period": period, "limit": "100"}, allow_404=True)

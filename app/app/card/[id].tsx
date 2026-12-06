@@ -20,6 +20,7 @@ import { MarketSpread } from "../../src/MarketSpread";
 import { freeScansLeft, openPaywall } from "../../src/plans";
 import { PriceHistory, UnlockButton } from "../../src/PriceHistory";
 import { useSession } from "../../src/supabase";
+import { SheetCloseButton, useShownAsSheet } from "../../src/sheetBack";
 import { SHOW_SOON, comingSoon, toast } from "../../src/toast";
 import type { Category, GradeAdvice, PricePoint, PriceResponse } from "../../src/types";
 import { Button, Card, Chip, ErrorBox, HeaderAction, IconButton, Loading, Pill, colors, fonts, shortDate, styles } from "../../src/ui";
@@ -44,7 +45,14 @@ const GRADES = ["10", "9.5", "9", "8"];
 export default function CardScreen() {
   // lang=ja лишився в посиланнях на японські картки: ціну й дані для них бекенд бере з японського TCGdex.
   const { id, category } = useLocalSearchParams<{ id: string; category?: string }>();
-  return <CardDetail id={id} category={asCategory(category)} />;
+  const asSheet = useShownAsSheet();
+  return (
+    <>
+      {/* Тут, а не в CardDetail: кнопка потрібна й поки ціна вантажиться. */}
+      <Stack.Screen options={{ headerLeft: asSheet ? () => <SheetCloseButton /> : undefined }} />
+      <CardDetail id={id} category={asCategory(category)} />
+    </>
+  );
 }
 
 function CardDetail({ id, category }: { id: string; category: Category }) {

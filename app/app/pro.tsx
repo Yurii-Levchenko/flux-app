@@ -30,7 +30,7 @@ type Perk = { icon: IconName; title: string; text: string; soon?: boolean };
 // Pro — «знати, скільки коштує те, що маю». Trader — «заробляти й збирати спільноту».
 const PERKS: Record<Tier, Perk[]> = {
   pro: [
-    { icon: "scan", title: tk("Unlimited scans"), text: tk("Every game, no daily cap") },
+    { icon: "scan", title: tk("Unlimited scans"), text: tk("No monthly limit") },
     { icon: "ribbon", title: tk("PSA 9 & 10 prices"), text: tk("Know what a slab really sells for") },
     { icon: "medal", title: tk("Grade or not?"), text: tk("See if grading pays off before you submit") },
     { icon: "notifications", title: tk("Price alerts"), text: tk("We ping you on real moves, never fake timers"), soon: true },
@@ -44,7 +44,7 @@ const PERKS: Record<Tier, Perk[]> = {
     { icon: "analytics", title: tk("Price forecast"), text: tk("Where a card is heading in the next 30 days") },
     { icon: "megaphone", title: tk("Buy requests"), text: tk("Post the card you want, sellers come to you"), soon: true },
     { icon: "swap-horizontal", title: tk("Market spread"), text: tk("TCGplayer vs Cardmarket: buy low, sell high") },
-    { icon: "chatbubbles", title: tk("Group chats & stickers"), text: tk("Trade talk with your crew"), soon: true },
+    { icon: "chatbubbles", title: tk("Chat stickers"), text: tk("Trade talk with your crew"), soon: true },
     { icon: "checkmark-circle", title: tk("Verified trader badge"), text: tk("Buyers know you're legit"), soon: true },
   ],
 };

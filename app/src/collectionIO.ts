@@ -5,7 +5,7 @@ import * as Sharing from "expo-sharing";
 import { File, Paths } from "expo-file-system";
 import { Platform } from "react-native";
 
-import { importPortfolioItem, type ImportRow } from "./api";
+import { importPortfolioItem, type ImportRow, type RawCondition } from "./api";
 import type { Category, PortfolioItem } from "./types";
 
 export type Format = "csv" | "json";
@@ -20,11 +20,16 @@ const COLUMNS = [
   "grade_company",
   "grade",
   "variant",
+  "raw_condition",
+  "acquired_on",
+  "note",
   "purchase_price_usd",
   "value_usd",
   "added_at",
 ] as const;
 const CATEGORIES: Category[] = ["pokemon", "onepiece", "magic", "yugioh", "lorcana", "sports"];
+const RAW_CONDITIONS: RawCondition[] = ["NM", "LP", "MP", "HP", "DMG"];
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const CARD_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 export const MAX_IMPORT = 2000;
 
@@ -41,6 +46,9 @@ function toRow(i: PortfolioItem): Row {
     grade_company: i.grade_company,
     grade: i.grade,
     variant: i.variant,
+    raw_condition: i.raw_condition ?? null,
+    acquired_on: i.acquired_on ?? null,
+    note: i.note ?? null,
     purchase_price_usd: i.purchase_price,
     value_usd: i.unit_value,
     added_at: i.added_at,
@@ -113,6 +121,9 @@ export function toImportRow(r: Record<string, unknown>): ImportRow | null {
   const graded = str(r.condition)?.toLowerCase() === "graded" || !!(company && grade);
   const qty = Math.round(num(r.quantity) ?? 1);
   const price = num(r.purchase_price_usd ?? r.purchase_price);
+  const rawCond = str(r.raw_condition)?.toUpperCase() as RawCondition | undefined;
+  const acquired = str(r.acquired_on)?.slice(0, 10);
+  const isGraded = graded && !!company && !!grade;
   return {
     card_id: cardId,
     category: category && CATEGORIES.includes(category) ? category : "pokemon",
@@ -122,6 +133,10 @@ export function toImportRow(r: Record<string, unknown>): ImportRow | null {
     grade: graded && company && grade ? grade.slice(0, 10) : null,
     variant: str(r.variant)?.slice(0, 50) ?? null,
     purchase_price: price != null && price >= 0 ? price : null,
+    // Стан NM…DMG — лише для карток без грейду (так перевіряє бекенд).
+    raw_condition: !isGraded && rawCond && RAW_CONDITIONS.includes(rawCond) ? rawCond : null,
+    acquired_on: acquired && ISO_DATE.test(acquired) && acquired >= "1996-01-01" && acquired <= new Date().toISOString().slice(0, 10) ? acquired : null,
+    note: str(r.note)?.slice(0, 280) ?? null,
   };
 }
 

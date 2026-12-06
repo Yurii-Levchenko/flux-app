@@ -85,11 +85,17 @@ def test_me_reflects_sign_in_type(api: TestClient, supa: FakeSupabase) -> None:
 def test_export_and_delete_account(api: TestClient, supa: FakeSupabase) -> None:
     alice = supa.token(sub=ALICE_ID)
     add(api, alice)
+    note = {"card_id": "base1-4", "raw_condition": "NM", "acquired_on": "2026-12-01", "note": "Від друга"}
+    assert api.post("/portfolio", json=note, headers=bearer(alice)).status_code == 201
     api.post("/scan", files={"image": ("c.jpg", b"\xff\xd8\xff\xe0" + bytes(32), "image/jpeg")}, headers=bearer(alice))
 
     export = api.get("/me/export", headers=bearer(alice)).json()
     assert export["profile"]["user_id"] == ALICE_ID
-    assert [i["card_id"] for i in export["portfolio"]] == ["base1-4"]
+    assert [i["card_id"] for i in export["portfolio"]] == ["base1-4", "base1-4"]
+    assert {(i["raw_condition"], i["acquired_on"], i["note"]) for i in export["portfolio"]} == {
+        (None, None, None),
+        ("NM", "2026-12-01", "Від друга"),
+    }
     assert export["scans"][0]["name"] == "Charizard"
 
     assert api.delete("/me", headers=bearer(alice)).status_code == 204

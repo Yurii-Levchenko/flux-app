@@ -1,7 +1,7 @@
 // Нижні шторки. SheetModal — спільна рамка: затемнення (тап — закрити), «ручка» зверху і свайп вниз, щоб закрити.
 // Sheet — шторка фільтрів на її основі: «Cancel · Заголовок · Reset», вміст і кнопка внизу.
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import { Animated, Modal, PanResponder, Platform, Pressable, ScrollView, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { t } from "./i18n";
@@ -80,7 +80,8 @@ export function SheetModal({
   const swipe = useSwipeDown(visible, onClose);
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: colors.overlay, justifyContent: "flex-end" }}>
+      {/* KeyboardAvoidingView: на iOS клавіатура піднімає шторку, а не перекриває поле вводу. */}
+      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: colors.overlay, justifyContent: "flex-end" }}>
         <Pressable onPress={onClose} accessibilityLabel={t("Close")} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
         <Animated.View
           {...(dragAnywhere ? swipe.panHandlers : {})}
@@ -105,7 +106,7 @@ export function SheetModal({
           </View>
           {children}
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

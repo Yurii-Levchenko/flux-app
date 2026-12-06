@@ -120,6 +120,9 @@ def to_schema(row: PortfolioRow, price: PriceResponse | None) -> PortfolioItem:
         grade_company=row.grade_company,
         grade=row.grade,
         variant=row.variant,
+        raw_condition=row.raw_condition,  # type: ignore[arg-type]  # пише лише валідована схема
+        acquired_on=row.acquired_on.isoformat() if row.acquired_on else None,
+        note=row.note,
         added_at=iso(row.created_at),
     )
     point = pick_price(price, item.variant) if price else None

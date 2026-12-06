@@ -21,6 +21,9 @@ class ExportedPortfolioItem(BaseModel):
     grade_company: str | None
     grade: str | None
     variant: str | None
+    raw_condition: str | None = None
+    acquired_on: str | None = None
+    note: str | None = None
     added_at: str
 
 

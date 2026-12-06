@@ -154,7 +154,9 @@ export const addToPortfolio = (cardId: string, opts: AddOptions = {}) =>
     }),
   });
 
-/** Рядок з файлу імпорту — як є (кількість, варіант, грейд), без перетворень addToPortfolio. */
+export type RawCondition = "NM" | "LP" | "MP" | "HP" | "DMG";
+
+/** Повна позиція для POST /portfolio: шторка «Додати в колекцію» та імпорт файлу. */
 export type ImportRow = {
   card_id: string;
   category: Category;
@@ -164,9 +166,13 @@ export type ImportRow = {
   grade: string | null;
   variant: string | null;
   purchase_price: number | null;
+  raw_condition?: RawCondition | null;
+  acquired_on?: string | null;
+  note?: string | null;
 };
 
-export const importPortfolioItem = (row: ImportRow) => request<PortfolioItem>("/portfolio", { method: "POST", ...json(row) });
+export const addPortfolioItem = (row: ImportRow) => request<PortfolioItem>("/portfolio", { method: "POST", ...json(row) });
+export const importPortfolioItem = addPortfolioItem;
 
 export const removeFromPortfolio = (itemId: number) =>
   request<void>(`/portfolio/${itemId}`, { method: "DELETE" });

@@ -222,6 +222,30 @@ class TestCardSight:
         assert len([r for r in requests if r.url.path.endswith("/cards")]) == 2  # по запиту на сет
 
     @pytest.mark.anyio
+    async def test_cover_is_player_not_redemption(self) -> None:
+        cards = [
+            {
+                "id": "redeem",
+                "name": "Redemption Card",
+                "number": "DP-1",
+                "setName": "2026 NHL Draft #1 Pick Redemption",
+            },
+            {"id": "insert", "name": "Cole Caufield", "number": "SH-1", "setName": "Super Script"},
+            {"id": "base", "name": "Cole Caufield", "number": "4", "setName": "Base Set"},
+        ]
+        photo = httpx.Response(200, content=b"\xff\xd8\xffjpeg")
+        routes = {
+            "/v1/catalog/releases": {"releases": [{"id": "r-1", "name": "Upper Deck MVP"}]},
+            "/v1/catalog/releases/r-1/cards": {"cards": cards, "total_count": 3},
+            **{f"/v1/images/cards/{c['id']}": photo for c in cards},
+        }
+        catalog = cardsight(routes, [])
+        await catalog.list_sets()
+        assert catalog._probe is not None
+        await catalog._probe
+        assert {s.logo for s in await catalog.list_sets()} == {"/images/sports/base"}
+
+    @pytest.mark.anyio
     async def test_cover_retried_after_429_and_cached_page(self) -> None:
         requests: list[httpx.Request] = []
         routes: dict[str, Any] = {

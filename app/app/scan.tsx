@@ -374,15 +374,7 @@ function ScanResult({ result }: { result: ScanResponse }) {
           onPress={() => router.replace({ pathname: "/card/[id]", params: candidateParams(c) })}
           style={({ pressed }) => [styles.card, { flexDirection: "row", gap: 12, alignItems: "center" }, pressed && { opacity: 0.75 }]}
         >
-          {c.image ? (
-            <Image source={{ uri: apiImage(c.image) }} style={{ width: 52, height: 72, borderRadius: 4 }} contentFit={(c.category ?? "pokemon") === "pokemon" ? "cover" : "contain"} />
-          ) : (
-            // У джерела немає фото (напр. частина японських карток) — заглушка того ж розміру з номером.
-            <View style={{ width: 52, height: 72, borderRadius: 4, backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", gap: 2 }}>
-              <Ionicons name="image-outline" size={18} color={colors.faint} />
-              {c.number && <Text style={{ fontFamily: fonts.bold, fontSize: 10, color: colors.faint }}>#{c.number}</Text>}
-            </View>
-          )}
+          <CandidateThumb candidate={c} />
           <View style={{ flex: 1 }}>
             <Text style={styles.h3}>{c.name}</Text>
             <Text style={styles.muted}>{[c.lang === "ja" ? t("Japanese card") : null, c.set_name, c.number && `#${c.number}`].filter(Boolean).join(" · ")}</Text>
@@ -391,6 +383,28 @@ function ScanResult({ result }: { result: ScanResponse }) {
         </Pressable>
       ))}
     </>
+  );
+}
+
+/** Мініатюра кандидата. Фото спорту бекенд наперед не перевіряє (так скан швидший): не завантажилось —
+ * заглушка того ж розміру з номером, як для карток без фото. */
+function CandidateThumb({ candidate: c }: { candidate: Candidate }) {
+  const [failed, setFailed] = useState(false);
+  if (c.image && !failed) {
+    return (
+      <Image
+        source={{ uri: apiImage(c.image) }}
+        style={{ width: 52, height: 72, borderRadius: 4 }}
+        contentFit={(c.category ?? "pokemon") === "pokemon" ? "cover" : "contain"}
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+  return (
+    <View style={{ width: 52, height: 72, borderRadius: 4, backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", gap: 2 }}>
+      <Ionicons name="image-outline" size={18} color={colors.faint} />
+      {c.number && <Text style={{ fontFamily: fonts.bold, fontSize: 10, color: colors.faint }}>#{c.number}</Text>}
+    </View>
   );
 }
 

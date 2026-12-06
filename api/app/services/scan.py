@@ -98,9 +98,18 @@ class ScanService:
         entry = self._build_log(user_id, recognition, candidates, _elapsed_ms(started))
         self._record_success(user_id, recognition, entry, candidates, recognition_seconds)
         await self._logs.add(entry)  # один commit: журнал скану + подія активності
+        r = recognition.reading
+        # Що прочитала модель і що знайшов каталог — щоб розбирати «не ті картки» за логом Render.
         log.info(
-            "scan: %s, mock=%s, %s ms, cost=%s",
-            recognition.reading.name,
+            "scan: category=%s name=%r set=%r number=%r year=%s conf=%.2f → %d candidates %s; mock=%s, %s ms, cost=%s",
+            r.category,
+            r.name,
+            r.set_name,
+            r.number,
+            r.year,
+            r.confidence,
+            len(candidates),
+            [f"{c.name} | {c.set_name} | #{c.number}" for c in candidates[:3]],
             recognition.mock,
             entry.duration_ms,
             entry.cost_usd,

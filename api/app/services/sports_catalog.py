@@ -9,6 +9,7 @@
 
 import asyncio
 import logging
+import re
 import statistics
 from collections.abc import Callable
 from datetime import date
@@ -55,6 +56,8 @@ BASE_SET = "base set"
 # у фоні, щоб список сетів не чекав. Результат тримаємо 30 днів: фото в CardSight з'являються, але не зникають.
 COVER_TTL_SECONDS = 30 * 86400
 NO_COVER = ""
+NOT_A_LINE = frozenset({"base", "base set", "rookie", "rookies", "insert", "inserts", "parallel", "autograph"})
+NOT_PLAYER = ("redemption", "checklist", "header card", "team card", "logo")
 
 
 def image_path(card_id: str) -> str:
@@ -85,33 +88,42 @@ class CardSightCatalog:
         self._prices: Cache[PriceResponse | None] = caches(
             "cardsight:prices", PriceResponse | None, ttl_seconds, max_entries
         )
-        self._search: Cache[list[CsItem]] = caches("cardsight:search", list[CsItem], ttl_seconds, max_entries)
-        self._covers: Cache[str] = caches("cardsight:covers", str, max(ttl_seconds, COVER_TTL_SECONDS), 1000)
+        self._search: Cache[list[CsItem]] = caches("cardsight:search:v2", list[CsItem], ttl_seconds, max_entries)
+        self._covers: Cache[str] = caches("cardsight:covers:v2", str, max(ttl_seconds, COVER_TTL_SECONDS), 1000)
         self._probe: asyncio.Task[None] | None = None
         # Фото — байти, у БД не кладемо: браузер і так кешує їх на добу (Cache-Control).
         self._images: TTLCache[bytes | None] = TTLCache(ttl_seconds, IMAGE_CACHE_ENTRIES)
 
     async def find_candidates(self, reading: CardReading, limit: int = 5) -> list[CatalogCandidate]:
-        """Кандидати для скану: ім'я гравця + номер, а якщо так нічого немає — лише ім'я. Пошук CardSight
-        знаходить і спільні картки (Thompson/Thompson/Wembanyama), тому сортуємо самі: точне ім'я, номер,
-        рік і лінійка з фото, базовий підсет. Запити — з місячного ліміту (750), тож кешуємо."""
-        name = (reading.name_en or reading.name or "").strip()
-        if not name:
+        """Кандидати для скану. CardSight без сортування віддає картки гравця в довільному порядку (у Cole Caufield
+        їх 729, а ми бачимо 20), тому шукаємо прицільно й паралельно — час скану не росте:
+        ім'я + лінійка з фото (releaseName, частковий збіг: «MVP» → «Upper Deck MVP») і ім'я + номер.
+        Нічого — ім'я, новіші релізи першими. Сортуємо самі: точне ім'я, номер, рік, лінійка, Base Set.
+        Запити — з місячного ліміту (750), тож кешуємо."""
+        players = split_players(reading.name_en or reading.name)
+        if not players:
             return []
+        # У CardSight імена спільних карток — через «/» без пробілів: «Cal Raleigh/Kyle Schwarber (League Leaders)».
+        name = "/".join(players)
         number = sports_number(reading.number)
-        items: list[CsItem] = []
-        if number:
-            items = await self._search.get_or_load(
-                f"{name}|{number}", lambda: self._client.search_cards(name, number, SEARCH_TAKE)
-            )
+        line = release_query(reading.set_name)
+        queries = [(name, None, line), (name, number, None)] if line or number else []
+        if len(players) > 1 and line:
+            queries.append((players[0], None, line))  # модель могла прочитати не всіх або не в тому порядку
+        queries = [(q, n, r) for q, n, r in queries if n or r]
+        # Один запит упав (429) — беремо те, що дав інший; впали всі — пробуємо лише ім'я.
+        results = await asyncio.gather(*(self._search_cards(q, n, r) for q, n, r in queries), return_exceptions=True)
+        for e in results:
+            if isinstance(e, BaseException) and not isinstance(e, AppError):
+                raise e
+        batches = [b for b in results if not isinstance(b, BaseException)]
+        items = list({c.get("id"): c for batch in batches for c in batch}.values())
         if not items:
-            items = await self._search.get_or_load(
-                f"{name}|", lambda: self._client.search_cards(name, None, SEARCH_TAKE)
-            )
+            items = await self._search_cards(players[0] if len(players) > 1 else name, None, None)
         valid = [c for c in items if c.get("id")]
-        ranked = sorted(valid, key=lambda c: sports_rank(c, name, number, reading))
+        log.info("sports search: name=%r line=%r number=%r → %d cards", name, line, number, len(valid))
+        ranked = sorted(valid, key=lambda c: sports_rank(c, players, number, reading))
         top = ranked[: limit if number else max(limit, UNSURE_CANDIDATES)]
-        photos = await self._has_photos([c["id"] for c in top])
         return [
             CatalogCandidate(
                 id=c["id"],
@@ -122,10 +134,17 @@ class CardSightCatalog:
                     p for p in (release_name(c.get("releaseYear"), c.get("releaseName")), c.get("setName")) if p
                 )
                 or None,
-                image=image_path(c["id"]) if has_photo else None,
+                # Фото не перевіряємо наперед (це ~60% часу скану): нема фото — застосунок покаже заглушку.
+                image=image_path(c["id"]),
             )
-            for c, has_photo in zip(top, photos, strict=True)
+            for c in top
         ]
+
+    async def _search_cards(self, name: str, number: str | None, release: str | None) -> list[CsItem]:
+        key = f"{name}|{number or ''}|{release or ''}"
+        return await self._search.get_or_load(
+            key, lambda: self._client.search_cards(name, number, SEARCH_TAKE, release=release)
+        )
 
     async def list_sets(self) -> list[SetBrief]:
         # Зображень релізів у CardSight немає: обкладинка — фото першої картки, якщо воно є; інакше плитка з кодом.
@@ -147,7 +166,7 @@ class CardSightCatalog:
                 if self._covers.get(set_id) is not None:
                     continue  # дублікат сету в кількох видах спорту
                 page = await self.set_cards(set_id)
-                cover = await self._confirmed_cover([c.id for c in page.cards if c.image])
+                cover = await self._confirmed_cover([c.id for c in cover_order(page.cards) if c.image])
                 if cover is not None:
                     self._covers.set(set_id, cover)
                 await asyncio.sleep(self._gap)
@@ -210,7 +229,9 @@ class CardSightCatalog:
             )
             for c, has_photo in zip(valid, await self._has_photos([c["id"] for c in valid]), strict=True)
         ]
-        if offset == 0 and (cover := next((c.id for c in cards if c.image and self._images.get(c.id)), None)):
+        if offset == 0 and (
+            cover := next((c.id for c in cover_order(cards) if c.image and self._images.get(c.id)), None)
+        ):
             self._covers.set(set_id, cover)  # людина відкрила сет — фото вже підтверджене, обкладинка є одразу
         end = offset + len(items)
         return CardPage(cards, end if items and end < total else None)
@@ -244,6 +265,30 @@ class CardSightCatalog:
         return await self._images.get_or_load(card_id, lambda: self._client.image(card_id))
 
 
+def cover_order(cards: list[CardBrief]) -> list[CardBrief]:
+    """Обкладинка — картка гравця: спершу Base Set, а Redemption, Checklist тощо (без гравця) — в кінці.
+    Інакше на обкладинці Upper Deck MVP була «Redemption Card», і за нею не впізнати сет."""
+
+    def rank(c: CardBrief) -> int:
+        text = f"{c.name} {c.rarity or ''}".casefold()
+        if any(w in text for w in NOT_PLAYER):
+            return 2
+        return 0 if (c.rarity or "").casefold() == BASE_SET else 1
+
+    return sorted(cards, key=rank)
+
+
+def release_query(set_name: str | None) -> str | None:
+    """Лінійка з фото → фільтр releaseName: без року на початку («2023 Topps Chrome» → «Topps Chrome»)."""
+    if not set_name:
+        return None
+    value = re.sub(r"^\s*\d{4}(-\d{2,4})?(\s+|$)", "", set_name).strip()
+    # Без виробника: у CardSight «Finest», а на фото «Topps Finest»; releaseName — частковий збіг в один бік.
+    value = re.sub(r"^(topps|panini|upper deck|leaf)\s+", "", value, flags=re.IGNORECASE).strip()
+    # Підсет, а не лінійка («Base Set», «Rookies»): у releaseName нічого не знайде — лише зайвий запит.
+    return value if value and value.casefold() not in NOT_A_LINE else None
+
+
 def sports_number(raw: str | None) -> str | None:
     """Номер з фото → як у CardSight: '#271' → '271', 'No. 2' → '2', 'RA-VW' без змін."""
     if not raw:
@@ -252,14 +297,29 @@ def sports_number(raw: str | None) -> str | None:
     return value or None
 
 
-def sports_rank(c: CsItem, name: str, number: str | None, reading: CardReading) -> tuple[int, ...]:
+def split_players(raw: str | None) -> list[str]:
+    """«Cal Raleigh / Kyle Schwarber» → ['Cal Raleigh', 'Kyle Schwarber']; «(League Leaders)» в кінці — геть."""
+    text = re.sub(r"\s*\([^)]*\)\s*$", "", raw or "")
+    return [p.strip() for p in text.split("/") if p.strip()]
+
+
+def players_match(card_name: str, players: list[str]) -> int:
+    """0 — ті самі гравці; 1 — є всі прочитані, але й інші (спільна картка); 2 — не всі."""
+    have = {p.casefold() for p in split_players(card_name)}
+    want = {p.casefold() for p in players}
+    if have == want:
+        return 0
+    return 1 if want <= have else 2
+
+
+def sports_rank(c: CsItem, players: list[str], number: str | None, reading: CardReading) -> tuple[int, ...]:
     """Менше — вище."""
     release = f"{c.get('releaseYear') or ''} {c.get('releaseName') or ''}".casefold()
     year = str(reading.year) if reading.year else None
     line = (reading.set_name or "").casefold().strip()
     product = str(c.get("releaseName") or "").casefold().strip()
     return (
-        0 if str(c.get("name") or "").casefold().strip() == name.casefold() else 1,  # не спільна картка
+        players_match(str(c.get("name") or ""), players),
         0 if number and str(c.get("number") or "").casefold() == number.casefold() else 1,
         0 if year and str(c.get("releaseYear") or "").startswith(year) else 1,  # '2023-24' для сезону 2023
         line_match(line, product, release),

@@ -20,7 +20,9 @@ Extract only what is printed or clearly visible on the card:
   basketball, football, hockey, soccer and other sports cards) or "other" (anything else);
 - name: the card name (games) or the player's name (sports cards), exactly as printed in the card's own
   language and script — do not translate (a Japanese card keeps its Japanese name, e.g. "リーリエのピッピex");
-  for sports cards use only the player's name, without team or position;
+  for sports cards use only the player's name, without team or position; if the card shows several players
+  (league leaders, combos), list every printed name in printed order joined by "/" without spaces,
+  e.g. "Cal Raleigh/Kyle Schwarber";
 - name_en: for a non-English card, the official English name of that card (e.g. "Lillie's Clefairy ex"),
   only if you are sure of the translation; otherwise null;
 - language: the card's language code ("en", "ja", ...);
@@ -28,7 +30,8 @@ Extract only what is printed or clearly visible on the card:
 - hp: the HP number printed at the top right (Pokémon cards);
 - set_name, number (exactly as printed, e.g. "4/102" or "037/128" for Pokémon, "OP01-120" for One Piece,
   "157/274" for Magic, "LOB-EN001" for Yu-Gi-Oh!, "#271" or "RA-VW" on the back of sports cards), year if printed;
-  for sports cards set_name is the product line (e.g. "Panini Prizm", "Topps Chrome");
+  for sports cards set_name is the product line (e.g. "Panini Prizm", "Topps Chrome", "Topps Heritage"), never the
+  subset title printed on the card ("League Leaders", "Runs Batted In Ldrs", "Rookie Card") — leave it null if unsure;
   reprints keep the original number but add a small stamp on the artwork — e.g. a Pikachu "25" anniversary logo
   on a classic card (Charizard 4/102) means set_name "Celebrations: Classic Collection", not the original set;
 - variant (holo, reverse holo, 1st edition, parallel, refractor, etc.);

@@ -15,7 +15,7 @@ import { setKey, useSavedSets } from "./savedSets";
 import { SavedBadge } from "./sets";
 import { Sheet } from "./Sheet";
 import type { CatalogSet, Category } from "./types";
-import { Button, Chip, EmptyState, ErrorBox, Loading, SearchField, SectionLabel, Segmented, colors, fonts, shortDate, styles } from "./ui";
+import { Button, Chip, EmptyState, ErrorBox, Loading, SearchField, SectionLabel, Segmented, colors, fonts, styles } from "./ui";
 
 const PAGE = 40;
 type Tab = "saved" | "progress" | "all" | "done";
@@ -212,7 +212,6 @@ export function CatalogSets({ category, chips }: { category: Category; chips: Re
 
 /** Як SetTile у Pokémon: обкладинка (логотип або фото першої картки), інакше — код сету великим текстом. */
 function CatalogSetTile({ set, owned, saved }: { set: CatalogSet; owned: number; saved: boolean }) {
-  const when = set.release_date ? shortDate(set.release_date) : set.year;
   const [failed, setFailed] = useState(false); // обкладинка не завантажилась — показуємо код
   const cover = failed ? null : apiImage(set.logo);
   return (
@@ -253,10 +252,11 @@ function CatalogSetTile({ set, owned, saved }: { set: CatalogSet; owned: number;
         </View>
       ) : (
         <Text style={[styles.muted, { fontSize: 12, textAlign: "center" }]} numberOfLines={1}>
-          {/* Як у Pokémon: кількість карток; для спорту (кількості немає) — вид спорту й рік (+ скільки вже зібрано). */}
+          {/* Як у Pokémon: кількість карток; для спорту (кількості немає) — вид спорту (+ скільки вже зібрано). Рік не
+              пишемо: у спорту він здебільшого той самий («· 2026») і лише засмічує плитку. */}
           {set.card_count
             ? tn(set.card_count, "{n} card", "{n} cards")
-            : [set.series ? t(set.series) : null, when, owned > 0 ? tn(owned, "{n} owned", "{n} owned") : null].filter(Boolean).join(" · ")}
+            : [set.series ? t(set.series) : null, owned > 0 ? tn(owned, "{n} owned", "{n} owned") : null].filter(Boolean).join(" · ")}
         </Text>
       )}
     </Pressable>

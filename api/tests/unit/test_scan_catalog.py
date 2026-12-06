@@ -14,7 +14,14 @@ from app.integrations.cardsight import CardSightClient
 from app.integrations.justtcg import JustTcgClient
 from app.schemas import CardReading, CatalogCandidate
 from app.services.scan_catalog import ScanCatalog
-from app.services.sports_catalog import CardSightCatalog, line_match, sports_number
+from app.services.sports_catalog import (
+    CardSightCatalog,
+    line_match,
+    players_match,
+    release_query,
+    split_players,
+    sports_number,
+)
 from app.services.tcg_catalogs import JustTcgCatalog, justtcg_number, same_text
 from tests.fakes import FakeCatalog
 from tests.unit.test_catalog_sources import DAY, JT_CARDS, Handler, http
@@ -189,6 +196,15 @@ def cs_handler(answers: list[tuple[dict[str, str], Any]], requests: list[httpx.R
     return handle
 
 
+def cs_handler_from(search: Handler) -> Handler:
+    """Пошук — заданим обробником; фото немає."""
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(404) if request.url.path.startswith("/v1/images/") else search(request)
+
+    return handle
+
+
 class TestCardSightScan:
     @pytest.mark.anyio
     async def test_ranked_exact_name_year_line_base(self) -> None:
@@ -200,11 +216,95 @@ class TestCardSightScan:
         assert [c.id for c in found] == ["base", "refractor", "other-year", "triple"]
         assert found[0].set_name == "2023 Panini Prizm Draft Picks · Base Set"
         assert found[0].image == "/images/sports/base"
-        assert found[1].image is None  # фото в CardSight немає — застосунок покаже заглушку
+        assert found[1].image == "/images/sports/refractor"  # не перевіряємо наперед — заглушка в застосунку
         assert {c.category for c in found} == {"sports"}
-        (search,) = [r for r in requests if r.url.path == "/v1/catalog/cards"]
-        assert dict(search.url.params) == {"name": "Victor Wembanyama", "take": "20", "number": "2"}
-        assert search.headers["X-API-Key"] == "cs-key"
+        searches = [dict(r.url.params) for r in requests if r.url.path == "/v1/catalog/cards"]
+        base = {"name": "Victor Wembanyama", "take": "20", "sort": "year", "order": "desc"}
+        # Паралельно: ім'я + лінійка і ім'я + номер; новіші релізи першими.
+        assert sorted(searches, key=str) == sorted(
+            [{**base, "releaseName": "Prizm Draft Picks"}, {**base, "number": "2"}], key=str
+        )
+        assert requests[0].headers["X-API-Key"] == "cs-key"
+
+    @pytest.mark.anyio
+    async def test_one_query_limited_other_still_counts(self) -> None:
+        def handle(request: httpx.Request) -> httpx.Response:
+            if request.url.params.get("releaseName"):
+                return httpx.Response(429)
+            return httpx.Response(200, json=WEMBY_RESULTS)
+
+        found = await cardsight(cs_handler_from(handle)).find_candidates(
+            reading("sports", "Victor Wembanyama", "2", set_name="Prizm")
+        )
+        assert found  # 429 на запиті з лінійкою не обнуляє результат за номером
+
+    @pytest.mark.anyio
+    async def test_unexpected_error_is_raised(self) -> None:
+        def handle(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, content=b"not json")
+
+        with pytest.raises(ValueError, match="Expecting value"):
+            await cardsight(cs_handler_from(handle)).find_candidates(reading("sports", "X", "2", set_name="Prizm"))
+
+    @pytest.mark.anyio
+    async def test_multi_player_card(self) -> None:
+        """Скан 06.12: «Cal Raleigh / Kyle Schwarber», Topps Heritage — у CardSight імена через «/» без пробілів."""
+        leaders = {
+            "cards": [
+                cs_card("solo", "Cal Raleigh", "1", year="2026", release="Topps Heritage", subset="Base Set"),
+                cs_card(
+                    "leaders",
+                    "Cal Raleigh/Kyle Schwarber (League Leaders)",
+                    "3",
+                    year="2026",
+                    release="Topps Heritage",
+                    subset="Base Set",
+                ),
+            ]
+        }
+        requests: list[httpx.Request] = []
+        catalog = cardsight(cs_handler([({"releaseName": "Heritage"}, leaders)], requests))
+        found = await catalog.find_candidates(
+            reading("sports", "Cal Raleigh / Kyle Schwarber", set_name="Topps Heritage", year=2026)
+        )
+        assert [c.id for c in found] == ["leaders", "solo"]  # ті самі гравці — вище
+        names = sorted(r.url.params["name"] for r in requests if r.url.path == "/v1/catalog/cards")
+        assert names == ["Cal Raleigh", "Cal Raleigh/Kyle Schwarber"]  # паралельно: пара і перший гравець
+
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            ("Cal Raleigh / Kyle Schwarber", ["Cal Raleigh", "Kyle Schwarber"]),
+            ("Aaron Judge/Trea Turner (League Leaders)", ["Aaron Judge", "Trea Turner"]),
+            ("  ", []),
+            (None, []),
+        ],
+    )
+    def test_split_players(self, raw: str | None, expected: list[str]) -> None:
+        assert split_players(raw) == expected
+
+    def test_players_match(self) -> None:
+        assert players_match("Aaron Judge/Trea Turner (League Leaders)", ["Trea Turner", "Aaron Judge"]) == 0
+        assert players_match("Aaron Judge/Trea Turner (League Leaders)", ["Aaron Judge"]) == 1
+        assert players_match("Aaron Judge", ["Aaron Judge", "Trea Turner"]) == 2
+
+    @pytest.mark.anyio
+    async def test_line_from_photo_finds_new_release(self) -> None:
+        """Скан 06.12: Cole Caufield, лінійка «MVP», без номера й року — має бути 2026-27 Upper Deck MVP #4."""
+        mvp = {
+            "cards": [
+                cs_card(
+                    "stickers", "Cole Caufield", "MVP-53", year="2026-27", release="Upper Deck MVP", subset="Stickers"
+                ),
+                cs_card("mvp-26", "Cole Caufield", "4", year="2026-27", release="Upper Deck MVP", subset="Base Set"),
+                cs_card("mvp-25", "Cole Caufield", "193", year="2025-26", release="Upper Deck MVP", subset="Base Set"),
+            ]
+        }
+        requests: list[httpx.Request] = []
+        catalog = cardsight(cs_handler([({"name": "Cole Caufield", "releaseName": "MVP"}, mvp)], requests))
+        found = await catalog.find_candidates(reading("sports", "Cole Caufield", set_name="MVP"))
+        assert [c.id for c in found][:2] == ["mvp-26", "mvp-25"]  # Base Set, новіший — першим
+        assert len([r for r in requests if r.url.path == "/v1/catalog/cards"]) == 1  # без номера — один запит
 
     @pytest.mark.anyio
     async def test_falls_back_to_name_only_and_caches(self) -> None:
@@ -232,6 +332,22 @@ class TestCardSightScan:
     @pytest.mark.anyio
     async def test_empty_name(self) -> None:
         assert await cardsight(cs_handler([], [])).find_candidates(reading("sports", " ")) == []
+
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            ("MVP", "MVP"),
+            ("2023 Topps Chrome", "Chrome"),
+            ("Topps Finest", "Finest"),  # у CardSight реліз — «Finest»
+            ("2026-27 Upper Deck MVP", "MVP"),
+            ("Bowman", "Bowman"),
+            ("2023", None),
+            ("Base Set", None),
+            (None, None),
+        ],
+    )
+    def test_release_query(self, raw: str | None, expected: str | None) -> None:
+        assert release_query(raw) == expected
 
     @pytest.mark.parametrize(
         ("raw", "expected"), [("#271", "271"), ("No. 2", "2"), ("RA-VW", "RA-VW"), ("#", None), (None, None)]

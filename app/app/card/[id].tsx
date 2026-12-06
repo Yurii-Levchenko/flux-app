@@ -56,11 +56,28 @@ function variantLabel(v: string): string {
 }
 
 
-/** «TCGdex (SV9 #033)» — фото того самого арту з іншого випуску; старий формат кешу «TCGdex · same art, SV9 #033» теж розуміємо. */
-function photoCredit(source: string): string {
+/** «TCGdex (SV9 #033)» — фото того самого арту з іншого випуску: «SV9 #033» — посилання на ту картку.
+ * Старий формат кешу «TCGdex · same art, SV9 #033» теж розуміємо. */
+function PhotoCredit({ source }: { source: string }) {
   const m = source.match(/^(.+?) (?:\((.+)\)|· same art, (.+))$/);
-  if (!m) return t("Photo: {source}", { source });
-  return t("Photo of the same art from {print}, {source}", { print: m[2] ?? m[3], source: m[1] });
+  const style = [styles.muted, { fontSize: 11 }];
+  if (!m) return <Text style={style}>{t("Photo: {source}", { source })}</Text>;
+  const print = (m[2] ?? m[3]).trim();
+  const otherId = print.replace(/ #/, "-"); // «SV9 #033» → «SV9-033», id картки в TCGdex
+  const [before, after = ""] = t("Photo of the same art from {print}, {source}", { print: "\u0000", source: m[1] }).split("\u0000");
+  return (
+    <Text style={style}>
+      {before}
+      <Text
+        accessibilityRole="link"
+        style={{ color: colors.navy, fontFamily: fonts.bold, textDecorationLine: "underline" }}
+        onPress={() => router.push({ pathname: "/card/[id]", params: { id: otherId } })}
+      >
+        {print}
+      </Text>
+      {after}
+    </Text>
+  );
 }
 
 export default function CardScreen() {
@@ -224,7 +241,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
               <Text style={styles.muted}>{t("No market sales for this card yet.")}</Text>
             )}
             {price.image && price.image_source ? (
-              <Text style={[styles.muted, { fontSize: 11 }]}>{photoCredit(price.image_source)}</Text>
+              <PhotoCredit source={price.image_source} />
             ) : null}
           </Card>
 

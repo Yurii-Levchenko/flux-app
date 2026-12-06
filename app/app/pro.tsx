@@ -3,7 +3,8 @@
 // так на захисті видно функції Trader (історія цін). Повторне натискання на активному тарифі вимикає демо.
 // Відкривається з Home / Settings, а без тарифу — сам (жорсткий пейвол, див. app/_layout.tsx).
 // Безкоштовного тарифу немає (рішення 06.12.2026): Pro або Trader (7-денний trial — на річній підписці),
-// тож без тарифу пейвол не закривається — ні хрестика, ні «Not now».
+// тож без тарифу пейвол не закривається — ні хрестика, ні «Not now». Виняток: прийшли із замка на картці —
+// хрестик повертає до неї. Поки лишились безкоштовні скани (3 на пристрій), під кнопкою є посилання на сканер.
 // ?tier=trader відкриває одразу Trader (напр. з дії, що потребує цього тарифу).
 // Ціни погоджені командою 04.12.2026: Pro $9,99/міс · $59,99/рік, Trader $19,99/міс · $119,99/рік; trial 7 днів лише на рік.
 import { Ionicons } from "@expo/vector-icons";
@@ -14,7 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Logo } from "../src/brand";
 import { locale, t, tk } from "../src/i18n";
-import { cancelPlace } from "../src/plans";
+import { cancelPlace, freeScansLeft } from "../src/plans";
 import { setPref, usePrefs } from "../src/prefs";
 import { comingSoon, toast } from "../src/toast";
 import { Button, colors, fonts, styles, type IconName } from "../src/ui";
@@ -66,9 +67,14 @@ export default function Pro() {
   const p = PRICES[tier];
   const save = Math.round((1 - p.year / (p.month * 12)) * 100);
   const name = tier === "pro" ? "Pro" : "Trader";
-  const plan = usePrefs().plan;
+  const prefs = usePrefs();
+  const plan = prefs.plan;
   const active = plan === tier;
   const locked = plan === "free";
+  const scansLeft = freeScansLeft(prefs);
+  // Без тарифу хрестик лише тоді, коли пейвол відкрили із замка на картці (PSA, порада, графік): він повертає до неї.
+  // Зі сканера й після онбордингу — без хрестика. close() без історії веде на «/», а звідти перевірка тарифу — далі.
+  const closable = !locked || (!!params.from && params.from !== "onboarding" && params.from !== "scan");
 
   function subscribe() {
     if (active) {
@@ -90,7 +96,7 @@ export default function Pro() {
           <View style={{ backgroundColor: "#FFFFFF", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}>
             <Logo size={24} onLight />
           </View>
-          {!locked && (
+          {closable && (
             <Pressable accessibilityLabel={t("Close")} onPress={close} hitSlop={10} style={{ padding: 6 }}>
               <Ionicons name="close" size={26} color={colors.cream} />
             </Pressable>
@@ -158,6 +164,11 @@ export default function Pro() {
             ? t("Free for 7 days, then {price} per year. Renews automatically, cancel anytime in {place}.", { price: money(p.year), place: cancelPlace() })
             : t("{price} per month. Renews automatically, cancel anytime in {place}.", { price: money(p.month), place: cancelPlace() })}
         </Text>
+        {locked && scansLeft > 0 && (
+          <Text style={[link, { textAlign: "center", fontSize: 14 }]} onPress={() => router.replace("/scan")}>
+            {t("Scan a card for free · {n} left", { n: scansLeft })}
+          </Text>
+        )}
         <View style={{ flexDirection: "row", justifyContent: "center", gap: 18 }}>
           <Text style={link} onPress={() => comingSoon(t("Purchases"))}>
             {t("Restore")}

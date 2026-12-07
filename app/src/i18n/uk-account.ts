@@ -376,7 +376,7 @@ export const ukAccount: Record<string, string> = {
   "Step {n} of {total}": "Крок {n} з {total}",
   "Start scanning": "Почати сканування",
   "Different markets, different prices. We show both": "Різні ринки — різні ціни. Показуємо обидві",
-  "Grading fee": "Вартість грейдингу",
+  "PSA fee + shipping": "Тариф PSA + доставка",
   "Lay the card on a plain dark surface": "Поклади картку на однотонну темну поверхню",
   "Keep the name and number in focus": "Назва й номер мають бути в фокусі",
   "Tilt holo cards to avoid glare": "Голографічні картки нахили, щоб не було відблиску",

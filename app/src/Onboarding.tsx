@@ -14,7 +14,7 @@ import { CATEGORIES, categoryLabel } from "./categories";
 import { t, tk } from "./i18n";
 import { PAINS, type Pain } from "./pains";
 import { FREE_SCANS } from "./plans";
-import { expectedProfit } from "./grading";
+import { SHIPPING_ESTIMATE, expectedProfit, psaFee } from "./grading";
 import { setPref, usePrefs } from "./prefs";
 import type { Category } from "./types";
 import { Button, Meta, Pill, colors, fonts, money, styles, type IconName, type Palette } from "./ui";
@@ -373,7 +373,7 @@ function GradePreview({ f }: { f: Featured }) {
           <Row label={t("Raw")} value={usd(f.raw)} />
           <Row label="PSA 9" value={usd(f.psa9)} />
           <Row label="PSA 10" value={usd(f.psa10)} strong />
-          <Row label={t("Grading fee")} value={usd(25)} muted />
+          <Row label={t("PSA fee + shipping")} value={usd(psaFee(f.psa10) + SHIPPING_ESTIMATE)} muted />
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.upSoft, borderRadius: 12, padding: 10 }}>
             <Ionicons name="checkmark-circle" size={22} color={colors.up} />
             <View style={{ flex: 1 }}>

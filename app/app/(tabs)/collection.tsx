@@ -1,7 +1,9 @@
-// Collection: зверху категорія (Pokémon, One Piece, Magic, Yu-Gi-Oh!, Lorcana, спорт), далі Cards / Slabs / Saved / Sealed. Слаби — грейдовані картки з портфеля; Saved — вішліст і теги.
-// Для Cards і Slabs: пошук (назва або сет) і фільтри в шторці — сортування, сети, теги, грейдингова компанія.
-import { router } from "expo-router";
-import { useMemo, useState } from "react";
+// Collection: зверху категорія (Pokémon, One Piece, Magic, Yu-Gi-Oh!, Lorcana, спорт), далі All / Cards / Slabs (/ Sealed)
+// і окремо кружечок-закладка Saved. All — уся колекція гри (картки й слаби), Slabs — грейдовані, Saved — вішліст і теги
+// цієї гри. Головна («Усі ›») завжди відкриває All (src/collectionView.ts).
+// Для All, Cards і Slabs: пошук (назва або сет) і фільтри в шторці — сортування, сети, теги, грейдингова компанія.
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
 
 import { FilterButton, TagChips } from "../../src/CardFilters";
@@ -10,6 +12,7 @@ import { CardGrid, type Layout } from "../../src/cards";
 import { savedTabLabel } from "../../src/catalog";
 import { CategoryChips, categoryLabel } from "../../src/categories";
 import { useCollection } from "../../src/collection";
+import { takeShowAll } from "../../src/collectionView";
 import { t, tk, tn } from "../../src/i18n";
 import { tagLabel, useMarks } from "../../src/marks";
 import { useMoney } from "../../src/currency";
@@ -19,7 +22,7 @@ import { SHOW_SOON, comingSoon } from "../../src/toast";
 import type { CardTag, Category, PortfolioItem } from "../../src/types";
 import { Button, Card, Chip, EmptyState, ErrorBox, IconButton, LargeHeader, Loading, Pill, SearchField, SectionLabel, Segmented, colors, styles } from "../../src/ui";
 
-type Kind = "cards" | "slabs" | "saved" | "sealed";
+type Kind = "all" | "cards" | "slabs" | "saved" | "sealed";
 type Sort = "recent" | "value_desc" | "value_asc" | "name";
 type Filters = { sort: Sort; sets: string[]; tags: CardTag[]; graders: string[] };
 const NONE: Filters = { sort: "recent", sets: [], tags: [], graders: [] };
@@ -52,7 +55,7 @@ export default function Collection() {
   const { data, error, loading, refresh } = useCollection();
   const marks = useMarks().items;
   const [category, setCategory] = useState<Category>("pokemon");
-  const [kind, setKind] = useState<Kind>("cards");
+  const [kind, setKind] = useState<Kind>("all");
   const [layout, setLayout] = useState<Layout>("3");
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Filters>(NONE);
@@ -63,7 +66,9 @@ export default function Collection() {
   const inCategory = data?.items.filter((i) => (i.category ?? "pokemon") === category) ?? [];
   const raw = inCategory.filter((i) => i.condition === "raw");
   const slabs = inCategory.filter((i) => i.condition === "graded");
-  const all = kind === "cards" ? raw : slabs;
+  const all = kind === "all" ? inCategory : kind === "cards" ? raw : slabs;
+  const owned = kind === "all" || kind === "cards" || kind === "slabs"; // екрани з картками портфеля
+  const noCards = (kind === "all" && inCategory.length === 0) || (kind === "cards" && raw.length === 0);
 
   // Варіанти для шторки — лише те, що справді є в цій частині колекції.
   const options = useMemo(() => {
@@ -83,7 +88,7 @@ export default function Collection() {
     const q = query.trim().toLowerCase();
     if (q) list = list.filter((i) => i.name.toLowerCase().includes(q) || (i.set_name ?? "").toLowerCase().includes(q));
     if (filters.sets.length) list = list.filter((i) => i.set_name && filters.sets.includes(i.set_name));
-    if (filters.graders.length && kind === "slabs") list = list.filter((i) => i.grade_company && filters.graders.includes(i.grade_company));
+    if (filters.graders.length && kind !== "cards") list = list.filter((i) => i.grade_company && filters.graders.includes(i.grade_company));
     if (filters.tags.length) list = list.filter((i) => marks.get(i.card_id)?.tags.some((tag) => filters.tags.includes(tag)));
     return sortItems(list, filters.sort);
   }, [all, query, filters, marks, kind]);
@@ -105,6 +110,12 @@ export default function Collection() {
     setFilters(NONE); // у карток і слабів різні сети/компанії — фільтри не переносимо
   }
 
+  useFocusEffect(
+    useCallback(() => {
+      if (takeShowAll()) switchKind("all");
+    }, []),
+  );
+
   return (
     <View style={styles.screen}>
       <LargeHeader
@@ -124,20 +135,29 @@ export default function Collection() {
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={loading && !!data} onRefresh={refresh} tintColor={colors.navy} />}
       >
-        {/* Позначки (Saved) зберігаються без гри — це спільний вішліст, тож фільтр категорій на ньому не показуємо. */}
-        {kind !== "saved" && <CategoryChips value={category} onChange={switchCategory} />}
-        <Segmented<Kind>
-          value={kind}
-          onChange={switchKind}
-          options={[
-            { value: "cards", label: t("Cards") },
-            { value: "slabs", label: t("Slabs") },
-            { value: "saved", label: savedTabLabel() },
-            ...(SHOW_SOON ? [{ value: "sealed" as Kind, label: t("Sealed") }] : []),
-          ]}
-        />
+        <CategoryChips value={category} onChange={switchCategory} />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Segmented<Kind>
+            value={kind}
+            onChange={switchKind}
+            style={{ flex: 1 }}
+            options={[
+              { value: "all", label: t("All") },
+              { value: "cards", label: t("Cards") },
+              { value: "slabs", label: t("Slabs") },
+              ...(SHOW_SOON ? [{ value: "sealed" as Kind, label: t("Sealed") }] : []),
+            ]}
+          />
+          {/* Saved — окремо: це не частина колекції, а вішліст і теги. Активна — заповнена закладка на синьому. */}
+          <IconButton
+            icon={kind === "saved" ? "bookmark" : "bookmark-outline"}
+            label={savedTabLabel()}
+            dark={kind === "saved"}
+            onPress={() => switchKind(kind === "saved" ? "all" : "saved")}
+          />
+        </View>
 
-        {(kind === "cards" || kind === "slabs") && all.length > 0 && (
+        {owned && all.length > 0 && (
           <>
             <SearchField
               value={query}
@@ -178,7 +198,7 @@ export default function Collection() {
             {SHOW_SOON && <Chip label={t("All")} active onPress={() => undefined} />}
             {SHOW_SOON && <Chip label={t("＋ Binder")} onPress={() => comingSoon(t("Binders"))} />}
             <View style={{ flex: 1 }} />
-            {(kind === "cards" || kind === "slabs") && all.length > 0 && (
+            {owned && all.length > 0 && (
               <Segmented<Layout>
                 value={layout}
                 onChange={setLayout}
@@ -193,16 +213,16 @@ export default function Collection() {
           </View>
         )}
 
-        {kind === "saved" && <SavedList />}
+        {kind === "saved" && <SavedList category={category} />}
 
         {error && kind !== "saved" && <ErrorBox message={error} onRetry={refresh} />}
         {!data && loading && <Loading label={t("Loading your collection…")} />}
 
-        {data && (kind === "cards" || kind === "slabs") && all.length > 0 && (
+        {data && owned && all.length > 0 && (
           <>
             <Card style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
               <View>
-                <Text style={styles.muted}>{narrowed ? t("Value of shown cards") : kind === "cards" ? t("Cards value") : t("Slabs value")}</Text>
+                <Text style={styles.muted}>{narrowed ? t("Value of shown cards") : kind === "all" ? t("Collection value") : kind === "cards" ? t("Cards value") : t("Slabs value")}</Text>
                 <Text style={styles.big}>{fmt(shown.reduce((sum, i) => sum + (i.total_value ?? 0), 0), data.currency)}</Text>
               </View>
               <View style={{ alignItems: "flex-end", gap: 4 }}>
@@ -227,7 +247,7 @@ export default function Collection() {
           </>
         )}
 
-        {data && kind === "cards" && raw.length === 0 && category !== "pokemon" && (
+        {data && noCards && category !== "pokemon" && (
           <EmptyState
             art="cards"
             title={t("No {category} cards yet", { category: categoryLabel(category) })}
@@ -236,7 +256,7 @@ export default function Collection() {
             <Button title={t("Browse sets")} icon="grid-outline" variant="gold" onPress={() => router.push("/sets")} />
           </EmptyState>
         )}
-        {data && kind === "cards" && raw.length === 0 && category === "pokemon" && (
+        {data && noCards && category === "pokemon" && (
           <EmptyState art="cards" title={t("No cards yet")} text={t("Scan a card or find it in search — it lands here with its price.")}>
             <Button title={t("Scan cards")} icon="scan" variant="gold" onPress={() => router.push("/scan")} />
             <Button title={t("Search & add")} icon="search" variant="secondary" onPress={() => router.push("/search")} />
@@ -261,7 +281,7 @@ export default function Collection() {
             <Chip key={s.value} label={t(s.label)} active={draft.sort === s.value} onPress={() => setDraft({ ...draft, sort: s.value })} />
           ))}
         </View>
-        {kind === "slabs" && options.graders.length > 0 && (
+        {kind !== "cards" && options.graders.length > 0 && (
           <>
             <SectionLabel>{t("Grading company")}</SectionLabel>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>

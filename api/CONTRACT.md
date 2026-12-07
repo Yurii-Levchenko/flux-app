@@ -523,11 +523,11 @@ curl -X DELETE http://127.0.0.1:8000/portfolio/2 -H "X-Device-Id: $DEVICE_ID"
 
 ### GET /marks
 
-`{"items": [{"card_id": "sv3pt5-25", "name": "Charmander", "set_name": "151", "image": "https://assets.tcgdex.net/en/sv/sv3pt5/25/high.webp", "saved": true, "tags": ["looking"], "updated_at": "..."}]}`
+`{"items": [{"card_id": "sv3pt5-25", "category": "pokemon", "name": "Charmander", "set_name": "151", "image": "https://assets.tcgdex.net/en/sv/sv3pt5/25/high.webp", "saved": true, "tags": ["looking"], "updated_at": "..."}]}`
 
 ### PUT /marks/{card_id}
 
-Тіло: `{"saved": true, "tags": ["looking", "trading"], "name": "...", "set_name": "...", "image": "https://assets.tcgdex.net/..."}` (усі поля необов'язкові; `name`/`image` потрібні лише для карток, яких немає в каталозі цін). Відповідь — позначка або `null`, якщо після зміни вона порожня (не збережена і без тегів) і тому видалена.
+Тіло: `{"saved": true, "tags": ["looking", "trading"], "name": "...", "set_name": "...", "image": "https://assets.tcgdex.net/..."}` (усі поля необов'язкові; `name`/`image` потрібні лише для карток, яких немає в каталозі цін). `category` — гра картки (`pokemon`, `onepiece`, `magic`, `yugioh`, `lorcana`, `sports`): нова позначка без неї — `pokemon`, наявна без неї гру не міняє. Для інших ігор, ніж Pokémon, обов'язкова `name` (каталог цін тут — лише Pokémon), інакше `404`. Застосунок фільтрує за `category` Collection → Saved. Відповідь — позначка або `null`, якщо після зміни вона порожня (не збережена і без тегів) і тому видалена.
 
 ### DELETE /marks/{card_id} — `204`.
 

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { ApiError, getMarks, putMark, type MarkInput } from "./api";
 import { t, tk } from "./i18n";
-import type { CardMark, CardTag } from "./types";
+import type { CardMark, CardTag, Category } from "./types";
 import type { IconName } from "./ui";
 
 // Фіксований набір тегів: value зберігається на сервері, label — англійський ключ перекладу (показуємо через t()).
@@ -54,15 +54,20 @@ export function useMarks(): State {
   return s;
 }
 
-export type CardInfo = { cardId: string; name: string; setName?: string | null; image?: string | null };
+export type CardInfo = { cardId: string; name: string; setName?: string | null; image?: string | null; category?: Category };
+
+// Сервер приймає картинки лише з каталогу TCGdex (їх бачать інші в профілі); фото інших ігор не надсилаємо.
+const TCGDEX = "https://assets.tcgdex.net/";
+const markImage = (image?: string | null) => (image?.startsWith(TCGDEX) ? image : null);
 
 async function update(card: CardInfo, change: MarkInput): Promise<void> {
   const before = state.items.get(card.cardId);
   const optimistic: CardMark = {
     card_id: card.cardId,
+    category: card.category ?? before?.category ?? "pokemon",
     name: before?.name ?? card.name,
     set_name: before?.set_name ?? card.setName ?? null,
-    image: before?.image ?? card.image ?? null,
+    image: before?.image ?? markImage(card.image),
     saved: change.saved ?? before?.saved ?? false,
     tags: change.tags ?? before?.tags ?? [],
     updated_at: new Date().toISOString(),
@@ -72,7 +77,7 @@ async function update(card: CardInfo, change: MarkInput): Promise<void> {
   else next.delete(card.cardId);
   emit({ items: next });
   try {
-    const saved = await putMark(card.cardId, { ...change, name: card.name, set_name: card.setName ?? null, image: card.image ?? null });
+    const saved = await putMark(card.cardId, { ...change, name: card.name, set_name: card.setName ?? null, image: markImage(card.image), category: card.category ?? "pokemon" });
     const after = new Map(state.items);
     if (saved) after.set(card.cardId, saved);
     else after.delete(card.cardId);

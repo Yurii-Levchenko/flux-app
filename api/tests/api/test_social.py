@@ -135,6 +135,31 @@ def test_marks_validate_input(client: TestClient, fake_prices: FakePrices) -> No
     assert client.put("/marks/sv1a-001", json=ja, headers=ALICE).json()["name"] == "Pikachu"
 
 
+def test_marks_keep_category(client: TestClient, fake_prices: FakePrices) -> None:
+    # Без category — Pokémon, як раніше.
+    assert client.put("/marks/base1-4", json={"saved": True}, headers=PHONE).json()["category"] == "pokemon"
+    # Інша гра: назва й сет — від застосунку, каталог цін Pokémon не питаємо.
+    magic = {"saved": True, "name": "Black Lotus", "set_name": "Alpha", "category": "magic"}
+    r = client.put("/marks/8fa6bdbf-b92f-58ce-8702-6c07185c5345", json=magic, headers=PHONE)
+    assert r.status_code == 200
+    assert (r.json()["category"], r.json()["name"]) == ("magic", "Black Lotus")
+    assert (
+        client.put(
+            "/marks/8fa6bdbf-b92f-58ce-8702-6c07185c5346", json={"saved": True, "category": "magic"}, headers=PHONE
+        ).status_code
+        == 404
+    )
+    # Наступна зміна без category гру не скидає.
+    r = client.put("/marks/8fa6bdbf-b92f-58ce-8702-6c07185c5345", json={"tags": ["looking"]}, headers=PHONE)
+    assert r.json()["category"] == "magic"
+    assert client.put("/marks/base1-4", json={"category": "sports"}, headers=PHONE).json()["category"] == "sports"
+    assert client.put("/marks/base1-4", json={"category": "chess"}, headers=PHONE).status_code == 422
+    items = {i["card_id"]: i["category"] for i in client.get("/marks", headers=PHONE).json()["items"]}
+    assert items == {"base1-4": "sports", "8fa6bdbf-b92f-58ce-8702-6c07185c5345": "magic"}
+    for card_id in items:
+        client.delete(f"/marks/{card_id}", headers=PHONE)
+
+
 def test_public_profile_shows_tagged_cards_only(client: TestClient, fake_prices: FakePrices) -> None:
     set_profile(client, ALICE, "alice", "Alice")
     client.put("/marks/base1-4", json={"tags": ["selling"]}, headers=ALICE)

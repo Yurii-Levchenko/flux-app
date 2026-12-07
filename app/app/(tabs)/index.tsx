@@ -9,6 +9,7 @@ import { Logo, SLOGAN } from "../../src/brand";
 import { CardGrid } from "../../src/cards";
 import { useUnreadChats } from "../../src/chats";
 import { useCollection } from "../../src/collection";
+import { openCollectionAll } from "../../src/collectionView";
 import { useHistory, viewedTile } from "../../src/history";
 import { useMoney } from "../../src/currency";
 import { t, tn } from "../../src/i18n";
@@ -53,7 +54,7 @@ export default function Home() {
           </EmptyState>
         ) : (
           <>
-            <Pressable onPress={() => router.push("/collection")} style={[styles.card, { backgroundColor: colors.hero, padding: 20 }]}>
+            <Pressable onPress={openCollectionAll} style={[styles.card, { backgroundColor: colors.hero, padding: 20 }]}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <Text style={{ color: colors.cream, fontFamily: fonts.bold, fontSize: 13 }}>{t("Collection value")}</Text>
                 <Ionicons name="chevron-forward" size={18} color={colors.cream} />
@@ -69,7 +70,7 @@ export default function Home() {
               </View>
             </Pressable>
 
-            <SectionHeader title={t("Fresh Catch")} onSeeAll={() => router.push("/collection")} />
+            <SectionHeader title={t("Fresh Catch")} onSeeAll={openCollectionAll} />
             <CardGrid
               layout="3"
               cards={items.slice(0, 6).map(portfolioTile)}

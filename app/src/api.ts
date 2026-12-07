@@ -189,7 +189,7 @@ export const deleteAccount = () => request<void>("/me", { method: "DELETE" });
 // ---------- Вішліст і теги ----------
 export const getMarks = () => request<{ items: CardMark[] }>("/marks");
 
-export type MarkInput = { saved?: boolean; tags?: CardTag[]; name?: string; set_name?: string | null; image?: string | null };
+export type MarkInput = { saved?: boolean; tags?: CardTag[]; name?: string; set_name?: string | null; image?: string | null; category?: Category };
 
 /** null — картку прибрано і з вішліста, і з тегів. */
 export const putMark = (cardId: string, data: MarkInput) =>

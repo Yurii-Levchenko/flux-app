@@ -93,6 +93,9 @@ class CardMarkUpdate(BaseModel):
     name: str | None = Field(default=None, max_length=200)
     set_name: str | None = Field(default=None, max_length=200)
     image: str | None = Field(default=None, max_length=500)
+    category: TcgCategory | None = Field(
+        default=None, description="Гра картки; None — не змінювати (нова позначка — pokemon)"
+    )
 
     @field_validator("tags")
     @classmethod
@@ -109,6 +112,7 @@ class CardMarkUpdate(BaseModel):
 
 class CardMarkOut(BaseModel):
     card_id: str = Field(pattern=CARD_ID_PATTERN)
+    category: TcgCategory = "pokemon"
     name: str
     set_name: str | None = None
     image: str | None = None

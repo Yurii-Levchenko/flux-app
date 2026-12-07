@@ -232,20 +232,19 @@ export function Onboarding({ onDone }: { onDone: (next?: OnboardingExit) => void
           {step === "pains" && <PainPicker value={prefs.pains} onChange={(v) => setPref("pains", v)} />}
           {step === "games" && <GamePicker value={prefs.collects} onChange={(v) => setPref("collects", v)} />}
           {step === "scan" && <ScanTips free={prefs.plan === "free"} />}
+          {/* «Спершу тарифи» — у вмісті кроку, а не під кнопкою: порожній резерв під «Далі» на низьких екранах
+              (iPhone у Safari) з'їдав місце, і текст кроку ховався під кнопкою. */}
+          {last && free && <Button title={t("See plans first")} variant="ghost" onPress={() => onDone("plans")} />}
         </ScrollView>
       </Animated.View>
 
-      <View style={{ paddingHorizontal: 20, gap: 10, maxWidth: 560, width: "100%", alignSelf: "center" }}>
+      <View style={{ paddingHorizontal: 20, paddingTop: 8, maxWidth: 560, width: "100%", alignSelf: "center" }}>
         <Button
           title={last ? t("Start scanning") : t("Next")}
           variant={last ? "gold" : "primary"}
           icon={last ? "scan" : undefined}
           onPress={next}
         />
-        {/* Другий рядок завжди займає місце: інакше на останньому кроці основна кнопка підстрибує. */}
-        <View style={{ opacity: last && free ? 1 : 0 }} pointerEvents={last && free ? "auto" : "none"} accessibilityElementsHidden={!(last && free)} importantForAccessibility={last && free ? "auto" : "no-hide-descendants"}>
-          <Button title={t("See plans first")} variant="ghost" onPress={() => onDone("plans")} />
-        </View>
       </View>
     </View>
   );

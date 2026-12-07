@@ -65,7 +65,7 @@ const TEXT: Record<Step, string> = {
   pains: tk("Pick all that apply. Your plan will show how Mintbinder handles each one."),
   grade: tk("Real PSA 9 and PSA 10 sales next to the raw price, the grading fee and typical odds — then a clear verdict."),
   binder: tk("Add cards raw or graded, tag what you want to sell or trade, and find trade nights near you."),
-  team: tk("We're team Flux, a small group of card collectors and builders. We made Mintbinder because checking prices and deciding what to grade took us hours. And since the hobby is better together, Events helps you find trade nights, tournaments and card shows near you."),
+  team: tk("Checking prices, deciding what to grade and finding events to trade took us hours, so we created Mintbinder."),
   games: tk("Pick one or more. Sets will open on your first pick."),
   scan: "",
 };

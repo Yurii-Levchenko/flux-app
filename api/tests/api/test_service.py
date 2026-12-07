@@ -64,6 +64,19 @@ def test_grade_advice_auto_prices(client: TestClient, fake_prices: FakePrices, f
     assert any("eBay" in n for n in body["notes"])
 
 
+def test_grade_advice_auto_fee_by_condition(
+    client: TestClient, fake_prices: FakePrices, fake_graded: FakeGradedPrices
+) -> None:
+    r = client.post("/grade-advice", json={"card_id": "base1-4", "condition": "mint"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    # PSA 10 = $7,273.13 → тариф Premier ($599, до $10,000) + $30 доставка
+    assert (body["service_level"], body["grading_fee"], body["shipping_and_other"]) == ("Premier", 599, 30)
+    assert (body["p10"], body["p9"], body["condition"]) == (0.5, 0.4, "mint")
+    assert body["expected_value_graded"] == round(0.5 * 7273.13 + 0.4 * 2560 + 0.1 * 1000, 2)
+    assert any("eBay" in n for n in body["notes"])
+
+
 def test_grade_advice_manual_price_has_priority(
     client: TestClient, fake_prices: FakePrices, fake_graded: FakeGradedPrices
 ) -> None:

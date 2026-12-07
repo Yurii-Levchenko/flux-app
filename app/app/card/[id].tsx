@@ -23,14 +23,16 @@ import { PriceHistory, UnlockButton } from "../../src/PriceHistory";
 import { useSession } from "../../src/supabase";
 import { SheetCloseButton, useShownAsSheet } from "../../src/sheetBack";
 import { SHOW_SOON, comingSoon, toast } from "../../src/toast";
-import type { Category, GradeAdvice, PricePoint, PriceResponse } from "../../src/types";
+import type { CardCondition, Category, GradeAdvice, PricePoint, PriceResponse } from "../../src/types";
 import { Button, Card, Chip, ErrorBox, HeaderAction, IconButton, Loading, Meta, Pill, colors, fonts, shortDate, styles } from "../../src/ui";
 
-// Ціни PSA 9/10 бекенд бере сам (Pokémon — PokemonPriceTracker, спорт — CardSight AI).
-// Імовірності й вартість грейдингу — типові значення [гіпотеза].
-const P10 = 0.3;
-const P9 = 0.5;
-const GRADING_FEE = 25;
+// Ціни PSA 9/10, тариф PSA за вартістю картки й доставку бекенд бере сам (POST /grade-advice).
+// Шанси PSA 10 / PSA 9 — за станом, який обрав користувач [гіпотеза].
+const CONDITIONS: { value: CardCondition; label: string }[] = [
+  { value: "mint", label: tk("Flawless") },
+  { value: "near_mint", label: tk("Near mint") },
+  { value: "worn", label: tk("Visible wear") },
+];
 
 // Колір беремо в рендері: `colors` міняється з темою, а константа модуля застигла б у світлій палітрі.
 const VERDICT = {
@@ -101,6 +103,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
   const [loadError, setLoadError] = useState<{ message: string; retry: boolean } | null>(null);
   const [advice, setAdvice] = useState<GradeAdvice | null>(null);
   const [adviceBusy, setAdviceBusy] = useState(false);
+  const [condition, setCondition] = useState<CardCondition>("near_mint");
   const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
@@ -153,7 +156,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
     if (!canAdvise) return;
     setAdviceBusy(true);
     try {
-      setAdvice(await getGradeAdvice({ card_id: id, category, p10: P10, p9: P9, grading_fee: GRADING_FEE }));
+      setAdvice(await getGradeAdvice({ card_id: id, category, condition }));
     } catch (e) {
       toast(e instanceof ApiError ? e.message : t("Could not get a grading tip."));
     } finally {
@@ -294,18 +297,32 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
               {free && <UnlockButton tier="pro" from="grade-advice" />}
             </View>
             <Text style={styles.muted}>
-              {t("We use the PSA 9 and PSA 10 prices above, a ${fee} fee and typical odds: PSA 10 — {p10}%, PSA 9 — {p9}%.", {
-                fee: GRADING_FEE,
-                p10: P10 * 100,
-                p9: P9 * 100,
-              })}
+              {t("We use the PSA 9 and PSA 10 prices above, PSA's fee for this card's value, shipping and odds for its condition.")}
             </Text>
             {free ? (
               <LockedVerdict />
             ) : (
-              <Button title={t("Check")} variant="secondary" icon="calculator-outline" onPress={checkGrading} loading={adviceBusy} />
+              <>
+                <View style={{ gap: 6 }}>
+                  <Text style={[styles.muted, { fontFamily: fonts.bold, color: colors.text }]}>{t("Card condition")}</Text>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                    {CONDITIONS.map((c) => (
+                      <Chip
+                        key={c.value}
+                        label={t(c.label)}
+                        active={condition === c.value}
+                        onPress={() => {
+                          setCondition(c.value);
+                          setAdvice(null); // старий вердикт рахували для іншого стану
+                        }}
+                      />
+                    ))}
+                  </View>
+                </View>
+                <Button title={t("Check")} variant="secondary" icon="calculator-outline" onPress={checkGrading} loading={adviceBusy} />
+              </>
             )}
-            {advice && <Verdict advice={advice} profit={fmt(advice.expected_profit, "USD")} />}
+            {advice && <Verdict advice={advice} profit={fmt(advice.expected_profit, "USD")} usd={(v) => fmt(v, "USD")} />}
           </Card>
           )}
 
@@ -366,7 +383,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
 }
 
 /** Вердикт «грейдити чи ні» — кульмінація картки: тонована плашка, великий висновок і очікуваний прибуток. */
-function Verdict({ advice, profit }: { advice: GradeAdvice; profit: string }) {
+function Verdict({ advice, profit, usd }: { advice: GradeAdvice; profit: string; usd: (v: number) => string }) {
   const v = VERDICT[advice.recommendation];
   const tone = {
     up: { fg: colors.up, bg: colors.upSoft },
@@ -381,6 +398,23 @@ function Verdict({ advice, profit }: { advice: GradeAdvice; profit: string }) {
         <Text style={[styles.body, { color: colors.text }]}>
           {t("Expected profit {profit}, ROI {roi}%", { profit, roi: Math.round(advice.roi * 100) })}
         </Text>
+        {advice.grading_fee != null && advice.p10 != null && advice.p9 != null && (
+          <Text style={[styles.muted, { fontSize: 12 }]}>
+            {advice.service_level
+              ? t("PSA {tier} {fee} + shipping {shipping} · PSA 10 — {p10}%, PSA 9 — {p9}%", {
+                  tier: advice.service_level,
+                  fee: usd(advice.grading_fee),
+                  shipping: usd(advice.shipping_and_other ?? 0),
+                  p10: Math.round(advice.p10 * 100),
+                  p9: Math.round(advice.p9 * 100),
+                })
+              : t("Grading {fee} · PSA 10 — {p10}%, PSA 9 — {p9}%", {
+                  fee: usd(advice.grading_fee),
+                  p10: Math.round(advice.p10 * 100),
+                  p9: Math.round(advice.p9 * 100),
+                })}
+          </Text>
+        )}
       </View>
     </View>
   );

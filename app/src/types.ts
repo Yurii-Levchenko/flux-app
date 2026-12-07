@@ -89,10 +89,14 @@ export type GradeAdviceRequest = {
   raw_price?: number;
   psa9_price?: number;
   psa10_price?: number;
-  p10: number;
-  p9: number;
-  grading_fee: number;
+  p10?: number;
+  p9?: number;
+  condition?: CardCondition;
+  grading_fee?: number;
 };
+
+/** Стан картки для поради «грейдити чи ні»: задає шанси PSA 10 / PSA 9. */
+export type CardCondition = "mint" | "near_mint" | "worn";
 
 export type GradeAdvice = {
   expected_value_graded: number;
@@ -100,6 +104,12 @@ export type GradeAdvice = {
   roi: number;
   recommendation: "grade" | "borderline" | "dont_grade";
   explanation: string;
+  /** З чим рахували: тариф PSA, доставка, шанси. */
+  grading_fee?: number | null;
+  service_level?: string | null;
+  shipping_and_other?: number | null;
+  p10?: number | null;
+  p9?: number | null;
 };
 
 export type PortfolioItem = {

@@ -9,7 +9,7 @@ pillow>=11
 pydantic>=2.7
 pydantic-settings>=2.4
 # <2.1: інструментація OpenTelemetry для SQLAlchemy підтримує лише 2.0 (див. ADR-0009)
-sqlalchemy[asyncio]>=2.0.30,<2.1
+sqlalchemy[asyncio]>=2.1.9,<2.2
 aiosqlite>=0.20
 asyncpg>=0.29
 alembic>=1.13

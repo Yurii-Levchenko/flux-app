@@ -51,7 +51,7 @@ class GradeAdviceService:
                 notes = price.notes
 
         result = grading.advise(req)
-        return result.model_copy(update={"price_sources": sources, "notes": notes})
+        return result.model_copy(update={"price_sources": sources, "notes": [*notes, *result.notes]})
 
 
 def auto_prices(price: PriceResponse) -> dict[PriceField, tuple[float, str]]:

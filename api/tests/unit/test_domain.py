@@ -1,7 +1,7 @@
 import pytest
 
 from app.core.errors import UnprocessableError
-from app.domain.grading import advise
+from app.domain.grading import OVER_MAX_NOTE, SHIPPING_ESTIMATE, advise, psa_fee
 from app.domain.valuation import (
     GRADED_AS_RAW_NOTE,
     UNPRICED_NOTE,
@@ -46,6 +46,61 @@ class TestGrading:
     def test_missing_price_is_422(self) -> None:
         with pytest.raises(UnprocessableError, match="card_id"):
             advise(req(psa10_price=None))
+
+    def test_manual_fee_and_odds_echoed(self) -> None:
+        res = advise(req())
+        assert (res.grading_fee, res.shipping_and_other, res.service_level) == (25, 0, None)
+        assert (res.p10, res.p9, res.condition) == (0.3, 0.5, None)
+
+    def test_only_one_probability_rejected(self) -> None:
+        with pytest.raises(UnprocessableError, match="обидві"):
+            advise(req(p9=None))
+
+
+class TestPsaFee:
+    @pytest.mark.parametrize(
+        ("value", "tier", "fee"),
+        [(500, "Value", 39.99), (501, "Standard", 59.99), (1_500, "Priority", 79.99), (3_200, "Super Express", 349)],
+    )
+    def test_tier_by_declared_value(self, value: float, tier: str, fee: float) -> None:
+        assert psa_fee(value) == (tier, fee, False)
+
+    def test_over_max_uses_top_tier(self) -> None:
+        assert psa_fee(25_000) == ("Premier", 599, True)
+
+
+class TestAutoFeeAndCondition:
+    def test_umbreon_flips_to_dont_grade(self) -> None:
+        # Umbreon VMAX: raw 2100.43, PSA 9 1950, PSA 10 3200 → Super Express $349 + $30 доставка
+        res = advise(GradeAdviceRequest(raw_price=2100.43, psa9_price=1950, psa10_price=3200, condition="near_mint"))
+        assert (res.service_level, res.grading_fee, res.shipping_and_other) == ("Super Express", 349, SHIPPING_ESTIMATE)
+        # EV = 0.3·3200 + 0.5·1950 + 0.2·2100.43 = 2355.09; прибуток = 2355.09 − 379 − 2100.43
+        assert res.expected_profit == pytest.approx(-124.34, abs=0.01)
+        assert res.recommendation == "dont_grade"
+        assert (res.p10, res.p9, res.condition) == (0.3, 0.5, "near_mint")
+
+    def test_condition_changes_odds(self) -> None:
+        base = {"raw_price": 100, "psa9_price": 200, "psa10_price": 450}
+        mint = advise(GradeAdviceRequest(**base, condition="mint"))
+        worn = advise(GradeAdviceRequest(**base, condition="worn"))
+        assert (mint.p10, mint.p9) == (0.5, 0.4)
+        assert mint.recommendation == "grade"
+        assert worn.recommendation == "dont_grade"
+
+    def test_explicit_odds_beat_condition(self) -> None:
+        res = advise(
+            GradeAdviceRequest(raw_price=100, psa9_price=200, psa10_price=450, p10=0.1, p9=0.1, condition="mint")
+        )
+        assert (res.p10, res.p9, res.condition) == (0.1, 0.1, None)
+
+    def test_manual_shipping_with_auto_fee(self) -> None:
+        res = advise(GradeAdviceRequest(raw_price=100, psa9_price=200, psa10_price=450, shipping_and_other=5))
+        assert (res.grading_fee, res.shipping_and_other) == (39.99, 5)
+
+    def test_over_max_note(self) -> None:
+        res = advise(GradeAdviceRequest(raw_price=5000, psa9_price=8000, psa10_price=20_000))
+        assert res.service_level == "Premier"
+        assert res.notes == [OVER_MAX_NOTE]
 
 
 class TestPickPrice:

@@ -325,28 +325,36 @@ curl -X POST http://127.0.0.1:8000/grade-advice -H "Content-Type: application/js
   "explanation": "Грейдинг, імовірно, окупиться. Очікувана вартість після грейдингу $300.00 (PSA 10 з імовірністю 30%, PSA 9 — 50%), витрати $25.00, без грейду $100.00."
 }
 ```
-Автоматичні ціни: досить `card_id`, ціни сервер візьме сам (raw — TCGplayer USD з TCGdex, PSA 9 / PSA 10 — PokemonPriceTracker):
+Автоматично (приклад 07.12.2026): досить `card_id` і стану картки `condition`. Ціни сервер візьме сам (raw — TCGplayer USD з TCGdex, PSA 9 / PSA 10 — PokemonPriceTracker), тариф PSA обере за ціною PSA 10 і додасть оцінку доставки. Так робить застосунок:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/grade-advice -H "Content-Type: application/json" \
-  -d '{"card_id":"base1-4","p10":0.3,"p9":0.5,"grading_fee":25}'
+  -d '{"card_id":"swsh7-215","condition":"near_mint"}'
 ```
 ```json
 {
-  "expected_value_graded": 3666.51,
-  "expected_profit": 2618.67,
-  "roi": 2.4991,
-  "recommendation": "grade",
-  "explanation": "Грейдинг, імовірно, окупиться. Очікувана вартість після грейдингу $3,666.51 (PSA 10 з імовірністю 30%, PSA 9 — 50%), витрати $25.00, без грейду $1,022.84.",
-  "raw_price": 1022.84,
-  "psa9_price": 2560.0,
-  "psa10_price": 7273.13,
+  "expected_value_graded": 2355.09,
+  "expected_profit": -124.34,
+  "roi": -0.0502,
+  "recommendation": "dont_grade",
+  "explanation": "Очікувано втратиш гроші — краще продавати або тримати без грейду. Очікувана вартість після грейдингу $2,355.09 (PSA 10 з імовірністю 30%, PSA 9 — 50%), витрати $379.00, без грейду $2,100.43.",
+  "raw_price": 2100.43,
+  "psa9_price": 1950.0,
+  "psa10_price": 3200.0,
   "price_sources": {"raw_price": "TCGplayer (via TCGdex)", "psa9_price": "PokemonPriceTracker", "psa10_price": "PokemonPriceTracker"},
-  "notes": ["PSA 9 / PSA 10: оцінка PokemonPriceTracker за проданими лотами eBay (і Fanatics), USD, оновлено 2026-12-03. Це не гарантована ціна продажу.", "Оцінка PSA 10 спирається на мало продажів — може бути неточною."]
+  "grading_fee": 349.0,
+  "service_level": "Super Express",
+  "shipping_and_other": 30.0,
+  "p10": 0.3,
+  "p9": 0.5,
+  "condition": "near_mint",
+  "notes": ["PSA 9 / PSA 10: оцінка PokemonPriceTracker за проданими лотами eBay (і Fanatics), USD, оновлено 2026-12-07. Це не гарантована ціна продажу."]
 }
 ```
-- Вхід: `card_id` (ID з каталогу), `category` (за замовчуванням `pokemon`; для спорту — `sports`) і/або ціни `raw_price`, `psa9_price`, `psa10_price` > 0. **Ціни, передані вручну, мають пріоритет**; яких немає — сервер бере за `card_id`. Без `card_id` потрібні всі три ціни. `p10`, `p9` від 0 до 1 і разом ≤ 1; `grading_fee` ≥ 0; необов'язково `shipping_and_other` (доставка, страховка).
-- Відповідь: ще `raw_price`, `psa9_price`, `psa10_price` — за якими цінами рахували; `price_sources` — звідки кожна (`"user"` — від користувача); `notes` — застереження до цін PSA з джерела.
+- Вхід: `card_id` (ID з каталогу), `category` (за замовчуванням `pokemon`; для спорту — `sports`) і/або ціни `raw_price`, `psa9_price`, `psa10_price` > 0. **Ціни, передані вручну, мають пріоритет**; яких немає — сервер бере за `card_id`. Без `card_id` потрібні всі три ціни.
+- Шанси: `p10`, `p9` від 0 до 1 і разом ≤ 1 — обидва або жодного. Немає — беремо за `condition` [гіпотеза]: `mint` (щойно з пакета) 50% / 40%, `near_mint` (за замовчуванням) 30% / 50%, `worn` (видимі дефекти) 3% / 20%.
+- Витрати: `grading_fee` ≥ 0. Немає — тариф PSA за заявленою вартістю, тобто ціною PSA 10 (листопад 2026): Value $39.99 до $500, Standard $59.99 до $1,000, Priority $79.99 до $1,500, Express $199 до $2,500, Super Express $349 до $5,000, Premier $599 до $10,000 (дорожче — Premier і застереження в `notes`). `shipping_and_other` — доставка й страховка; немає — $30 при автотарифі або 0 при ручному `grading_fee`.
+- Відповідь: ще `raw_price`, `psa9_price`, `psa10_price` — за якими цінами рахували; `price_sources` — звідки кожна (`"user"` — від користувача); `grading_fee`, `service_level` (тариф PSA або `null` при ручному fee), `shipping_and_other`, `p10`, `p9`, `condition` (`null`, якщо шанси передали явно) — з чим рахували; `notes` — застереження до цін PSA з джерела й до тарифу.
 - `recommendation`: `grade` (прибуток > 20% від ціни raw) | `borderline` | `dont_grade` (у мінус).
 - Для ігор без цін з грейдом (`onepiece`, `magic`, `yugioh`, `lorcana`) автоматично відповідь буде `422 prices_unavailable`: у застосунку пораду там не показуємо (показуємо лише, коли в `/price` є `graded` з `PSA 9` і `PSA 10`).
 - Сценарій у застосунку: спершу запит лише з `card_id`. Якщо `422` з `code: "prices_unavailable"` — показати поля для ручного вводу цін, які назвав `detail`, і повторити запит з ними.
@@ -354,7 +362,7 @@ curl -X POST http://127.0.0.1:8000/grade-advice -H "Content-Type: application/js
 | Код | Коли |
 |---|---|
 | 404 | `card_id` немає в каталозі |
-| 422 | невалідні дані, напр. `p10 + p9 > 1`; `prices_unavailable` — немає `card_id` і цін або джерело не дало потрібних цін |
+| 422 | невалідні дані, напр. `p10 + p9 > 1` або лише одна з `p10` / `p9`; `prices_unavailable` — немає `card_id` і цін або джерело не дало потрібних цін |
 | 502 | каталог (TCGdex) недоступний, коли потрібна ціна raw |
 
 ---

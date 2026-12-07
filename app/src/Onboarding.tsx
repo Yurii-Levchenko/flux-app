@@ -14,6 +14,7 @@ import { CATEGORIES, categoryLabel } from "./categories";
 import { t, tk } from "./i18n";
 import { PAINS, type Pain } from "./pains";
 import { FREE_SCANS } from "./plans";
+import { expectedProfit } from "./grading";
 import { setPref, usePrefs } from "./prefs";
 import type { Category } from "./types";
 import { Button, Meta, Pill, colors, fonts, money, styles, type IconName, type Palette } from "./ui";
@@ -33,9 +34,9 @@ const FEATURED: Featured[] = [
   { name: "Pikachu", number: "#58/102", image: art(58), raw: 7.87, cardmarket: 6.64, psa9: 84, psa10: 527, tint: "gold" },
   { name: "Mewtwo", number: "#10/102", image: art(10), raw: 80.96, cardmarket: 53.73, psa9: 378.5, psa10: 4200, tint: "steel" },
 ];
-/** Очікуваний прибуток від грейдингу — та сама формула, що й у POST /grade-advice: шанси PSA 10 = 30 %, PSA 9 = 50 %,
- *  решта — як без грейду; мінус $25 за грейдинг і ціна, за яку картку можна продати зараз. Для всіх п'яти — «Варто грейдити». */
-const profit = (f: Featured) => 0.3 * f.psa10 + 0.5 * f.psa9 + 0.2 * f.raw - 25 - f.raw;
+/** Очікуваний прибуток від грейдингу — та сама формула, що й у POST /grade-advice: тариф PSA за ціною PSA 10, доставка,
+ *  стан «near mint». Для всіх п'яти — «Варто грейдити». */
+const profit = (f: Featured) => expectedProfit(f.raw, f.psa9, f.psa10);
 const CYCLE_MS = 3200;
 
 type Step = "price" | "pains" | "grade" | "binder" | "team" | "games" | "scan";

@@ -61,12 +61,12 @@ const TITLE: Record<Step, string> = {
   scan: tk("Scan your first card"),
 };
 const TEXT: Record<Step, string> = {
-  price: tk("Point the camera at a card. Mintbinder recognizes it and shows today's market price with the source: TCGplayer in the US, Cardmarket in Europe."),
-  pains: tk("Pick all that apply. Your plan will show how Mintbinder handles each one."),
-  grade: tk("Real PSA 9 and PSA 10 sales next to the raw price, the grading fee and typical odds — then a clear verdict."),
-  binder: tk("Add cards raw or graded, tag what you want to sell or trade, and find trade nights near you."),
-  team: tk("Checking prices, deciding what to grade and finding events to trade took us hours, so we created Mintbinder."),
-  games: tk("Pick one or more. Sets will open on your first pick."),
+  price: tk("Point the camera at a card. Mintbinder recognizes it and shows today's market price with the source: TCGplayer in the US, Cardmarket in Europe"),
+  pains: tk("Pick all that apply. Your plan will show how Mintbinder handles each one"),
+  grade: tk("Real PSA 9 and PSA 10 sales next to the raw price, the grading fee and typical odds — then a clear verdict"),
+  binder: tk("Add cards raw or graded, tag what you want to sell or trade, and find trade nights near you"),
+  team: tk("Checking prices, deciding what to grade and finding events to trade took us hours, so we created Mintbinder"),
+  games: tk("Pick one or more. Sets will open on your first pick"),
   scan: "",
 };
 
@@ -328,7 +328,7 @@ function PricePreview({ f }: { f: Featured }) {
           <Row label="Cardmarket" value={`≈${usd(f.cardmarket)}`} />
         </View>
       </Swap>
-      <Text style={[styles.muted, { fontSize: 12 }]}>{t("Different markets, different prices. We show both.")}</Text>
+      <Text style={[styles.muted, { fontSize: 12 }]}>{t("Different markets, different prices. We show both")}</Text>
     </Frame>
   );
 }
@@ -503,9 +503,9 @@ function GamePicker({ value, onChange }: { value: Category[]; onChange: (v: Cate
 
 function ScanTips({ free }: { free: boolean }) {
   const tips: { icon: IconName; text: string }[] = [
-    { icon: "square", text: t("Lay the card on a plain dark surface.") },
-    { icon: "text", text: t("Keep the name and number in focus.") },
-    { icon: "sunny", text: t("Tilt holo cards to avoid glare.") },
+    { icon: "square", text: t("Lay the card on a plain dark surface") },
+    { icon: "text", text: t("Keep the name and number in focus") },
+    { icon: "sunny", text: t("Tilt holo cards to avoid glare") },
   ];
   return (
     <View style={{ gap: 10 }}>

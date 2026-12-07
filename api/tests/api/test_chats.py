@@ -124,3 +124,66 @@ def test_errors_and_access(client: TestClient) -> None:
     assert client.post(f"/chats/{chat['id']}/messages", json={"body": "hi"}, headers=CAROL).status_code == 404
     assert client.post(f"/chats/{chat['id']}/read", headers=CAROL).status_code == 404
     assert client.get("/chats/999999", headers=ALICE).status_code == 404
+
+
+def test_group_management(client: TestClient) -> None:
+    people(client)
+    profile(client, DAVE, "dave")
+    group = new_chat(client, ALICE, "bob", title="Traders")
+    assert group["admin"] == "alice"
+    assert group["can_manage"] is True
+    gid = group["id"]
+    assert client.get(f"/chats/{gid}", headers=BOB).json()["can_manage"] is False
+
+    # Перейменувати може будь-хто з учасників.
+    r = client.patch(f"/chats/{gid}", json={"title": "  Warsaw   traders "}, headers=BOB)
+    assert r.status_code == 200, r.text
+    assert r.json()["title"] == "Warsaw traders"
+    assert client.patch(f"/chats/{gid}", json={"title": "   "}, headers=BOB).status_code == 422
+
+    # Додати теж може будь-хто; повтор і вже присутні — без змін.
+    r = client.post(f"/chats/{gid}/members", json={"handles": ["@Carol", "bob", "carol"]}, headers=BOB)
+    assert r.status_code == 200, r.text
+    assert [m["handle"] for m in r.json()["members"]] == ["alice", "carol"]
+    assert client.post(f"/chats/{gid}/members", json={"handles": ["ghost"]}, headers=BOB).status_code == 404
+
+    # Прибрати — лише адмін; себе не прибирають, а виходять.
+    assert client.delete(f"/chats/{gid}/members/carol", headers=BOB).status_code == 403
+    assert client.delete(f"/chats/{gid}/members/alice", headers=ALICE).status_code == 400
+    assert client.delete(f"/chats/{gid}/members/dave", headers=ALICE).status_code == 404
+    assert client.delete(f"/chats/{gid}/members/ghost", headers=ALICE).status_code == 404
+    r = client.delete(f"/chats/{gid}/members/carol", headers=ALICE)
+    assert r.status_code == 200, r.text
+    assert [m["handle"] for m in r.json()["members"]] == ["bob"]
+    assert client.get(f"/chats/{gid}", headers=CAROL).status_code == 404
+
+    # Адмін вийшов — адміном стає найдавніший учасник.
+    assert client.post(f"/chats/{gid}/leave", headers=ALICE).status_code == 204
+    after = client.get(f"/chats/{gid}", headers=BOB).json()
+    assert after["admin"] == "bob"
+    assert after["can_manage"] is True
+    assert client.post(f"/chats/{gid}/leave", headers=BOB).status_code == 204
+
+
+def test_group_limits_and_direct_chats(client: TestClient) -> None:
+    people(client)
+    direct = new_chat(client, ALICE, "bob")
+    assert direct["admin"] is None
+    assert client.patch(f"/chats/{direct['id']}", json={"title": "x"}, headers=ALICE).status_code == 400
+    assert client.post(f"/chats/{direct['id']}/members", json={"handles": ["carol"]}, headers=ALICE).status_code == 400
+    assert client.delete(f"/chats/{direct['id']}/members/bob", headers=ALICE).status_code == 400
+    # Чужа група — 404.
+    group = new_chat(client, ALICE, "bob", title="Pair")
+    assert client.patch(f"/chats/{group['id']}", json={"title": "x"}, headers=CAROL).status_code == 404
+
+    # Не більше 20 людей разом.
+    for i in range(19):
+        profile(client, {"X-User-Id": f"filler-{i}"}, f"filler{i:02d}")
+    r = client.post(
+        f"/chats/{group['id']}/members", json={"handles": [f"filler{i:02d}" for i in range(19)]}, headers=ALICE
+    )
+    assert r.status_code == 400
+    assert "20" in r.json()["detail"]
+    assert client.post(f"/chats/{group['id']}/members", json={"handles": ["carol"]}, headers=ALICE).status_code == 200
+    for who in (ALICE, BOB, CAROL):
+        client.post(f"/chats/{group['id']}/leave", headers=who)

@@ -114,6 +114,14 @@ class ChatRepository:
             member.last_read_id = last_id
             await self._session.commit()
 
+    async def add_members(self, chat_id: int, user_ids: Iterable[str]) -> None:
+        self._session.add_all(ChatMember(chat_id=chat_id, user_id=uid) for uid in dict.fromkeys(user_ids))
+        await self._session.commit()
+
+    async def rename(self, chat: Chat, title: str) -> None:
+        chat.title = title
+        await self._session.commit()
+
     async def remove_member(self, member: ChatMember) -> None:
         chat_id = member.chat_id
         await self._session.delete(member)

@@ -5,17 +5,28 @@
 
 from sqlalchemy.exc import IntegrityError
 
-from app.core.errors import BadRequestError, NotFoundError
+from app.core.errors import BadRequestError, ForbiddenError, NotFoundError
 from app.core.time import iso
 from app.db.models import Chat, ChatMember, ChatMessage, Profile
 from app.repositories.chats import ChatRepository
 from app.repositories.social import ProfileRepository
-from app.schemas.chats import ChatCreate, ChatListResponse, ChatOut, MessageCreate, MessageOut, MessagePage
+from app.schemas.chats import (
+    MAX_MEMBERS,
+    ChatCreate,
+    ChatListResponse,
+    ChatOut,
+    ChatUpdate,
+    MembersAdd,
+    MessageCreate,
+    MessageOut,
+    MessagePage,
+)
 from app.schemas.social import ProfileOut
 from app.services.activity import ActivityTracker, Event, NullTracker
 from app.services.social import PROFILE_NOT_FOUND, profile_out
 
 CHAT_NOT_FOUND = "Чат не знайдено"
+NOT_A_GROUP = "Це особистий чат, не група"
 PAGE = 50
 
 
@@ -107,6 +118,43 @@ class ChatService:
             raise BadRequestError("З особистого чату вийти не можна")
         await self._chats.remove_member(member)
 
+    # ---------- Керування групою ----------
+    # Перейменувати й додати людей може будь-хто з учасників, прибрати — лише адмін (як у Telegram за замовчуванням).
+    async def rename(self, user_id: str, chat_id: int, data: ChatUpdate) -> ChatOut:
+        chat, _ = await self._group(user_id, chat_id)
+        await self._chats.rename(chat, data.title)
+        return await self.get(user_id, chat_id)
+
+    async def add_members(self, user_id: str, chat_id: int, data: MembersAdd) -> ChatOut:
+        chat, _ = await self._group(user_id, chat_id)
+        current = set((await self._chats.member_ids([chat.id]))[chat.id])
+        new: list[str] = []
+        for handle in data.handles:
+            p = await self._profiles.by_handle(handle)
+            if p is None:
+                raise NotFoundError(f"{PROFILE_NOT_FOUND}: @{handle}")
+            if p.user_id not in current and p.user_id not in new:
+                new.append(p.user_id)
+        if len(current) + len(new) > MAX_MEMBERS:
+            raise BadRequestError(f"У групі може бути до {MAX_MEMBERS} людей")
+        if new:
+            await self._chats.add_members(chat.id, new)
+        return await self.get(user_id, chat_id)
+
+    async def remove_member(self, user_id: str, chat_id: int, handle: str) -> ChatOut:
+        chat, _ = await self._group(user_id, chat_id)
+        members = (await self._chats.member_ids([chat.id]))[chat.id]
+        if _admin_id(chat, members) != user_id:
+            raise ForbiddenError("Прибирати учасників може лише адмін групи")
+        p = await self._profiles.by_handle(handle)
+        if p is not None and p.user_id == user_id:
+            raise BadRequestError("Щоб вийти з групи, скористайся «Вийти»")
+        member = await self._chats.member(chat.id, p.user_id) if p else None
+        if member is None:
+            raise NotFoundError("Такої людини в групі немає")
+        await self._chats.remove_member(member)
+        return await self.get(user_id, chat_id)
+
     # ---------- Повідомлення ----------
     async def messages(
         self,
@@ -144,6 +192,12 @@ class ChatService:
             raise NotFoundError(CHAT_NOT_FOUND)
         return chat, member
 
+    async def _group(self, user_id: str, chat_id: int) -> tuple[Chat, ChatMember]:
+        chat, member = await self._membership(user_id, chat_id)
+        if not chat.is_group:
+            raise BadRequestError(NOT_A_GROUP)
+        return chat, member
+
     @staticmethod
     def _message(user_id: str, m: ChatMessage, people: dict[str, Profile]) -> MessageOut:
         sender = people.get(m.sender_id)
@@ -170,15 +224,26 @@ class ChatService:
             title = chat.title or ", ".join(p.display_name for p in others[:3])
         else:
             title = others[0].display_name if others else _deleted().display_name
+        admin_id = _admin_id(chat, member_ids) if chat.is_group else None
+        admin = people.get(admin_id) if admin_id else None
         return ChatOut(
             id=chat.id,
             is_group=chat.is_group,
             title=title,
             members=others,
+            admin=admin.handle if admin else None,
+            can_manage=admin_id == user_id,
             last_message=self._message(user_id, last, people) if last else None,
             unread=unread,
             updated_at=iso(chat.last_message_at or chat.created_at),
         )
+
+
+def _admin_id(chat: Chat, member_ids: list[str]) -> str | None:
+    """Адмін групи — хто створив; якщо він вийшов або видалив акаунт — найдавніший учасник."""
+    if chat.created_by in member_ids:
+        return chat.created_by
+    return member_ids[0] if member_ids else None
 
 
 def _deleted() -> ProfileOut:

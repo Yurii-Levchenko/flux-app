@@ -1,9 +1,10 @@
 // Люди: аватар з ініціалами, «стос» аватарів, рядок людини.
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
+import { searchUsers } from "./api";
 import { cityName } from "./events";
 import { t, tn } from "./i18n";
 import type { Chat, Profile } from "./types";
@@ -35,6 +36,21 @@ export function HandleLine({ handle, city, small, center }: { handle: string; ci
       ) : null}
     </View>
   );
+}
+
+/** Пошук колекціонерів за @ніком чи ім'ям із затримкою 300 мс. null — запит коротший за 2 символи. */
+export function usePeopleSearch(query: string): Profile[] | null {
+  const [results, setResults] = useState<Profile[] | null>(null);
+  useEffect(() => {
+    const q = query.trim().replace(/^@/, "");
+    if (q.length < 2) {
+      setResults(null);
+      return;
+    }
+    const timer = setTimeout(() => searchUsers(q).then(setResults, () => setResults([])), 300);
+    return () => clearTimeout(timer);
+  }, [query]);
+  return results;
 }
 
 export function initials(p: Pick<Profile, "display_name" | "handle">): string {

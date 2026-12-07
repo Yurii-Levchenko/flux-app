@@ -5,9 +5,9 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, View } from "react-native";
 
-import { ApiError, createChat, getFriends, searchUsers } from "../../src/api";
+import { ApiError, createChat, getFriends } from "../../src/api";
 import { t, tn } from "../../src/i18n";
-import { PersonRow } from "../../src/people";
+import { PersonRow, usePeopleSearch } from "../../src/people";
 import { toast } from "../../src/toast";
 import type { Profile } from "../../src/types";
 import { Button, Chip, ListGroup, Loading, SearchField, SectionLabel, colors, styles } from "../../src/ui";
@@ -15,7 +15,6 @@ import { Button, Chip, ListGroup, Loading, SearchField, SectionLabel, colors, st
 export default function NewChat() {
   const [friends, setFriends] = useState<Profile[] | null>(null);
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<Profile[] | null>(null);
   const [picked, setPicked] = useState<Profile[]>([]);
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
@@ -24,15 +23,7 @@ export default function NewChat() {
     getFriends().then((f) => setFriends(f.friends), () => setFriends([]));
   }, []);
 
-  useEffect(() => {
-    const q = query.trim().replace(/^@/, "");
-    if (q.length < 2) {
-      setResults(null);
-      return;
-    }
-    const timer = setTimeout(() => searchUsers(q).then(setResults, () => setResults([])), 300);
-    return () => clearTimeout(timer);
-  }, [query]);
+  const results = usePeopleSearch(query);
 
   const isPicked = (p: Profile) => picked.some((x) => x.handle === p.handle);
   const toggle = (p: Profile) => setPicked((prev) => (isPicked(p) ? prev.filter((x) => x.handle !== p.handle) : [...prev, p]));

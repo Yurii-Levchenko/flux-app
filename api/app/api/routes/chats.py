@@ -11,6 +11,8 @@ from app.schemas.chats import (
     ChatCreate,
     ChatListResponse,
     ChatOut,
+    ChatUpdate,
+    MembersAdd,
     MessageCreate,
     MessageOut,
     MessagePage,
@@ -43,6 +45,36 @@ async def create_chat(data: ChatCreate, service: ChatServiceDep, user_id: Accoun
 @router.get("/{chat_id}", response_model=ChatOut, summary="Чат: назва й учасники")
 async def get_chat(chat_id: int, service: ChatServiceDep, user_id: AccountDep) -> ChatOut:
     return await service.get(user_id, chat_id)
+
+
+@router.patch(
+    "/{chat_id}",
+    response_model=ChatOut,
+    dependencies=[write_rate_limit],
+    summary="Перейменувати групу (будь-хто з учасників)",
+)
+async def rename_chat(chat_id: int, data: ChatUpdate, service: ChatServiceDep, user_id: AccountDep) -> ChatOut:
+    return await service.rename(user_id, chat_id, data)
+
+
+@router.post(
+    "/{chat_id}/members",
+    response_model=ChatOut,
+    dependencies=[write_rate_limit],
+    summary="Додати людей у групу (будь-хто з учасників, разом до 20)",
+)
+async def add_members(chat_id: int, data: MembersAdd, service: ChatServiceDep, user_id: AccountDep) -> ChatOut:
+    return await service.add_members(user_id, chat_id, data)
+
+
+@router.delete(
+    "/{chat_id}/members/{handle}",
+    response_model=ChatOut,
+    dependencies=[write_rate_limit],
+    summary="Прибрати учасника з групи (лише адмін)",
+)
+async def remove_member(chat_id: int, handle: str, service: ChatServiceDep, user_id: AccountDep) -> ChatOut:
+    return await service.remove_member(user_id, chat_id, handle)
 
 
 @router.post(

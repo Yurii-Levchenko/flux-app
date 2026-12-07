@@ -239,6 +239,10 @@ export type Chat = {
   title: string;
   /** Інші учасники, без мене. */
   members: Profile[];
+  /** Нік адміна групи (null в особистому чаті). */
+  admin: string | null;
+  /** Я адмін: можу прибирати учасників. */
+  can_manage: boolean;
   last_message: ChatMessage | null;
   unread: number;
   updated_at: string;

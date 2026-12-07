@@ -6,14 +6,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ApiError, getChat, getMessages, leaveChat, markChatRead, sendMessage } from "../../src/api";
+import { ApiError, getChat, getMessages, markChatRead, sendMessage } from "../../src/api";
 import { askToSignIn } from "../../src/authGate";
 import { refreshUnreadChats } from "../../src/chats";
 import { locale, t, tn } from "../../src/i18n";
 import { Avatar, ChatAvatar } from "../../src/people";
 import { toast } from "../../src/toast";
 import type { Chat, ChatMessage } from "../../src/types";
-import { Button, ErrorBox, HeaderAction, IconButton, Loading, colors, confirmAction, fonts, isDark, styles } from "../../src/ui";
+import { Button, ErrorBox, Loading, colors, fonts, isDark, styles } from "../../src/ui";
 
 const POLL_MS = 4000;
 
@@ -149,17 +149,6 @@ export default function ChatScreen() {
     }
   }
 
-  async function leave() {
-    if (!(await confirmAction(t("Leave the group?"), t("You won't get new messages from this chat."), t("Leave")))) return;
-    try {
-      await leaveChat(id);
-      toast(t("You left the chat"));
-      router.back();
-    } catch (e) {
-      toast(e instanceof ApiError ? e.message : t("Something went wrong."));
-    }
-  }
-
   const direct = chat && !chat.is_group ? chat.members[0] : null;
   const header = (
     <Stack.Screen
@@ -167,7 +156,10 @@ export default function ChatScreen() {
         headerTitle: chat
           ? () => (
               <Pressable
-                onPress={() => (direct ? router.push(`/user/${direct.handle}`) : undefined)}
+                // Особистий чат — профіль співрозмовника, група — деталі групи (учасники, назва, вийти).
+                onPress={() => router.push(direct ? `/user/${direct.handle}` : `/chats/group/${chat.id}`)}
+                accessibilityRole="button"
+                accessibilityLabel={direct ? direct.display_name : t("Group info")}
                 style={{ flexDirection: "row", alignItems: "center", gap: 8, maxWidth: 240 }}
               >
                 <ChatAvatar chat={chat} size={30} />
@@ -182,13 +174,6 @@ export default function ChatScreen() {
               </Pressable>
             )
           : "",
-        headerRight: chat?.is_group
-          ? () => (
-              <HeaderAction>
-                <IconButton icon="exit-outline" label={t("Leave the group")} onPress={leave} />
-              </HeaderAction>
-            )
-          : undefined,
       }}
     />
   );

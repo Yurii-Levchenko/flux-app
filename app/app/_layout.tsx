@@ -126,6 +126,7 @@ export default function RootLayout() {
         <Stack.Screen name="chats/index" options={{ title: t("Chats") }} />
         <Stack.Screen name="chats/new" options={{ title: t("New chat"), presentation: "modal" }} />
         <Stack.Screen name="chats/[id]" options={{ title: "" }} />
+        <Stack.Screen name="chats/group/[id]" options={{ title: t("Group info") }} />
         <Stack.Screen name="saved" options={{ title: t("Saved cards") }} />
         <Stack.Screen name="share-collection" options={{ title: t("Share collection") }} />
         <Stack.Screen name="history" options={{ title: t("Recently viewed") }} />

@@ -255,6 +255,12 @@ export const createChat = (handles: string[], title?: string | null) =>
   request<Chat>("/chats", { method: "POST", ...json({ handles, title: title || null }) });
 export const getChat = (id: number | string) => request<Chat>(`/chats/${id}`);
 export const leaveChat = (id: number | string) => request<void>(`/chats/${id}/leave`, { method: "POST" });
+export const renameChat = (id: number | string, title: string) =>
+  request<Chat>(`/chats/${id}`, { method: "PATCH", ...json({ title }) });
+export const addChatMembers = (id: number | string, handles: string[]) =>
+  request<Chat>(`/chats/${id}/members`, { method: "POST", ...json({ handles }) });
+export const removeChatMember = (id: number | string, handle: string) =>
+  request<Chat>(`/chats/${id}/members/${encodeURIComponent(handle)}`, { method: "DELETE" });
 export const getMessages = (id: number | string, opts: { before_id?: number; after_id?: number; limit?: number } = {}) => {
   const qs = Object.entries(opts)
     .filter(([, v]) => v !== undefined)

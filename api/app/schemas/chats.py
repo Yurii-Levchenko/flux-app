@@ -24,6 +24,27 @@ class ChatCreate(BaseModel):
         return _clean(v)
 
 
+class ChatUpdate(BaseModel):
+    title: str = Field(min_length=1, max_length=80, description="Нова назва групи")
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, v: str) -> str:
+        cleaned = _clean(v)
+        if not cleaned:
+            raise ValueError("Назва порожня")
+        return cleaned
+
+
+class MembersAdd(BaseModel):
+    handles: list[Handle] = Field(min_length=1, max_length=MAX_MEMBERS - 1, description="Кого додати в групу")
+
+    @field_validator("handles")
+    @classmethod
+    def _unique(cls, v: list[str]) -> list[str]:
+        return list(dict.fromkeys(v))
+
+
 class MessageCreate(BaseModel):
     body: str = Field(min_length=1, max_length=2000)
 
@@ -54,6 +75,10 @@ class ChatOut(BaseModel):
     is_group: bool
     title: str = Field(description="Назва групи або ім'я співрозмовника")
     members: list[ProfileOut] = Field(description="Інші учасники (без мене)")
+    admin: str | None = Field(
+        default=None, description="Нік адміна групи: хто створив, а якщо вийшов — найдавніший учасник"
+    )
+    can_manage: bool = Field(default=False, description="Я адмін: можу прибирати учасників")
     last_message: MessageOut | None = None
     unread: int = 0
     updated_at: str

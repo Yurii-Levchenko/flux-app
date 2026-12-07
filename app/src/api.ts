@@ -92,18 +92,23 @@ export function warmUp(): void {
 /** Фото для скану: з камери або з галереї. У вебі може бути File. */
 export type PhotoAsset = { uri: string; mimeType?: string | null; fileName?: string | null; file?: Blob | null };
 
-export async function scanCard(asset: PhotoAsset): Promise<ScanResponse> {
+/** FormData з фото в полі `image`. */
+async function imageForm(asset: PhotoAsset, fallbackName: string): Promise<FormData> {
   const form = new FormData();
   const type = asset.mimeType ?? "image/jpeg";
   if (Platform.OS === "web") {
     // У вебі image-picker дає File або blob:/data: URL.
     const blob = asset.file ?? (await (await fetch(asset.uri)).blob());
-    form.append("image", blob, asset.fileName ?? "card.jpg");
+    form.append("image", blob, asset.fileName ?? fallbackName);
   } else {
     // React Native приймає {uri, name, type} як файл у FormData.
-    form.append("image", { uri: asset.uri, name: asset.fileName ?? "card.jpg", type } as unknown as Blob);
+    form.append("image", { uri: asset.uri, name: asset.fileName ?? fallbackName, type } as unknown as Blob);
   }
-  return request<ScanResponse>("/scan", { method: "POST", body: form });
+  return form;
+}
+
+export async function scanCard(asset: PhotoAsset): Promise<ScanResponse> {
+  return request<ScanResponse>("/scan", { method: "POST", body: await imageForm(asset, "card.jpg") });
 }
 
 /** Pokémon — без параметра (як було); інші категорії — ?category=. */
@@ -261,6 +266,10 @@ export const addChatMembers = (id: number | string, handles: string[]) =>
   request<Chat>(`/chats/${id}/members`, { method: "POST", ...json({ handles }) });
 export const removeChatMember = (id: number | string, handle: string) =>
   request<Chat>(`/chats/${id}/members/${encodeURIComponent(handle)}`, { method: "DELETE" });
+/** Фото групи: сервер сам обріже до квадрата. */
+export const setChatAvatar = async (id: number | string, asset: PhotoAsset) =>
+  request<Chat>(`/chats/${id}/avatar`, { method: "PUT", body: await imageForm(asset, "group.jpg") });
+export const removeChatAvatar = (id: number | string) => request<Chat>(`/chats/${id}/avatar`, { method: "DELETE" });
 export const getMessages = (id: number | string, opts: { before_id?: number; after_id?: number; limit?: number } = {}) => {
   const qs = Object.entries(opts)
     .filter(([, v]) => v !== undefined)

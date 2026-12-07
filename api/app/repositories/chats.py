@@ -6,7 +6,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Chat, ChatMember, ChatMessage
+from app.db.models import Chat, ChatAvatar, ChatMember, ChatMessage
 
 
 class ChatRepository:
@@ -121,6 +121,18 @@ class ChatRepository:
     async def rename(self, chat: Chat, title: str) -> None:
         chat.title = title
         await self._session.commit()
+
+    async def set_avatar(self, chat: Chat, token: str | None, data: bytes | None) -> None:
+        """Нове фото групи (або None — прибрати). Старе видаляємо: його адреса більше ніде не потрібна."""
+        await self._session.execute(delete(ChatAvatar).where(ChatAvatar.chat_id == chat.id))
+        if token and data:
+            self._session.add(ChatAvatar(chat_id=chat.id, token=token, data=data))
+        chat.avatar_token = token
+        await self._session.commit()
+
+    async def avatar(self, token: str) -> bytes | None:
+        data: bytes | None = await self._session.scalar(select(ChatAvatar.data).where(ChatAvatar.token == token))
+        return data
 
     async def remove_member(self, member: ChatMember) -> None:
         chat_id = member.chat_id

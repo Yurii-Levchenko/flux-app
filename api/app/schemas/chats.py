@@ -79,6 +79,7 @@ class ChatOut(BaseModel):
         default=None, description="Нік адміна групи: хто створив, а якщо вийшов — найдавніший учасник"
     )
     can_manage: bool = Field(default=False, description="Я адмін: можу прибирати учасників")
+    avatar_url: str | None = Field(default=None, description="Фото групи: шлях на цьому API, напр. /chat-avatars/x.jpg")
     last_message: MessageOut | None = None
     unread: int = 0
     updated_at: str

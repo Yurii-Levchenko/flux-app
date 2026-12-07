@@ -243,6 +243,8 @@ export type Chat = {
   admin: string | null;
   /** Я адмін: можу прибирати учасників. */
   can_manage: boolean;
+  /** Фото групи: шлях на API (/chat-avatars/….jpg) або null. */
+  avatar_url?: string | null;
   last_message: ChatMessage | null;
   unread: number;
   updated_at: string;

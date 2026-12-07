@@ -1,11 +1,23 @@
-// Деталі групового чату (тап по шапці чату): назва, учасники, додати людей, прибрати (лише адмін), вийти.
-// Перейменувати й додати може будь-хто з учасників — як у Telegram за замовчуванням.
+// Деталі групового чату (тап по шапці чату): фото, назва, учасники, додати людей, прибрати (лише адмін), вийти.
+// Фото, назву й людей міняє будь-хто з учасників — як у Telegram за замовчуванням.
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 
-import { ApiError, addChatMembers, getChat, getFriends, getMyProfile, leaveChat, removeChatMember, renameChat } from "../../../src/api";
+import {
+  ApiError,
+  addChatMembers,
+  getChat,
+  getFriends,
+  getMyProfile,
+  leaveChat,
+  removeChatAvatar,
+  removeChatMember,
+  renameChat,
+  setChatAvatar,
+} from "../../../src/api";
 import { refreshUnreadChats } from "../../../src/chats";
 import { t, tn } from "../../../src/i18n";
 import { ChatAvatar, PersonRow, usePeopleSearch } from "../../../src/people";
@@ -30,7 +42,8 @@ import {
 
 const MAX_MEMBERS = 20; // разом зі мною, як у бекенді
 // Кольори іконок рядків — ті самі, що в Settings.
-const TINT = { blue: "#4A7FE0", green: "#2F9E6E" };
+const TINT = { blue: "#4A7FE0", green: "#2F9E6E", purple: "#8E6CE0" };
+const HERO = 76;
 
 const failed = (e: unknown) => toast(e instanceof ApiError ? e.message : t("Something went wrong."));
 
@@ -169,6 +182,7 @@ export default function GroupInfo() {
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
   const [sheet, setSheet] = useState<"rename" | "add" | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   const load = useCallback(() => {
     setError(null);
@@ -187,6 +201,32 @@ export default function GroupInfo() {
     try {
       setChat(await removeChatMember(id, p.handle));
       toast(t("{name} was removed", { name: p.display_name }));
+    } catch (e) {
+      failed(e);
+    }
+  }
+
+  async function pickPhoto() {
+    if (uploading) return;
+    // Квадратна рамка на телефоні; у вебі обрізки немає — сервер обріже по центру.
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
+    const asset = !res.canceled ? res.assets?.[0] : undefined;
+    if (!asset) return;
+    setUploading(true);
+    try {
+      setChat(await setChatAvatar(id, asset));
+      toast(t("Group photo updated"));
+    } catch (e) {
+      failed(e);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function removePhoto() {
+    if (!(await confirmAction(t("Remove the group photo?"), t("Everyone in the group will see the member avatars instead."), t("Remove")))) return;
+    try {
+      setChat(await removeChatAvatar(id));
     } catch (e) {
       failed(e);
     }
@@ -220,7 +260,47 @@ export default function GroupInfo() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={{ alignItems: "center", gap: 6, paddingVertical: 8 }}>
-        <ChatAvatar chat={chat} size={76} />
+        <Pressable
+          onPress={pickPhoto}
+          disabled={uploading}
+          accessibilityRole="button"
+          accessibilityLabel={chat.avatar_url ? t("Change group photo") : t("Set group photo")}
+          style={({ pressed }) => ({ opacity: pressed ? 0.75 : 1 })}
+        >
+          <ChatAvatar chat={chat} size={HERO} />
+          {uploading && (
+            <View
+              style={{
+                position: "absolute",
+                inset: 0,
+                borderRadius: HERO / 2,
+                backgroundColor: "rgba(0,0,0,0.45)",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <ActivityIndicator color="#FFFFFF" />
+            </View>
+          )}
+          {/* Значок камери: фото групи міняється тапом по аватару, як у месенджерах. */}
+          <View
+            style={{
+              position: "absolute",
+              right: -2,
+              bottom: -2,
+              width: 28,
+              height: 28,
+              borderRadius: 14,
+              backgroundColor: colors.hero,
+              borderWidth: 2,
+              borderColor: colors.bg,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Ionicons name="camera" size={14} color="#FFFFFF" />
+          </View>
+        </Pressable>
         <Text style={[styles.h2, { textAlign: "center", marginTop: 6 }]} numberOfLines={2}>
           {chat.title}
         </Text>
@@ -228,6 +308,13 @@ export default function GroupInfo() {
       </View>
 
       <ListGroup>
+        <ListRow
+          icon="camera-outline"
+          tint={TINT.purple}
+          label={chat.avatar_url ? t("Change group photo") : t("Set group photo")}
+          onPress={uploading ? undefined : pickPhoto}
+        />
+        {chat.avatar_url && <ListRow icon="trash-outline" tint={colors.danger} label={t("Remove photo")} onPress={removePhoto} />}
         <ListRow icon="create-outline" tint={TINT.blue} label={t("Rename group")} onPress={() => setSheet("rename")} />
         <ListRow
           icon="person-add-outline"
@@ -274,7 +361,7 @@ export default function GroupInfo() {
         })}
       </ListGroup>
       {!chat.can_manage && (
-        <Text style={[styles.muted, { fontSize: 13, paddingHorizontal: 4 }]}>{t("Only the admin can remove members. Anyone can rename the group or add people.")}</Text>
+        <Text style={[styles.muted, { fontSize: 13, paddingHorizontal: 4 }]}>{t("Only the admin can remove members. Anyone can change the photo, rename the group or add people.")}</Text>
       )}
 
       <Button title={t("Leave the group")} variant="danger" icon="exit-outline" onPress={leave} style={{ marginTop: 8 }} />

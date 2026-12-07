@@ -94,6 +94,7 @@ def create_app(
 
     for module in (health, metrics, scan, prices, catalog, grading, portfolio, account, social, events, chats):
         app.include_router(module.router)
+    app.include_router(chats.avatars)
 
     tracer_provider = setup_tracing(app, engine, app_settings, exporter=span_exporter)
     return app

@@ -1,8 +1,10 @@
 """Чати: особисті й групові, повідомлення, непрочитані, доступ."""
 
+from io import BytesIO
 from typing import Any
 
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from tests.api.test_event_announcements import DAVE, profile
 from tests.api.test_events import ALICE, BOB, CAROL, PHONE
@@ -187,3 +189,86 @@ def test_group_limits_and_direct_chats(client: TestClient) -> None:
     assert client.post(f"/chats/{group['id']}/members", json={"handles": ["carol"]}, headers=ALICE).status_code == 200
     for who in (ALICE, BOB, CAROL):
         client.post(f"/chats/{group['id']}/leave", headers=who)
+
+
+def png(color: tuple[int, int, int, int], size: tuple[int, int] = (300, 200)) -> bytes:
+    out = BytesIO()
+    Image.new("RGBA", size, color).save(out, "PNG")
+    return out.getvalue()
+
+
+def test_group_avatar(client: TestClient) -> None:
+    people(client)
+    group = new_chat(client, ALICE, "bob", title="Photo club")
+    gid = group["id"]
+    assert group["avatar_url"] is None
+
+    # Будь-хто з учасників ставить фото; прозорість — на білому, квадрат 256 × 256.
+    r = client.put(f"/chats/{gid}/avatar", files={"image": ("a.png", png((255, 0, 0, 128)), "image/png")}, headers=BOB)
+    assert r.status_code == 200, r.text
+    url = r.json()["avatar_url"]
+    assert url.startswith("/chat-avatars/")
+    assert url.endswith(".jpg")
+    assert client.get(f"/chats/{gid}", headers=ALICE).json()["avatar_url"] == url
+
+    # Картинка публічна (без входу), кешується назавжди й дозволена іншим доменам.
+    img = client.get(url)
+    assert img.status_code == 200
+    assert img.headers["content-type"] == "image/jpeg"
+    assert "immutable" in img.headers["cache-control"]
+    assert img.headers["cross-origin-resource-policy"] == "cross-origin"
+    with Image.open(BytesIO(img.content)) as pic:
+        assert pic.size == (256, 256)
+        assert pic.getpixel((128, 128))[0] > 200
+
+    # Нове фото — нова адреса, стара зникає.
+    r = client.put(
+        f"/chats/{gid}/avatar", files={"image": ("b.png", png((0, 0, 255, 255)), "image/png")}, headers=ALICE
+    )
+    new_url = r.json()["avatar_url"]
+    assert new_url != url
+    assert client.get(url).status_code == 404
+
+    # Прибрати фото.
+    r = client.delete(f"/chats/{gid}/avatar", headers=BOB)
+    assert r.status_code == 200
+    assert r.json()["avatar_url"] is None
+    assert client.get(new_url).status_code == 404
+
+    # Група зникла (вийшли всі) — фото теж.
+    client.put(f"/chats/{gid}/avatar", files={"image": ("c.png", png((0, 255, 0, 255)), "image/png")}, headers=BOB)
+    last = client.get(f"/chats/{gid}", headers=BOB).json()["avatar_url"]
+    for who in (ALICE, BOB):
+        client.post(f"/chats/{gid}/leave", headers=who)
+    assert client.get(last).status_code == 404
+
+
+def test_group_avatar_errors(client: TestClient) -> None:
+    people(client)
+    group = new_chat(client, ALICE, "bob", title="Errors")
+    direct = new_chat(client, ALICE, "carol")
+    good = {"image": ("a.png", png((1, 2, 3, 255)), "image/png")}
+
+    assert client.put(f"/chats/{direct['id']}/avatar", files=good, headers=ALICE).status_code == 400
+    assert client.put(f"/chats/{group['id']}/avatar", files=good, headers=CAROL).status_code == 404
+    assert client.delete(f"/chats/{group['id']}/avatar", headers=CAROL).status_code == 404
+    empty = client.put(f"/chats/{group['id']}/avatar", files={"image": ("a.png", b"", "image/png")}, headers=ALICE)
+    assert empty.status_code == 400
+    text = client.put(f"/chats/{group['id']}/avatar", files={"image": ("a.png", b"hello", "image/png")}, headers=ALICE)
+    assert text.status_code == 415
+    # Підпис PNG є, а далі сміття.
+    broken = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+    r = client.put(f"/chats/{group['id']}/avatar", files={"image": ("a.png", broken, "image/png")}, headers=ALICE)
+    assert r.status_code == 415
+    big = b"\xff\xd8\xff" + b"\x00" * (8 * 1024 * 1024)
+    assert (
+        client.put(
+            f"/chats/{group['id']}/avatar", files={"image": ("a.jpg", big, "image/jpeg")}, headers=ALICE
+        ).status_code
+        == 413
+    )
+    assert client.get("/chat-avatars/nope.jpg").status_code == 404
+    for who in (ALICE, BOB):
+        client.post(f"/chats/{group['id']}/leave", headers=who)
+    for who in (ALICE, CAROL):
+        client.post(f"/chats/{direct['id']}/leave", headers=who)

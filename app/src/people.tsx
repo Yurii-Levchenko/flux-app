@@ -1,10 +1,11 @@
 // Люди: аватар з ініціалами, «стос» аватарів, рядок людини.
 import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
-import { searchUsers } from "./api";
+import { apiImage, searchUsers } from "./api";
 import { cityName } from "./events";
 import { t, tn } from "./i18n";
 import type { Chat, Profile } from "./types";
@@ -137,8 +138,19 @@ export function friendsLabel(friends: Profile[]): string | undefined {
 }
 
 /** Аватарка чату: людина або дві аватарки внахлист для групи. */
-export function ChatAvatar({ chat, size = 48 }: { chat: Pick<Chat, "is_group" | "members" | "title">; size?: number }) {
+export function ChatAvatar({ chat, size = 48 }: { chat: Pick<Chat, "is_group" | "members" | "title" | "avatar_url">; size?: number }) {
   const [a, b] = chat.members;
+  const photo = chat.is_group ? apiImage(chat.avatar_url) : undefined;
+  if (photo)
+    return (
+      <Image
+        source={{ uri: photo }}
+        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.surfaceAlt }}
+        contentFit="cover"
+        transition={150}
+        accessibilityIgnoresInvertColors
+      />
+    );
   if (!chat.is_group || !b) return <Avatar person={a ?? { handle: "?", display_name: chat.title }} size={size} />;
   const small = Math.round(size * 0.72);
   return (

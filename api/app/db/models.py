@@ -12,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -315,6 +316,19 @@ class Chat(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
     # Час останнього повідомлення — для сортування списку чатів. NULL, поки ніхто нічого не написав.
     last_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    # Аватар групи: випадковий токен у публічній адресі картинки. Нове фото — новий токен, тож кеш не заважає.
+    avatar_token: Mapped[str | None] = mapped_column(String(32), unique=True)
+
+
+class ChatAvatar(Base):
+    """Фото групи: квадрат 256 × 256, JPEG без EXIF (≈ 15–30 KB). Окремо від chats, щоб список чатів не тягнув байти."""
+
+    __tablename__ = "chat_avatars"
+
+    chat_id: Mapped[int] = mapped_column(ForeignKey("chats.id", ondelete="CASCADE"), primary_key=True)
+    token: Mapped[str] = mapped_column(String(32), unique=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, server_default=func.now())
 
 
 class ChatMember(Base):

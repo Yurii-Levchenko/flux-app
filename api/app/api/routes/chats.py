@@ -4,9 +4,10 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, File, Query, Response, UploadFile, status
 
-from app.api.deps import AccountDep, ChatServiceDep, write_rate_limit
+from app.api.deps import AccountDep, ChatServiceDep, SettingsDep, write_rate_limit
+from app.core.errors import BadRequestError, PayloadTooLargeError, UnsupportedMediaError
 from app.schemas.chats import (
     ChatCreate,
     ChatListResponse,
@@ -18,8 +19,12 @@ from app.schemas.chats import (
     MessagePage,
     UnreadResponse,
 )
+from app.services.images import sniff_media_type
 
 router = APIRouter(prefix="/chats", tags=["chats"])
+# Картинки аватарів — окремо від /chats: публічні за випадковим токеном, щоб <img> вантажив їх без токена входу.
+avatars = APIRouter(prefix="/chat-avatars", tags=["chats"])
+BYTES_IN_MB = 1024 * 1024
 
 
 @router.get("", response_model=ChatListResponse, summary="Мої чати: новіші розмови першими")
@@ -75,6 +80,54 @@ async def add_members(chat_id: int, data: MembersAdd, service: ChatServiceDep, u
 )
 async def remove_member(chat_id: int, handle: str, service: ChatServiceDep, user_id: AccountDep) -> ChatOut:
     return await service.remove_member(user_id, chat_id, handle)
+
+
+@router.put(
+    "/{chat_id}/avatar",
+    response_model=ChatOut,
+    dependencies=[write_rate_limit],
+    summary="Фото групи (будь-хто з учасників): обрізаємо до квадрата 256 × 256 JPEG",
+)
+async def set_avatar(
+    chat_id: int,
+    service: ChatServiceDep,
+    settings: SettingsDep,
+    user_id: AccountDep,
+    image: UploadFile = File(..., description="JPEG, PNG, WebP або GIF"),
+) -> ChatOut:
+    max_bytes = settings.max_image_mb * BYTES_IN_MB
+    data = await image.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise PayloadTooLargeError(f"Фото більше за {settings.max_image_mb} МБ")
+    if not data:
+        raise BadRequestError("Порожній файл")
+    if sniff_media_type(data) is None:
+        raise UnsupportedMediaError("Файл не є зображенням JPEG, PNG, WebP або GIF")
+    return await service.set_avatar(user_id, chat_id, data)
+
+
+@router.delete(
+    "/{chat_id}/avatar",
+    response_model=ChatOut,
+    dependencies=[write_rate_limit],
+    summary="Прибрати фото групи",
+)
+async def remove_avatar(chat_id: int, service: ChatServiceDep, user_id: AccountDep) -> ChatOut:
+    return await service.remove_avatar(user_id, chat_id)
+
+
+@avatars.get("/{token}.jpg", summary="Фото групи за токеном (публічне, кешується назавжди)")
+async def avatar_image(token: str, service: ChatServiceDep) -> Response:
+    return Response(
+        await service.avatar(token),
+        media_type="image/jpeg",
+        headers={
+            # Новий аватар — новий токен, тож старий файл ніколи не змінюється.
+            "cache-control": "public, max-age=31536000, immutable",
+            # Веб-застосунок на іншому домені (onrender.com — окремі «сайти») має право показати картинку.
+            "cross-origin-resource-policy": "cross-origin",
+        },
+    )
 
 
 @router.post(

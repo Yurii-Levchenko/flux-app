@@ -3,9 +3,12 @@
 Писати можна будь-кому з профілем (знайти людину — пошук за ніком), не лише друзям: так домовляються про обмін
 після івенту. Нові повідомлення застосунок забирає опитуванням (after_id) — без WebSocket на безкоштовному Render."""
 
+import asyncio
+import secrets
+
 from sqlalchemy.exc import IntegrityError
 
-from app.core.errors import BadRequestError, ForbiddenError, NotFoundError
+from app.core.errors import BadRequestError, ForbiddenError, NotFoundError, UnsupportedMediaError
 from app.core.time import iso
 from app.db.models import Chat, ChatMember, ChatMessage, Profile
 from app.repositories.chats import ChatRepository
@@ -23,6 +26,7 @@ from app.schemas.chats import (
 )
 from app.schemas.social import ProfileOut
 from app.services.activity import ActivityTracker, Event, NullTracker
+from app.services.images import BadImageError, square_avatar
 from app.services.social import PROFILE_NOT_FOUND, profile_out
 
 CHAT_NOT_FOUND = "Чат не знайдено"
@@ -141,6 +145,27 @@ class ChatService:
             await self._chats.add_members(chat.id, new)
         return await self.get(user_id, chat_id)
 
+    async def set_avatar(self, user_id: str, chat_id: int, image: bytes) -> ChatOut:
+        chat, _ = await self._group(user_id, chat_id)
+        try:
+            # Pillow блокує — у пулі потоків, щоб не тримати event loop.
+            data = await asyncio.to_thread(square_avatar, image)
+        except BadImageError as e:
+            raise UnsupportedMediaError(str(e)) from e
+        await self._chats.set_avatar(chat, secrets.token_urlsafe(16), data)
+        return await self.get(user_id, chat_id)
+
+    async def remove_avatar(self, user_id: str, chat_id: int) -> ChatOut:
+        chat, _ = await self._group(user_id, chat_id)
+        await self._chats.set_avatar(chat, None, None)
+        return await self.get(user_id, chat_id)
+
+    async def avatar(self, token: str) -> bytes:
+        data = await self._chats.avatar(token)
+        if data is None:
+            raise NotFoundError("Фото не знайдено")
+        return data
+
     async def remove_member(self, user_id: str, chat_id: int, handle: str) -> ChatOut:
         chat, _ = await self._group(user_id, chat_id)
         members = (await self._chats.member_ids([chat.id]))[chat.id]
@@ -233,6 +258,7 @@ class ChatService:
             members=others,
             admin=admin.handle if admin else None,
             can_manage=admin_id == user_id,
+            avatar_url=f"/chat-avatars/{chat.avatar_token}.jpg" if chat.is_group and chat.avatar_token else None,
             last_message=self._message(user_id, last, people) if last else None,
             unread=unread,
             updated_at=iso(chat.last_message_at or chat.created_at),

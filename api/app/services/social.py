@@ -6,6 +6,7 @@ from app.core.errors import BadRequestError, ConflictError, NotFoundError
 from app.core.time import iso
 from app.db.models import CardMark, Friendship, Profile, SavedSet
 from app.repositories.social import CardMarkRepository, FriendshipRepository, ProfileRepository, SavedSetRepository
+from app.schemas.catalog import DEFAULT_CATEGORY
 from app.schemas.social import (
     CardMarkOut,
     CardMarksResponse,
@@ -49,6 +50,7 @@ def saved_set_out(r: SavedSet) -> SavedSetOut:
 def mark_out(m: CardMark) -> CardMarkOut:
     return CardMarkOut(
         card_id=m.card_id,
+        category=m.category,  # type: ignore[arg-type]
         name=m.name,
         set_name=m.set_name,
         image=m.image,
@@ -224,9 +226,17 @@ class SocialService:
         """Оновлює вішліст / теги. Повертає None, якщо картку прибрано звідусіль (рядок видалено)."""
         mark = await self._marks.get(user_id, card_id)
         if mark is None:
+            category = data.category or DEFAULT_CATEGORY
             mark = CardMark(
-                user_id=user_id, card_id=card_id, saved=False, tags=[], **await self._card_info(card_id, data, prices)
+                user_id=user_id,
+                card_id=card_id,
+                category=category,
+                saved=False,
+                tags=[],
+                **await self._card_info(card_id, data, prices, category),
             )
+        elif data.category is not None:
+            mark.category = data.category
         if data.saved is not None:
             mark.saved = data.saved
         if data.tags is not None:
@@ -266,7 +276,14 @@ class SocialService:
         await self._sets().remove(user_id, lang, set_id, category)
 
     @staticmethod
-    async def _card_info(card_id: str, data: CardMarkUpdate, prices: PriceProvider) -> dict[str, str | None]:
+    async def _card_info(
+        card_id: str, data: CardMarkUpdate, prices: PriceProvider, category: str = DEFAULT_CATEGORY
+    ) -> dict[str, str | None]:
+        # Каталог цін тут — Pokémon (TCGdex); для інших ігор беремо назву й сет, які надіслав застосунок.
+        if category != DEFAULT_CATEGORY:
+            if not data.name:
+                raise NotFoundError(f"Картку {card_id} не знайдено в каталозі")
+            return {"name": data.name, "set_name": data.set_name, "image": data.image}
         try:
             price = await prices.get_price(card_id)
         except NotFoundError:

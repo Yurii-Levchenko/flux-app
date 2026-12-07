@@ -133,11 +133,18 @@ class CardMark(Base):
     Теги видно друзям у профілі (так знаходять, з ким обмінятися); «збережено» бачить лише власник."""
 
     __tablename__ = "card_marks"
-    __table_args__ = (UniqueConstraint("user_id", "card_id", name="uq_card_marks_user_card"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", "card_id", name="uq_card_marks_user_card"),
+        CheckConstraint(
+            "category IN ('pokemon', 'onepiece', 'magic', 'yugioh', 'lorcana', 'sports')", name="category_valid"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     card_id: Mapped[str] = mapped_column(String(64))
+    # Гра картки (як у портфелі й збережених сетах): Collection → Saved фільтрує за нею.
+    category: Mapped[str] = mapped_column(String(16), default="pokemon", server_default="pokemon")
     name: Mapped[str] = mapped_column(String(200))
     set_name: Mapped[str | None] = mapped_column(String(200))
     image: Mapped[str | None] = mapped_column(String(500))

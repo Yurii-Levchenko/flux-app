@@ -121,7 +121,7 @@ function CardDetail({ id, category }: { id: string; category: Category }) {
   }, [price, id, category]);
 
   const image = apiImage(price?.image);
-  const info: CardInfo | null = price ? { cardId: id, name: price.name, setName: price.set_name, image: image ?? null } : null;
+  const info: CardInfo | null = price ? { cardId: id, name: price.name, setName: price.set_name, image: image ?? null, category } : null;
 
   // Варіанти друку з ринковою ціною в USD для шторки «Додати», найдешевший перший.
   const variants = useMemo<VariantOption[]>(() => {

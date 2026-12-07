@@ -155,6 +155,8 @@ export type FriendsResponse = { friends: Profile[]; incoming: FriendRequest[]; o
 export type CardTag = "looking" | "selling" | "trading" | "just_got" | "to_grade";
 export type CardMark = {
   card_id: string;
+  /** Гра картки; у старих версіях бекенду поля немає — тоді це Pokémon. */
+  category?: Category;
   name: string;
   set_name: string | null;
   image: string | null;
